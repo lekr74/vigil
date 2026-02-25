@@ -5,3 +5,5 @@ bin/
 /vigil
 /vigil-sentinel
 .claude/
+.venv/
+public/
