@@ -2,10 +2,13 @@
 {{define "content"}}
 {{with .Data}}
 
-<hgroup>
-    <h1>{{.Host.Hostname}}</h1>
-    <p>{{.Host.DisplayName}} — {{.Host.Description}}</p>
-</hgroup>
+<div class="page-header">
+    <hgroup>
+        <h1>{{.Host.Hostname}}</h1>
+        <p>{{.Host.DisplayName}} — {{.Host.Description}}</p>
+    </hgroup>
+    <button class="secondary" onclick="openEditDialog('edit-host-dialog', {hostname: '{{.Host.Hostname}}', display_name: '{{.Host.DisplayName}}', description: '{{.Host.Description}}', tags: '{{.Host.Tags}}'})">Edit Host</button>
+</div>
 
 <div class="grid">
     <article>
@@ -17,11 +20,17 @@
         </dl>
     </article>
     <article>
-        <header>Aliases</header>
+        <header>
+            Aliases
+            <button class="outline" style="float:right;padding:0.15rem 0.5rem;font-size:0.75rem" onclick="openDialog('add-alias-dialog')">+ Add</button>
+        </header>
         {{if .Aliases}}
         <ul>
             {{range .Aliases}}
-            <li>{{.Alias}} <small>({{.Source}})</small></li>
+            <li>
+                {{.Alias}} <small>({{.Source}})</small>
+                <button class="contrast outline" style="padding:0.1rem 0.35rem;font-size:0.7rem;margin-left:0.5rem" onclick="deleteAlias({{.HostID}}, {{.ID}})">x</button>
+            </li>
             {{end}}
         </ul>
         {{else}}
@@ -30,24 +39,28 @@
     </article>
 </div>
 
-{{if .Expectations}}
-<h2>Expectations &amp; Status</h2>
-<div class="overflow-auto">
-<table>
-    <thead>
-        <tr><th>Service</th><th>Expected</th><th>Present</th></tr>
-    </thead>
-    <tbody>
-        {{range .Expectations}}
-        <tr>
-            <td>Service #{{.ServiceID}}</td>
-            <td>{{if .Expected}}Yes{{else}}No{{end}}</td>
-            <td>-</td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
-</div>
+<h2>Expectations</h2>
+{{if .Services}}
+<form onsubmit="event.preventDefault(); saveExpectations({{.Host.ID}})">
+    <div class="overflow-auto">
+    <table>
+        <thead>
+            <tr><th>Service</th><th>Expected</th></tr>
+        </thead>
+        <tbody>
+            {{range .Services}}
+            <tr>
+                <td>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}} <small>({{.Type}})</small></td>
+                <td><input type="checkbox" class="exp-checkbox" data-service-id="{{.ID}}" {{if index $.ExpMap .ID}}checked{{end}}></td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+    </div>
+    <button type="submit">Save Expectations</button>
+</form>
+{{else}}
+<p><small>No services defined yet. <a href="/services">Create services</a> first.</small></p>
 {{end}}
 
 {{if .Checks}}
@@ -96,5 +109,51 @@
 <h2>Grafana History</h2>
 <p><small>Grafana panels will be embedded here when configured.</small></p>
 
+<!-- Danger Zone -->
+<div class="danger-zone">
+    <h3>Danger Zone</h3>
+    <p>Deleting this host will remove all its aliases, expectations, and check data.</p>
+    <button class="contrast" onclick="deleteHost({{.Host.ID}})">Delete Host</button>
+</div>
+
 {{end}}
+
+<!-- Edit Host Dialog -->
+<dialog id="edit-host-dialog">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="closeDialog('edit-host-dialog')"></button>
+            <h3>Edit Host</h3>
+        </header>
+        <form onsubmit="event.preventDefault(); updateHost({{with .Data}}{{.Host.ID}}{{end}}, this)">
+            <label>Hostname <input type="text" name="hostname" required></label>
+            <label>Display Name <input type="text" name="display_name"></label>
+            <label>Description <textarea name="description"></textarea></label>
+            <label>Tags <input type="text" name="tags"></label>
+            <footer>
+                <button type="button" class="secondary" onclick="closeDialog('edit-host-dialog')">Cancel</button>
+                <button type="submit">Save</button>
+            </footer>
+        </form>
+    </article>
+</dialog>
+
+<!-- Add Alias Dialog -->
+<dialog id="add-alias-dialog">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="closeDialog('add-alias-dialog')"></button>
+            <h3>Add Alias</h3>
+        </header>
+        <form onsubmit="event.preventDefault(); addAlias({{with .Data}}{{.Host.ID}}{{end}}, this)">
+            <label>Alias <input type="text" name="alias" required placeholder="e.g. web01, 192.168.1.10"></label>
+            <label>Source <input type="text" name="source" placeholder="e.g. dns, manual"></label>
+            <footer>
+                <button type="button" class="secondary" onclick="closeDialog('add-alias-dialog')">Cancel</button>
+                <button type="submit">Add</button>
+            </footer>
+        </form>
+    </article>
+</dialog>
+
 {{end}}

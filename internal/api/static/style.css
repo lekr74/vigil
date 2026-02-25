@@ -26,3 +26,79 @@ nav .container-fluid {
     padding-top: 0.5rem;
     padding-bottom: 0.5rem;
 }
+
+/* Action buttons in tables */
+.actions {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+}
+
+.actions button, .actions a {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+    margin: 0;
+}
+
+/* Page header with title + button */
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.page-header h1 {
+    margin: 0;
+}
+
+/* Toast notifications */
+#toast-container {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.toast {
+    padding: 0.75rem 1.25rem;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 0.9rem;
+    animation: toast-in 0.3s ease;
+    max-width: 400px;
+}
+
+.toast.success { background: #2e7d32; }
+.toast.error { background: #c62828; }
+
+@keyframes toast-in {
+    from { opacity: 0; transform: translateX(1rem); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+/* Token display */
+.token-display {
+    font-family: monospace;
+    background: var(--pico-code-background-color);
+    padding: 0.75rem;
+    border-radius: 6px;
+    word-break: break-all;
+    user-select: all;
+}
+
+/* Danger zone */
+.danger-zone {
+    border: 1px solid var(--pico-color-red-500, #c62828);
+    border-radius: 6px;
+    padding: 1rem;
+    margin-top: 2rem;
+}
+
+.danger-zone h3 {
+    color: var(--pico-color-red-500, #c62828);
+    margin-top: 0;
+}
