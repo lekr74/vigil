@@ -1,0 +1,13 @@
+image: python:3.12-slim
+
+pages:
+  stage: deploy
+  before_script:
+    - pip install mkdocs-material
+  script:
+    - mkdocs build --strict --site-dir public
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
