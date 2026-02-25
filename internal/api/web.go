@@ -18,12 +18,44 @@ var templatesFS embed.FS
 //go:embed static/*
 var staticFS embed.FS
 
-var templates *template.Template
+var tmplMap map[string]*template.Template
+
+var funcMap = template.FuncMap{
+	"sub": func(a, b int) int { return a - b },
+}
 
 func init() {
-	templates = template.Must(template.New("").Funcs(template.FuncMap{
-		"sub": func(a, b int) int { return a - b },
-	}).ParseFS(templatesFS, "templates/*.html"))
+	tmplMap = make(map[string]*template.Template)
+	pages := []string{
+		"dashboard.html",
+		"hosts.html",
+		"host_detail.html",
+		"groups.html",
+		"group_detail.html",
+		"services.html",
+		"sentinels.html",
+		"discovered.html",
+	}
+	for _, page := range pages {
+		tmplMap[page] = template.Must(
+			template.New("").Funcs(funcMap).ParseFS(templatesFS,
+				"templates/layout.html",
+				"templates/"+page,
+			),
+		)
+	}
+}
+
+func renderTemplate(w http.ResponseWriter, name string, data any) {
+	t, ok := tmplMap[name]
+	if !ok {
+		slog.Error("web: unknown template", "name", name)
+		http.Error(w, "Internal Server Error", 500)
+		return
+	}
+	if err := t.ExecuteTemplate(w, name, data); err != nil {
+		slog.Error("web: template error", "template", name, "error", err)
+	}
 }
 
 func RegisterWebRoutes(r chi.Router, s *Server) {
@@ -34,6 +66,7 @@ func RegisterWebRoutes(r chi.Router, s *Server) {
 	r.Get("/hosts/{id}", s.webHostDetail)
 	r.Get("/groups", s.webGroups)
 	r.Get("/groups/{id}", s.webGroupDetail)
+	r.Get("/services", s.webServices)
 	r.Get("/sentinels", s.webSentinels)
 	r.Get("/discovered", s.webDiscovered)
 }
@@ -71,9 +104,7 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 		"FailingActive": failingActive,
 	}
 
-	if err := templates.ExecuteTemplate(w, "dashboard.html", s.newPageData(r, "Dashboard", data)); err != nil {
-		slog.Error("web: template error", "error", err)
-	}
+	renderTemplate(w, "dashboard.html", s.newPageData(r, "Dashboard", data))
 }
 
 func (s *Server) webHosts(w http.ResponseWriter, r *http.Request) {
@@ -102,9 +133,7 @@ func (s *Server) webHosts(w http.ResponseWriter, r *http.Request) {
 		},
 	}
 
-	if err := templates.ExecuteTemplate(w, "hosts.html", s.newPageData(r, "Hosts", data)); err != nil {
-		slog.Error("web: template error", "error", err)
-	}
+	renderTemplate(w, "hosts.html", s.newPageData(r, "Hosts", data))
 }
 
 func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +153,15 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 	activeChecks, _ := db.GetActiveCheckLatestForHost(s.DB, id)
 	aliases, _ := db.ListHostAliases(s.DB, id)
 	expectations, _ := db.GetHostExpectations(s.DB, id)
+	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
+
+	// Build a map of serviceID → true for checked expectations
+	expMap := make(map[int64]bool)
+	for _, e := range expectations {
+		if e.Expected {
+			expMap[e.ServiceID] = true
+		}
+	}
 
 	data := map[string]any{
 		"Host":         host,
@@ -131,11 +169,11 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"ActiveChecks": activeChecks,
 		"Aliases":      aliases,
 		"Expectations": expectations,
+		"Services":     services,
+		"ExpMap":       expMap,
 	}
 
-	if err := templates.ExecuteTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data)); err != nil {
-		slog.Error("web: template error", "error", err)
-	}
+	renderTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data))
 }
 
 func (s *Server) webGroups(w http.ResponseWriter, r *http.Request) {
@@ -153,9 +191,7 @@ func (s *Server) webGroups(w http.ResponseWriter, r *http.Request) {
 		"Summary": summary,
 	}
 
-	if err := templates.ExecuteTemplate(w, "groups.html", s.newPageData(r, "Groups", data)); err != nil {
-		slog.Error("web: template error", "error", err)
-	}
+	renderTemplate(w, "groups.html", s.newPageData(r, "Groups", data))
 }
 
 func (s *Server) webGroupDetail(w http.ResponseWriter, r *http.Request) {
@@ -178,9 +214,7 @@ func (s *Server) webGroupDetail(w http.ResponseWriter, r *http.Request) {
 		"Services": services,
 	}
 
-	if err := templates.ExecuteTemplate(w, "group_detail.html", s.newPageData(r, group.Name, data)); err != nil {
-		slog.Error("web: template error", "error", err)
-	}
+	renderTemplate(w, "group_detail.html", s.newPageData(r, group.Name, data))
 }
 
 func (s *Server) webSentinels(w http.ResponseWriter, r *http.Request) {
@@ -195,9 +229,39 @@ func (s *Server) webSentinels(w http.ResponseWriter, r *http.Request) {
 		"Sentinels": sentinels,
 	}
 
-	if err := templates.ExecuteTemplate(w, "sentinels.html", s.newPageData(r, "Sentinels", data)); err != nil {
-		slog.Error("web: template error", "error", err)
+	renderTemplate(w, "sentinels.html", s.newPageData(r, "Sentinels", data))
+}
+
+func (s *Server) webServices(w http.ResponseWriter, r *http.Request) {
+	category := r.URL.Query().Get("category")
+	groupIDStr := r.URL.Query().Get("group_id")
+
+	var groupID *int64
+	if groupIDStr != "" {
+		if gid, err := strconv.ParseInt(groupIDStr, 10, 64); err == nil {
+			groupID = &gid
+		}
 	}
+
+	services, err := db.ListServiceDefinitions(s.DB, category, groupID)
+	if err != nil {
+		slog.Error("web: failed to list services", "error", err)
+		http.Error(w, "Internal Server Error", 500)
+		return
+	}
+
+	groups, _ := db.ListServiceGroups(s.DB)
+
+	data := map[string]any{
+		"Services": services,
+		"Groups":   groups,
+		"Filter": map[string]string{
+			"category": category,
+			"group_id": groupIDStr,
+		},
+	}
+
+	renderTemplate(w, "services.html", s.newPageData(r, "Services", data))
 }
 
 func (s *Server) webDiscovered(w http.ResponseWriter, r *http.Request) {
@@ -212,7 +276,5 @@ func (s *Server) webDiscovered(w http.ResponseWriter, r *http.Request) {
 		"Hosts": hosts,
 	}
 
-	if err := templates.ExecuteTemplate(w, "discovered.html", s.newPageData(r, "Discovered Hosts", data)); err != nil {
-		slog.Error("web: template error", "error", err)
-	}
+	renderTemplate(w, "discovered.html", s.newPageData(r, "Discovered Hosts", data))
 }

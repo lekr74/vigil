@@ -1,8 +1,12 @@
 {{template "layout" .}}
 {{define "content"}}
-<h1>Sentinels</h1>
 
 {{with .Data}}
+<div class="page-header">
+    <h1>Sentinels</h1>
+    <button onclick="openDialog('add-sentinel-dialog')">Add Sentinel</button>
+</div>
+
 {{if .Sentinels}}
 <div class="overflow-auto">
 <table>
@@ -13,6 +17,7 @@
             <th>Location</th>
             <th>Last Seen</th>
             <th>Enabled</th>
+            <th>Actions</th>
         </tr>
     </thead>
     <tbody>
@@ -23,6 +28,12 @@
             <td>{{.Location}}</td>
             <td>{{if .LastSeen}}{{.LastSeen.Format "2006-01-02 15:04:05"}}{{else}}Never{{end}}</td>
             <td>{{if .Enabled}}Yes{{else}}No{{end}}</td>
+            <td>
+                <div class="actions">
+                    <button class="secondary outline" onclick="openEditDialog('edit-sentinel-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', location: '{{.Location}}', enabled: {{.Enabled}}})">Edit</button>
+                    <button class="contrast outline" onclick="deleteSentinel({{.ID}})">Delete</button>
+                </div>
+            </td>
         </tr>
         {{end}}
     </tbody>
@@ -32,4 +43,60 @@
 <p>No sentinels registered.</p>
 {{end}}
 {{end}}
+
+<!-- Add Sentinel Dialog -->
+<dialog id="add-sentinel-dialog">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="closeDialog('add-sentinel-dialog')"></button>
+            <h3>Add Sentinel</h3>
+        </header>
+        <form onsubmit="event.preventDefault(); createSentinel(this)">
+            <label>Name <input type="text" name="name" required placeholder="e.g. sentinel-paris-01"></label>
+            <label>Display Name <input type="text" name="display_name" placeholder="Paris DC Sentinel"></label>
+            <label>Location <input type="text" name="location" placeholder="e.g. Paris DC1"></label>
+            <footer>
+                <button type="button" class="secondary" onclick="closeDialog('add-sentinel-dialog')">Cancel</button>
+                <button type="submit">Create</button>
+            </footer>
+        </form>
+    </article>
+</dialog>
+
+<!-- Edit Sentinel Dialog -->
+<dialog id="edit-sentinel-dialog">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="closeDialog('edit-sentinel-dialog')"></button>
+            <h3>Edit Sentinel</h3>
+        </header>
+        <form onsubmit="event.preventDefault(); updateSentinel(this.elements.id.value, this)">
+            <input type="hidden" name="id">
+            <label>Name <input type="text" name="name" required></label>
+            <label>Display Name <input type="text" name="display_name"></label>
+            <label>Location <input type="text" name="location"></label>
+            <label><input type="checkbox" name="enabled" checked> Enabled</label>
+            <footer>
+                <button type="button" class="secondary" onclick="closeDialog('edit-sentinel-dialog')">Cancel</button>
+                <button type="submit">Save</button>
+            </footer>
+        </form>
+    </article>
+</dialog>
+
+<!-- Token Display Dialog -->
+<dialog id="token-dialog">
+    <article>
+        <header>
+            <h3>Sentinel Created</h3>
+        </header>
+        <p><strong>Save this auth token now!</strong> It will not be shown again.</p>
+        <div class="token-display" id="token-value"></div>
+        <footer>
+            <button onclick="navigator.clipboard.writeText(document.getElementById('token-value').textContent); showToast('Token copied!')">Copy</button>
+            <button class="secondary" onclick="closeDialog('token-dialog'); location.reload()">Close</button>
+        </footer>
+    </article>
+</dialog>
+
 {{end}}

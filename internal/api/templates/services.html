@@ -1,0 +1,138 @@
+{{template "layout" .}}
+{{define "content"}}
+
+{{with .Data}}
+<div class="page-header">
+    <h1>Services</h1>
+    <button onclick="openDialog('add-service-dialog')">Add Service</button>
+</div>
+
+<form method="get" action="/services" role="search">
+    <div class="grid">
+        <select name="category">
+            <option value="">All categories</option>
+            <option value="passive" {{if eq .Filter.category "passive"}}selected{{end}}>Passive</option>
+            <option value="active" {{if eq .Filter.category "active"}}selected{{end}}>Active</option>
+        </select>
+        <select name="group_id">
+            <option value="">All groups</option>
+            {{range .Groups}}
+            <option value="{{.ID}}" {{if eq $.Filter.group_id (printf "%d" .ID)}}selected{{end}}>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
+            {{end}}
+        </select>
+        <button type="submit">Filter</button>
+    </div>
+</form>
+
+{{if .Services}}
+<div class="overflow-auto">
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Category</th>
+            <th>Group</th>
+            <th>Interval</th>
+            <th>Enabled</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Services}}
+        <tr>
+            <td>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
+            <td><small>{{.Type}}</small></td>
+            <td>{{.Category}}</td>
+            <td>{{if .GroupID}}Group #{{.GroupID}}{{else}}-{{end}}</td>
+            <td>{{.CheckInterval}}s</td>
+            <td>{{if .Enabled}}Yes{{else}}No{{end}}</td>
+            <td>
+                <div class="actions">
+                    <button class="secondary outline" onclick="openEditDialog('edit-service-dialog', {id: {{.ID}}, name: '{{.Name}}', type: '{{.Type}}', category: '{{.Category}}', display_name: '{{.DisplayName}}', check_interval: {{.CheckInterval}}, config: '{{.Config}}', enabled: {{.Enabled}}, group_id: '{{if .GroupID}}{{.GroupID}}{{end}}'})">Edit</button>
+                    <button class="contrast outline" onclick="deleteService({{.ID}})">Delete</button>
+                </div>
+            </td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{else}}
+<p>No services defined yet.</p>
+{{end}}
+{{end}}
+
+<!-- Add Service Dialog -->
+<dialog id="add-service-dialog">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="closeDialog('add-service-dialog')"></button>
+            <h3>Add Service</h3>
+        </header>
+        <form onsubmit="event.preventDefault(); createService(this)">
+            <label>Name <input type="text" name="name" required placeholder="e.g. ntp-check"></label>
+            <label>Display Name <input type="text" name="display_name" placeholder="NTP Check"></label>
+            <label>Type <input type="text" name="type" required placeholder="e.g. ntp, dns, http, port"></label>
+            <label>Category
+                <select name="category">
+                    <option value="passive">Passive</option>
+                    <option value="active">Active</option>
+                </select>
+            </label>
+            <label>Group
+                <select name="group_id">
+                    <option value="">No group</option>
+                    {{with .Data}}{{range .Groups}}
+                    <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
+                    {{end}}{{end}}
+                </select>
+            </label>
+            <label>Check Interval (seconds) <input type="number" name="check_interval" value="300" min="10"></label>
+            <label>Config (JSON) <textarea name="config" placeholder='{"port": 123}'></textarea></label>
+            <footer>
+                <button type="button" class="secondary" onclick="closeDialog('add-service-dialog')">Cancel</button>
+                <button type="submit">Create</button>
+            </footer>
+        </form>
+    </article>
+</dialog>
+
+<!-- Edit Service Dialog -->
+<dialog id="edit-service-dialog">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="closeDialog('edit-service-dialog')"></button>
+            <h3>Edit Service</h3>
+        </header>
+        <form onsubmit="event.preventDefault(); updateService(this.elements.id.value, this)">
+            <input type="hidden" name="id">
+            <label>Name <input type="text" name="name" required></label>
+            <label>Display Name <input type="text" name="display_name"></label>
+            <label>Type <input type="text" name="type" required></label>
+            <label>Category
+                <select name="category">
+                    <option value="passive">Passive</option>
+                    <option value="active">Active</option>
+                </select>
+            </label>
+            <label>Group
+                <select name="group_id">
+                    <option value="">No group</option>
+                    {{with .Data}}{{range .Groups}}
+                    <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
+                    {{end}}{{end}}
+                </select>
+            </label>
+            <label>Check Interval (seconds) <input type="number" name="check_interval" value="300" min="10"></label>
+            <label>Config (JSON) <textarea name="config"></textarea></label>
+            <label><input type="checkbox" name="enabled" checked> Enabled</label>
+            <footer>
+                <button type="button" class="secondary" onclick="closeDialog('edit-service-dialog')">Cancel</button>
+                <button type="submit">Save</button>
+            </footer>
+        </form>
+    </article>
+</dialog>
+
+{{end}}

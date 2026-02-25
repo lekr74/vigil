@@ -22,9 +22,9 @@
             <td>Service #{{.ServiceID}}</td>
             <td>{{.FirstSeen.Format "2006-01-02 15:04"}}</td>
             <td>
-                <div class="grid">
-                    <button class="btn-adopt" data-id="{{.ID}}" onclick="adoptHost({{.ID}})">Adopt</button>
-                    <button class="secondary btn-dismiss" data-id="{{.ID}}" onclick="dismissHost({{.ID}})">Dismiss</button>
+                <div class="actions">
+                    <button class="outline" onclick="adoptHost({{.ID}})">Adopt</button>
+                    <button class="secondary outline" onclick="dismissHost({{.ID}})">Dismiss</button>
                 </div>
             </td>
         </tr>

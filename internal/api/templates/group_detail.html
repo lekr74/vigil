@@ -2,10 +2,16 @@
 {{define "content"}}
 {{with .Data}}
 
-<hgroup>
-    <h1>{{if .Group.Icon}}{{.Group.Icon}} {{end}}{{if .Group.DisplayName}}{{.Group.DisplayName}}{{else}}{{.Group.Name}}{{end}}</h1>
-    <p>{{.Group.Description}}</p>
-</hgroup>
+<div class="page-header">
+    <hgroup>
+        <h1>{{if .Group.Icon}}{{.Group.Icon}} {{end}}{{if .Group.DisplayName}}{{.Group.DisplayName}}{{else}}{{.Group.Name}}{{end}}</h1>
+        <p>{{.Group.Description}}</p>
+    </hgroup>
+    <div class="actions">
+        <button class="secondary" onclick="openEditDialog('edit-group-dialog', {name: '{{.Group.Name}}', display_name: '{{.Group.DisplayName}}', description: '{{.Group.Description}}', icon: '{{.Group.Icon}}', sort_order: {{.Group.SortOrder}}})">Edit</button>
+        <button class="contrast" onclick="deleteGroup({{.Group.ID}})">Delete</button>
+    </div>
+</div>
 
 {{if .Services}}
 <h2>Services in this group</h2>
@@ -38,4 +44,26 @@
 {{end}}
 
 {{end}}
+
+<!-- Edit Group Dialog -->
+<dialog id="edit-group-dialog">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="closeDialog('edit-group-dialog')"></button>
+            <h3>Edit Group</h3>
+        </header>
+        <form onsubmit="event.preventDefault(); updateGroup({{with .Data}}{{.Group.ID}}{{end}}, this)">
+            <label>Name <input type="text" name="name" required></label>
+            <label>Display Name <input type="text" name="display_name"></label>
+            <label>Description <textarea name="description"></textarea></label>
+            <label>Icon <input type="text" name="icon"></label>
+            <label>Sort Order <input type="number" name="sort_order" value="0"></label>
+            <footer>
+                <button type="button" class="secondary" onclick="closeDialog('edit-group-dialog')">Cancel</button>
+                <button type="submit">Save</button>
+            </footer>
+        </form>
+    </article>
+</dialog>
+
 {{end}}
