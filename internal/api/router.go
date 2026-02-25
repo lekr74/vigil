@@ -1,0 +1,83 @@
+package api
+
+import (
+	"database/sql"
+	"net/http"
+
+	"github.com/asrinfopro/vigil/internal/auth"
+	"github.com/asrinfopro/vigil/internal/config"
+	"github.com/asrinfopro/vigil/internal/metrics"
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+)
+
+type Server struct {
+	DB      *sql.DB
+	Config  *config.Config
+	Metrics *metrics.Metrics
+}
+
+func NewRouter(s *Server) http.Handler {
+	r := chi.NewRouter()
+	r.Use(middleware.Logger)
+	r.Use(middleware.Recoverer)
+	r.Use(auth.Middleware(s.Config.Auth.HeaderUsername, s.Config.Auth.DevMode))
+
+	// API v1
+	r.Route("/api/v1", func(r chi.Router) {
+		// Hosts
+		r.Get("/hosts", s.ListHosts)
+		r.Post("/hosts", s.CreateHost)
+		r.Get("/hosts/{id}", s.GetHost)
+		r.Put("/hosts/{id}", s.UpdateHost)
+		r.Delete("/hosts/{id}", s.DeleteHost)
+
+		r.Get("/hosts/{id}/aliases", s.ListHostAliases)
+		r.Post("/hosts/{id}/aliases", s.CreateHostAlias)
+		r.Delete("/hosts/{id}/aliases/{aid}", s.DeleteHostAlias)
+
+		r.Get("/hosts/{id}/expectations", s.GetHostExpectations)
+		r.Put("/hosts/{id}/expectations", s.SetHostExpectations)
+
+		// Service Groups
+		r.Get("/groups", s.ListGroups)
+		r.Post("/groups", s.CreateGroup)
+		r.Put("/groups/{id}", s.UpdateGroup)
+		r.Delete("/groups/{id}", s.DeleteGroup)
+		r.Get("/groups/{id}/services", s.ListGroupServices)
+
+		// Service Definitions
+		r.Get("/services", s.ListServices)
+		r.Post("/services", s.CreateService)
+		r.Put("/services/{id}", s.UpdateService)
+		r.Delete("/services/{id}", s.DeleteService)
+
+		// Checks (passive)
+		r.Get("/checks/latest", s.GetChecksLatest)
+		r.Get("/checks/gaps", s.GetChecksGaps)
+
+		// Active checks
+		r.Get("/active/latest", s.GetActiveLatest)
+		r.Get("/active/failing", s.GetActiveFailing)
+
+		// Sentinels
+		r.Get("/sentinels", s.ListSentinels)
+		r.Post("/sentinels", s.CreateSentinel)
+		r.Put("/sentinels/{id}", s.UpdateSentinel)
+		r.Delete("/sentinels/{id}", s.DeleteSentinel)
+
+		// Discovered hosts
+		r.Get("/discovered", s.ListDiscovered)
+		r.Post("/discovered/{id}/adopt", s.AdoptDiscovered)
+		r.Post("/discovered/{id}/dismiss", s.DismissDiscovered)
+
+		// Dashboard & Audit
+		r.Get("/dashboard/summary", s.GetDashboardSummary)
+		r.Get("/audit", s.ListAudit)
+	})
+
+	// Web UI
+	RegisterWebRoutes(r, s)
+
+	return r
+}

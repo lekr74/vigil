@@ -1,0 +1,10 @@
+vigie:
+  url: "https://vigil.example.com"
+  token: "sentinel-auth-token-here"
+
+sentinel:
+  name: "paris-dc"
+  check_interval: 30
+
+metrics:
+  listen: "0.0.0.0:9102"

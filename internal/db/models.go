@@ -1,0 +1,102 @@
+package db
+
+import "time"
+
+type Host struct {
+	ID          int64     `json:"id"`
+	Hostname    string    `json:"hostname"`
+	DisplayName string    `json:"display_name,omitempty"`
+	Description string    `json:"description,omitempty"`
+	Tags        string    `json:"tags,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+type ServiceGroup struct {
+	ID          int64     `json:"id"`
+	Name        string    `json:"name"`
+	DisplayName string    `json:"display_name,omitempty"`
+	Description string    `json:"description,omitempty"`
+	Icon        string    `json:"icon,omitempty"`
+	SortOrder   int       `json:"sort_order"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+type ServiceDefinition struct {
+	ID            int64     `json:"id"`
+	Name          string    `json:"name"`
+	Type          string    `json:"type"`
+	Category      string    `json:"category"`
+	GroupID       *int64    `json:"group_id,omitempty"`
+	DisplayName   string    `json:"display_name,omitempty"`
+	Config        string    `json:"config,omitempty"`
+	Enabled       bool      `json:"enabled"`
+	CheckInterval int       `json:"check_interval"`
+	CreatedAt     time.Time `json:"created_at"`
+}
+
+type HostExpectation struct {
+	HostID    int64 `json:"host_id"`
+	ServiceID int64 `json:"service_id"`
+	Expected  bool  `json:"expected"`
+}
+
+type HostAlias struct {
+	ID     int64  `json:"id"`
+	HostID int64  `json:"host_id"`
+	Alias  string `json:"alias"`
+	Source string `json:"source,omitempty"`
+}
+
+type CheckLatest struct {
+	HostID    int64     `json:"host_id"`
+	ServiceID int64     `json:"service_id"`
+	Present   bool      `json:"present"`
+	Metadata  string    `json:"metadata,omitempty"`
+	CheckedAt time.Time `json:"checked_at"`
+}
+
+type ActiveCheckLatest struct {
+	HostID     int64     `json:"host_id"`
+	ServiceID  int64     `json:"service_id"`
+	SentinelID int64     `json:"sentinel_id"`
+	Success    bool      `json:"success"`
+	LatencyMs  float64   `json:"latency_ms,omitempty"`
+	Message    string    `json:"message,omitempty"`
+	Metadata   string    `json:"metadata,omitempty"`
+	CheckedAt  time.Time `json:"checked_at"`
+}
+
+type Sentinel struct {
+	ID          int64      `json:"id"`
+	Name        string     `json:"name"`
+	DisplayName string     `json:"display_name,omitempty"`
+	Location    string     `json:"location,omitempty"`
+	AuthToken   string     `json:"-"`
+	LastSeen    *time.Time `json:"last_seen,omitempty"`
+	Enabled     bool       `json:"enabled"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+type SentinelAssignment struct {
+	SentinelID int64 `json:"sentinel_id"`
+	ServiceID  int64 `json:"service_id"`
+}
+
+type DiscoveredHost struct {
+	ID        int64     `json:"id"`
+	Identifier string   `json:"identifier"`
+	ServiceID int64     `json:"service_id"`
+	Metadata  string    `json:"metadata,omitempty"`
+	FirstSeen time.Time `json:"first_seen"`
+	Dismissed bool      `json:"dismissed"`
+}
+
+type AuditLogEntry struct {
+	ID        int64     `json:"id"`
+	Username  string    `json:"username,omitempty"`
+	Action    string    `json:"action"`
+	Target    string    `json:"target,omitempty"`
+	Details   string    `json:"details,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}

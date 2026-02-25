@@ -1,0 +1,100 @@
+{{template "layout" .}}
+{{define "content"}}
+{{with .Data}}
+
+<hgroup>
+    <h1>{{.Host.Hostname}}</h1>
+    <p>{{.Host.DisplayName}} — {{.Host.Description}}</p>
+</hgroup>
+
+<div class="grid">
+    <article>
+        <header>Info</header>
+        <dl>
+            <dt>Tags</dt><dd>{{.Host.Tags}}</dd>
+            <dt>Created</dt><dd>{{.Host.CreatedAt.Format "2006-01-02 15:04"}}</dd>
+            <dt>Updated</dt><dd>{{.Host.UpdatedAt.Format "2006-01-02 15:04"}}</dd>
+        </dl>
+    </article>
+    <article>
+        <header>Aliases</header>
+        {{if .Aliases}}
+        <ul>
+            {{range .Aliases}}
+            <li>{{.Alias}} <small>({{.Source}})</small></li>
+            {{end}}
+        </ul>
+        {{else}}
+        <p><small>No aliases</small></p>
+        {{end}}
+    </article>
+</div>
+
+{{if .Expectations}}
+<h2>Expectations &amp; Status</h2>
+<div class="overflow-auto">
+<table>
+    <thead>
+        <tr><th>Service</th><th>Expected</th><th>Present</th></tr>
+    </thead>
+    <tbody>
+        {{range .Expectations}}
+        <tr>
+            <td>Service #{{.ServiceID}}</td>
+            <td>{{if .Expected}}Yes{{else}}No{{end}}</td>
+            <td>-</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+{{if .Checks}}
+<h2>Passive Checks (Latest)</h2>
+<div class="overflow-auto">
+<table>
+    <thead>
+        <tr><th>Service</th><th>Present</th><th>Checked At</th></tr>
+    </thead>
+    <tbody>
+        {{range .Checks}}
+        <tr>
+            <td>Service #{{.ServiceID}}</td>
+            <td>{{if .Present}}Present{{else}}Absent{{end}}</td>
+            <td>{{.CheckedAt.Format "2006-01-02 15:04:05"}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+{{if .ActiveChecks}}
+<h2>Active Checks (Latest)</h2>
+<div class="overflow-auto">
+<table>
+    <thead>
+        <tr><th>Service</th><th>Sentinel</th><th>Success</th><th>Latency</th><th>Message</th><th>Checked At</th></tr>
+    </thead>
+    <tbody>
+        {{range .ActiveChecks}}
+        <tr>
+            <td>Service #{{.ServiceID}}</td>
+            <td>Sentinel #{{.SentinelID}}</td>
+            <td>{{if .Success}}OK{{else}}FAIL{{end}}</td>
+            <td>{{printf "%.1f" .LatencyMs}}ms</td>
+            <td>{{.Message}}</td>
+            <td>{{.CheckedAt.Format "2006-01-02 15:04:05"}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+<h2>Grafana History</h2>
+<p><small>Grafana panels will be embedded here when configured.</small></p>
+
+{{end}}
+{{end}}

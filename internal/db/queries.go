@@ -1,0 +1,836 @@
+package db
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+var hostnameRegex = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.\-]{0,252}$`)
+
+func ValidateHostname(hostname string) error {
+	if !hostnameRegex.MatchString(hostname) {
+		return fmt.Errorf("invalid hostname: must be alphanumeric with hyphens and dots, max 253 chars")
+	}
+	return nil
+}
+
+func ValidateTags(tags string) error {
+	if tags == "" {
+		return nil
+	}
+	var arr []string
+	if err := json.Unmarshal([]byte(tags), &arr); err != nil {
+		return fmt.Errorf("invalid tags: must be a JSON array of strings")
+	}
+	return nil
+}
+
+func ValidateJSONObject(s string) error {
+	if s == "" {
+		return nil
+	}
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(s), &obj); err != nil {
+		return fmt.Errorf("invalid JSON object")
+	}
+	return nil
+}
+
+func ValidateTextField(s string, maxLen int) error {
+	if len(s) > maxLen {
+		return fmt.Errorf("text too long: max %d characters", maxLen)
+	}
+	return nil
+}
+
+// ============================================================
+// HOSTS
+// ============================================================
+
+func CreateHost(db *sql.DB, h *Host) error {
+	result, err := db.Exec(
+		"INSERT INTO hosts (hostname, display_name, description, tags) VALUES (?, ?, ?, ?)",
+		h.Hostname, h.DisplayName, h.Description, h.Tags,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: hostname already exists")
+		}
+		return fmt.Errorf("db: create host: %w", err)
+	}
+	h.ID, _ = result.LastInsertId()
+	return nil
+}
+
+func GetHost(db *sql.DB, id int64) (*Host, error) {
+	h := &Host{}
+	err := db.QueryRow(
+		"SELECT id, hostname, display_name, description, tags, created_at, updated_at FROM hosts WHERE id = ?", id,
+	).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.CreatedAt, &h.UpdatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("db: get host: %w", err)
+	}
+	return h, nil
+}
+
+func ListHosts(db *sql.DB, tag, search, groupName string) ([]Host, error) {
+	query := `SELECT DISTINCT h.id, h.hostname, h.display_name, h.description, h.tags, h.created_at, h.updated_at FROM hosts h`
+	var conditions []string
+	var args []any
+
+	if groupName != "" {
+		query += ` JOIN host_expectations he ON he.host_id = h.id
+			JOIN service_definitions sd ON sd.id = he.service_id
+			JOIN service_groups sg ON sg.id = sd.group_id`
+		conditions = append(conditions, "sg.name = ?")
+		args = append(args, groupName)
+	}
+
+	if tag != "" {
+		conditions = append(conditions, "h.tags LIKE ?")
+		args = append(args, "%\""+tag+"\"%")
+	}
+	if search != "" {
+		conditions = append(conditions, "(h.hostname LIKE ? OR h.display_name LIKE ?)")
+		args = append(args, "%"+search+"%", "%"+search+"%")
+	}
+
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+	query += " ORDER BY h.hostname"
+
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("db: list hosts: %w", err)
+	}
+	defer rows.Close()
+
+	var hosts []Host
+	for rows.Next() {
+		var h Host
+		if err := rows.Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.CreatedAt, &h.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan host: %w", err)
+		}
+		hosts = append(hosts, h)
+	}
+	return hosts, nil
+}
+
+func UpdateHost(db *sql.DB, h *Host) error {
+	result, err := db.Exec(
+		"UPDATE hosts SET hostname = ?, display_name = ?, description = ?, tags = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+		h.Hostname, h.DisplayName, h.Description, h.Tags, h.ID,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: hostname already exists")
+		}
+		return fmt.Errorf("db: update host: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+func DeleteHost(db *sql.DB, id int64) error {
+	result, err := db.Exec("DELETE FROM hosts WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("db: delete host: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+// ============================================================
+// SERVICE GROUPS
+// ============================================================
+
+func CreateServiceGroup(db *sql.DB, g *ServiceGroup) error {
+	result, err := db.Exec(
+		"INSERT INTO service_groups (name, display_name, description, icon, sort_order) VALUES (?, ?, ?, ?, ?)",
+		g.Name, g.DisplayName, g.Description, g.Icon, g.SortOrder,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: group name already exists")
+		}
+		return fmt.Errorf("db: create group: %w", err)
+	}
+	g.ID, _ = result.LastInsertId()
+	return nil
+}
+
+func GetServiceGroup(db *sql.DB, id int64) (*ServiceGroup, error) {
+	g := &ServiceGroup{}
+	err := db.QueryRow(
+		"SELECT id, name, display_name, description, icon, sort_order, created_at FROM service_groups WHERE id = ?", id,
+	).Scan(&g.ID, &g.Name, &g.DisplayName, &g.Description, &g.Icon, &g.SortOrder, &g.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("db: get group: %w", err)
+	}
+	return g, nil
+}
+
+func ListServiceGroups(db *sql.DB) ([]ServiceGroup, error) {
+	rows, err := db.Query("SELECT id, name, display_name, description, icon, sort_order, created_at FROM service_groups ORDER BY sort_order, name")
+	if err != nil {
+		return nil, fmt.Errorf("db: list groups: %w", err)
+	}
+	defer rows.Close()
+
+	var groups []ServiceGroup
+	for rows.Next() {
+		var g ServiceGroup
+		if err := rows.Scan(&g.ID, &g.Name, &g.DisplayName, &g.Description, &g.Icon, &g.SortOrder, &g.CreatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan group: %w", err)
+		}
+		groups = append(groups, g)
+	}
+	return groups, nil
+}
+
+func UpdateServiceGroup(db *sql.DB, g *ServiceGroup) error {
+	result, err := db.Exec(
+		"UPDATE service_groups SET name = ?, display_name = ?, description = ?, icon = ?, sort_order = ? WHERE id = ?",
+		g.Name, g.DisplayName, g.Description, g.Icon, g.SortOrder, g.ID,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: group name already exists")
+		}
+		return fmt.Errorf("db: update group: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+func DeleteServiceGroup(db *sql.DB, id int64) error {
+	result, err := db.Exec("DELETE FROM service_groups WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("db: delete group: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+// ============================================================
+// SERVICE DEFINITIONS
+// ============================================================
+
+func CreateServiceDefinition(db *sql.DB, s *ServiceDefinition) error {
+	result, err := db.Exec(
+		"INSERT INTO service_definitions (name, type, category, group_id, display_name, config, enabled, check_interval) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		s.Name, s.Type, s.Category, s.GroupID, s.DisplayName, s.Config, s.Enabled, s.CheckInterval,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: service name already exists")
+		}
+		return fmt.Errorf("db: create service: %w", err)
+	}
+	s.ID, _ = result.LastInsertId()
+	return nil
+}
+
+func GetServiceDefinition(db *sql.DB, id int64) (*ServiceDefinition, error) {
+	s := &ServiceDefinition{}
+	err := db.QueryRow(
+		"SELECT id, name, type, category, group_id, display_name, config, enabled, check_interval, created_at FROM service_definitions WHERE id = ?", id,
+	).Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.CheckInterval, &s.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("db: get service: %w", err)
+	}
+	return s, nil
+}
+
+func ListServiceDefinitions(db *sql.DB, category string, groupID *int64) ([]ServiceDefinition, error) {
+	query := "SELECT id, name, type, category, group_id, display_name, config, enabled, check_interval, created_at FROM service_definitions"
+	var conditions []string
+	var args []any
+
+	if category != "" {
+		conditions = append(conditions, "category = ?")
+		args = append(args, category)
+	}
+	if groupID != nil {
+		conditions = append(conditions, "group_id = ?")
+		args = append(args, *groupID)
+	}
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+	query += " ORDER BY name"
+
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("db: list services: %w", err)
+	}
+	defer rows.Close()
+
+	var services []ServiceDefinition
+	for rows.Next() {
+		var s ServiceDefinition
+		if err := rows.Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.CheckInterval, &s.CreatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan service: %w", err)
+		}
+		services = append(services, s)
+	}
+	return services, nil
+}
+
+func UpdateServiceDefinition(db *sql.DB, s *ServiceDefinition) error {
+	result, err := db.Exec(
+		"UPDATE service_definitions SET name = ?, type = ?, category = ?, group_id = ?, display_name = ?, config = ?, enabled = ?, check_interval = ? WHERE id = ?",
+		s.Name, s.Type, s.Category, s.GroupID, s.DisplayName, s.Config, s.Enabled, s.CheckInterval, s.ID,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: service name already exists")
+		}
+		return fmt.Errorf("db: update service: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+func DeleteServiceDefinition(db *sql.DB, id int64) error {
+	result, err := db.Exec("DELETE FROM service_definitions WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("db: delete service: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+// ============================================================
+// HOST EXPECTATIONS
+// ============================================================
+
+func GetHostExpectations(db *sql.DB, hostID int64) ([]HostExpectation, error) {
+	rows, err := db.Query("SELECT host_id, service_id, expected FROM host_expectations WHERE host_id = ?", hostID)
+	if err != nil {
+		return nil, fmt.Errorf("db: list expectations: %w", err)
+	}
+	defer rows.Close()
+
+	var exps []HostExpectation
+	for rows.Next() {
+		var e HostExpectation
+		if err := rows.Scan(&e.HostID, &e.ServiceID, &e.Expected); err != nil {
+			return nil, fmt.Errorf("db: scan expectation: %w", err)
+		}
+		exps = append(exps, e)
+	}
+	return exps, nil
+}
+
+func SetHostExpectations(db *sql.DB, hostID int64, expectations []HostExpectation) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return fmt.Errorf("db: begin tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec("DELETE FROM host_expectations WHERE host_id = ?", hostID); err != nil {
+		return fmt.Errorf("db: delete old expectations: %w", err)
+	}
+
+	for _, e := range expectations {
+		if _, err := tx.Exec(
+			"INSERT INTO host_expectations (host_id, service_id, expected) VALUES (?, ?, ?)",
+			hostID, e.ServiceID, e.Expected,
+		); err != nil {
+			return fmt.Errorf("db: insert expectation: %w", err)
+		}
+	}
+
+	return tx.Commit()
+}
+
+// ============================================================
+// HOST ALIASES
+// ============================================================
+
+func ListHostAliases(db *sql.DB, hostID int64) ([]HostAlias, error) {
+	rows, err := db.Query("SELECT id, host_id, alias, source FROM host_aliases WHERE host_id = ?", hostID)
+	if err != nil {
+		return nil, fmt.Errorf("db: list aliases: %w", err)
+	}
+	defer rows.Close()
+
+	var aliases []HostAlias
+	for rows.Next() {
+		var a HostAlias
+		if err := rows.Scan(&a.ID, &a.HostID, &a.Alias, &a.Source); err != nil {
+			return nil, fmt.Errorf("db: scan alias: %w", err)
+		}
+		aliases = append(aliases, a)
+	}
+	return aliases, nil
+}
+
+func CreateHostAlias(db *sql.DB, a *HostAlias) error {
+	result, err := db.Exec(
+		"INSERT INTO host_aliases (host_id, alias, source) VALUES (?, ?, ?)",
+		a.HostID, a.Alias, a.Source,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: alias already exists for this source")
+		}
+		return fmt.Errorf("db: create alias: %w", err)
+	}
+	a.ID, _ = result.LastInsertId()
+	return nil
+}
+
+func DeleteHostAlias(db *sql.DB, hostID, aliasID int64) error {
+	result, err := db.Exec("DELETE FROM host_aliases WHERE id = ? AND host_id = ?", aliasID, hostID)
+	if err != nil {
+		return fmt.Errorf("db: delete alias: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+// ============================================================
+// CHECK LATEST
+// ============================================================
+
+func GetCheckLatestForHost(db *sql.DB, hostID int64) ([]CheckLatest, error) {
+	rows, err := db.Query("SELECT host_id, service_id, present, metadata, checked_at FROM check_latest WHERE host_id = ?", hostID)
+	if err != nil {
+		return nil, fmt.Errorf("db: list check_latest: %w", err)
+	}
+	defer rows.Close()
+
+	var checks []CheckLatest
+	for rows.Next() {
+		var c CheckLatest
+		if err := rows.Scan(&c.HostID, &c.ServiceID, &c.Present, &c.Metadata, &c.CheckedAt); err != nil {
+			return nil, fmt.Errorf("db: scan check_latest: %w", err)
+		}
+		checks = append(checks, c)
+	}
+	return checks, nil
+}
+
+func GetAllCheckLatest(db *sql.DB) ([]CheckLatest, error) {
+	rows, err := db.Query("SELECT host_id, service_id, present, metadata, checked_at FROM check_latest")
+	if err != nil {
+		return nil, fmt.Errorf("db: list all check_latest: %w", err)
+	}
+	defer rows.Close()
+
+	var checks []CheckLatest
+	for rows.Next() {
+		var c CheckLatest
+		if err := rows.Scan(&c.HostID, &c.ServiceID, &c.Present, &c.Metadata, &c.CheckedAt); err != nil {
+			return nil, fmt.Errorf("db: scan check_latest: %w", err)
+		}
+		checks = append(checks, c)
+	}
+	return checks, nil
+}
+
+// ============================================================
+// GAPS
+// ============================================================
+
+type GapEntry struct {
+	HostID      int64  `json:"host_id"`
+	Hostname    string `json:"hostname"`
+	ServiceID   int64  `json:"service_id"`
+	ServiceName string `json:"service_name"`
+	GroupName   string `json:"group_name,omitempty"`
+}
+
+func GetGaps(db *sql.DB) ([]GapEntry, error) {
+	rows, err := db.Query(`
+		SELECT h.id, h.hostname, sd.id, sd.name, COALESCE(sg.name, '') as group_name
+		FROM host_expectations he
+		JOIN hosts h ON h.id = he.host_id
+		JOIN service_definitions sd ON sd.id = he.service_id
+		LEFT JOIN service_groups sg ON sg.id = sd.group_id
+		WHERE he.expected = true
+		AND NOT EXISTS (
+			SELECT 1 FROM check_latest cl
+			WHERE cl.host_id = he.host_id AND cl.service_id = he.service_id AND cl.present = true
+		)
+		ORDER BY h.hostname, sd.name
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("db: get gaps: %w", err)
+	}
+	defer rows.Close()
+
+	var gaps []GapEntry
+	for rows.Next() {
+		var g GapEntry
+		if err := rows.Scan(&g.HostID, &g.Hostname, &g.ServiceID, &g.ServiceName, &g.GroupName); err != nil {
+			return nil, fmt.Errorf("db: scan gap: %w", err)
+		}
+		gaps = append(gaps, g)
+	}
+	return gaps, nil
+}
+
+// ============================================================
+// ACTIVE CHECK LATEST
+// ============================================================
+
+func GetActiveCheckLatestForHost(db *sql.DB, hostID int64) ([]ActiveCheckLatest, error) {
+	rows, err := db.Query(
+		"SELECT host_id, service_id, sentinel_id, success, latency_ms, message, metadata, checked_at FROM active_check_latest WHERE host_id = ?", hostID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("db: list active_check_latest: %w", err)
+	}
+	defer rows.Close()
+
+	var checks []ActiveCheckLatest
+	for rows.Next() {
+		var c ActiveCheckLatest
+		if err := rows.Scan(&c.HostID, &c.ServiceID, &c.SentinelID, &c.Success, &c.LatencyMs, &c.Message, &c.Metadata, &c.CheckedAt); err != nil {
+			return nil, fmt.Errorf("db: scan active_check_latest: %w", err)
+		}
+		checks = append(checks, c)
+	}
+	return checks, nil
+}
+
+func GetAllActiveCheckLatest(db *sql.DB) ([]ActiveCheckLatest, error) {
+	rows, err := db.Query("SELECT host_id, service_id, sentinel_id, success, latency_ms, message, metadata, checked_at FROM active_check_latest")
+	if err != nil {
+		return nil, fmt.Errorf("db: list all active_check_latest: %w", err)
+	}
+	defer rows.Close()
+
+	var checks []ActiveCheckLatest
+	for rows.Next() {
+		var c ActiveCheckLatest
+		if err := rows.Scan(&c.HostID, &c.ServiceID, &c.SentinelID, &c.Success, &c.LatencyMs, &c.Message, &c.Metadata, &c.CheckedAt); err != nil {
+			return nil, fmt.Errorf("db: scan active_check_latest: %w", err)
+		}
+		checks = append(checks, c)
+	}
+	return checks, nil
+}
+
+func GetFailingActiveChecks(db *sql.DB) ([]ActiveCheckLatest, error) {
+	rows, err := db.Query("SELECT host_id, service_id, sentinel_id, success, latency_ms, message, metadata, checked_at FROM active_check_latest WHERE success = false")
+	if err != nil {
+		return nil, fmt.Errorf("db: list failing active checks: %w", err)
+	}
+	defer rows.Close()
+
+	var checks []ActiveCheckLatest
+	for rows.Next() {
+		var c ActiveCheckLatest
+		if err := rows.Scan(&c.HostID, &c.ServiceID, &c.SentinelID, &c.Success, &c.LatencyMs, &c.Message, &c.Metadata, &c.CheckedAt); err != nil {
+			return nil, fmt.Errorf("db: scan failing active check: %w", err)
+		}
+		checks = append(checks, c)
+	}
+	return checks, nil
+}
+
+// ============================================================
+// SENTINELS
+// ============================================================
+
+func CreateSentinel(db *sql.DB, s *Sentinel) error {
+	result, err := db.Exec(
+		"INSERT INTO sentinels (name, display_name, location, auth_token, enabled) VALUES (?, ?, ?, ?, ?)",
+		s.Name, s.DisplayName, s.Location, s.AuthToken, s.Enabled,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: sentinel name already exists")
+		}
+		return fmt.Errorf("db: create sentinel: %w", err)
+	}
+	s.ID, _ = result.LastInsertId()
+	return nil
+}
+
+func GetSentinel(db *sql.DB, id int64) (*Sentinel, error) {
+	s := &Sentinel{}
+	err := db.QueryRow(
+		"SELECT id, name, display_name, location, auth_token, last_seen, enabled, created_at FROM sentinels WHERE id = ?", id,
+	).Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.AuthToken, &s.LastSeen, &s.Enabled, &s.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("db: get sentinel: %w", err)
+	}
+	return s, nil
+}
+
+func ListSentinels(db *sql.DB) ([]Sentinel, error) {
+	rows, err := db.Query("SELECT id, name, display_name, location, auth_token, last_seen, enabled, created_at FROM sentinels ORDER BY name")
+	if err != nil {
+		return nil, fmt.Errorf("db: list sentinels: %w", err)
+	}
+	defer rows.Close()
+
+	var sentinels []Sentinel
+	for rows.Next() {
+		var s Sentinel
+		if err := rows.Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.AuthToken, &s.LastSeen, &s.Enabled, &s.CreatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan sentinel: %w", err)
+		}
+		sentinels = append(sentinels, s)
+	}
+	return sentinels, nil
+}
+
+func UpdateSentinel(db *sql.DB, s *Sentinel) error {
+	result, err := db.Exec(
+		"UPDATE sentinels SET name = ?, display_name = ?, location = ?, enabled = ? WHERE id = ?",
+		s.Name, s.DisplayName, s.Location, s.Enabled, s.ID,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: sentinel name already exists")
+		}
+		return fmt.Errorf("db: update sentinel: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+func DeleteSentinel(db *sql.DB, id int64) error {
+	result, err := db.Exec("DELETE FROM sentinels WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("db: delete sentinel: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+// ============================================================
+// DISCOVERED HOSTS
+// ============================================================
+
+func ListDiscoveredHosts(db *sql.DB) ([]DiscoveredHost, error) {
+	rows, err := db.Query("SELECT id, identifier, service_id, metadata, first_seen, dismissed FROM discovered_hosts WHERE dismissed = false ORDER BY first_seen DESC")
+	if err != nil {
+		return nil, fmt.Errorf("db: list discovered: %w", err)
+	}
+	defer rows.Close()
+
+	var hosts []DiscoveredHost
+	for rows.Next() {
+		var h DiscoveredHost
+		if err := rows.Scan(&h.ID, &h.Identifier, &h.ServiceID, &h.Metadata, &h.FirstSeen, &h.Dismissed); err != nil {
+			return nil, fmt.Errorf("db: scan discovered: %w", err)
+		}
+		hosts = append(hosts, h)
+	}
+	return hosts, nil
+}
+
+func DismissDiscoveredHost(db *sql.DB, id int64) error {
+	result, err := db.Exec("UPDATE discovered_hosts SET dismissed = true WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("db: dismiss discovered: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+func GetDiscoveredHost(db *sql.DB, id int64) (*DiscoveredHost, error) {
+	h := &DiscoveredHost{}
+	err := db.QueryRow(
+		"SELECT id, identifier, service_id, metadata, first_seen, dismissed FROM discovered_hosts WHERE id = ?", id,
+	).Scan(&h.ID, &h.Identifier, &h.ServiceID, &h.Metadata, &h.FirstSeen, &h.Dismissed)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("db: get discovered: %w", err)
+	}
+	return h, nil
+}
+
+// ============================================================
+// AUDIT LOG
+// ============================================================
+
+func CreateAuditLog(db *sql.DB, entry *AuditLogEntry) error {
+	_, err := db.Exec(
+		"INSERT INTO audit_log (username, action, target, details) VALUES (?, ?, ?, ?)",
+		entry.Username, entry.Action, entry.Target, entry.Details,
+	)
+	if err != nil {
+		return fmt.Errorf("db: create audit log: %w", err)
+	}
+	return nil
+}
+
+func ListAuditLog(db *sql.DB, username, action, since, until string) ([]AuditLogEntry, error) {
+	query := "SELECT id, username, action, target, details, created_at FROM audit_log"
+	var conditions []string
+	var args []any
+
+	if username != "" {
+		conditions = append(conditions, "username = ?")
+		args = append(args, username)
+	}
+	if action != "" {
+		conditions = append(conditions, "action = ?")
+		args = append(args, action)
+	}
+	if since != "" {
+		conditions = append(conditions, "created_at >= ?")
+		args = append(args, since)
+	}
+	if until != "" {
+		conditions = append(conditions, "created_at <= ?")
+		args = append(args, until)
+	}
+
+	if len(conditions) > 0 {
+		query += " WHERE " + strings.Join(conditions, " AND ")
+	}
+	query += " ORDER BY created_at DESC LIMIT 500"
+
+	rows, err := db.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("db: list audit: %w", err)
+	}
+	defer rows.Close()
+
+	var entries []AuditLogEntry
+	for rows.Next() {
+		var e AuditLogEntry
+		if err := rows.Scan(&e.ID, &e.Username, &e.Action, &e.Target, &e.Details, &e.CreatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan audit: %w", err)
+		}
+		entries = append(entries, e)
+	}
+	return entries, nil
+}
+
+// ============================================================
+// DASHBOARD SUMMARY
+// ============================================================
+
+type DashboardSummary struct {
+	TotalHosts      int `json:"total_hosts"`
+	TotalServices   int `json:"total_services"`
+	TotalGroups     int `json:"total_groups"`
+	TotalGaps       int `json:"total_gaps"`
+	TotalSentinels  int `json:"total_sentinels"`
+	TotalDiscovered int `json:"total_discovered"`
+	TotalExpectations int `json:"total_expectations"`
+	FailingActive   int `json:"failing_active_checks"`
+	Groups          []GroupSummary `json:"groups"`
+}
+
+type GroupSummary struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	DisplayName string `json:"display_name"`
+	Icon        string `json:"icon"`
+	HostCount   int    `json:"host_count"`
+	GapCount    int    `json:"gap_count"`
+	ServiceCount int   `json:"service_count"`
+}
+
+func GetDashboardSummary(db *sql.DB) (*DashboardSummary, error) {
+	s := &DashboardSummary{}
+
+	db.QueryRow("SELECT COUNT(*) FROM hosts").Scan(&s.TotalHosts)
+	db.QueryRow("SELECT COUNT(*) FROM service_definitions").Scan(&s.TotalServices)
+	db.QueryRow("SELECT COUNT(*) FROM service_groups").Scan(&s.TotalGroups)
+	db.QueryRow("SELECT COUNT(*) FROM host_expectations WHERE expected = true").Scan(&s.TotalExpectations)
+	db.QueryRow("SELECT COUNT(*) FROM sentinels WHERE enabled = true").Scan(&s.TotalSentinels)
+	db.QueryRow("SELECT COUNT(*) FROM discovered_hosts WHERE dismissed = false").Scan(&s.TotalDiscovered)
+	db.QueryRow("SELECT COUNT(*) FROM active_check_latest WHERE success = false").Scan(&s.FailingActive)
+
+	db.QueryRow(`
+		SELECT COUNT(*) FROM host_expectations he
+		WHERE he.expected = true
+		AND NOT EXISTS (
+			SELECT 1 FROM check_latest cl
+			WHERE cl.host_id = he.host_id AND cl.service_id = he.service_id AND cl.present = true
+		)
+	`).Scan(&s.TotalGaps)
+
+	rows, err := db.Query(`
+		SELECT sg.id, sg.name, sg.display_name, sg.icon,
+			COUNT(DISTINCT he.host_id) as host_count,
+			COUNT(DISTINCT sd.id) as service_count,
+			(SELECT COUNT(*) FROM host_expectations he2
+			 JOIN service_definitions sd2 ON sd2.id = he2.service_id
+			 WHERE sd2.group_id = sg.id AND he2.expected = true
+			 AND NOT EXISTS (
+				 SELECT 1 FROM check_latest cl
+				 WHERE cl.host_id = he2.host_id AND cl.service_id = he2.service_id AND cl.present = true
+			 )) as gap_count
+		FROM service_groups sg
+		LEFT JOIN service_definitions sd ON sd.group_id = sg.id
+		LEFT JOIN host_expectations he ON he.service_id = sd.id
+		GROUP BY sg.id
+		ORDER BY sg.sort_order, sg.name
+	`)
+	if err != nil {
+		return s, nil
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var g GroupSummary
+		if err := rows.Scan(&g.ID, &g.Name, &g.DisplayName, &g.Icon, &g.HostCount, &g.ServiceCount, &g.GapCount); err != nil {
+			continue
+		}
+		s.Groups = append(s.Groups, g)
+	}
+
+	return s, nil
+}

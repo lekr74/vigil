@@ -1,0 +1,15 @@
+[Unit]
+Description=Vigil - Infrastructure Service Tracker (Vigie)
+After=network.target
+
+[Service]
+Type=simple
+User=vigil
+Group=vigil
+ExecStart=/usr/local/bin/vigil -config /etc/vigil/config.yaml
+Restart=always
+RestartSec=5
+WorkingDirectory=/var/lib/vigil
+
+[Install]
+WantedBy=multi-user.target

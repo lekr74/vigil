@@ -1,0 +1,492 @@
+package db
+
+import (
+	"database/sql"
+	"testing"
+)
+
+func setupTestDB(t *testing.T) *sql.DB {
+	t.Helper()
+	db, err := OpenMemory()
+	if err != nil {
+		t.Fatalf("failed to open test db: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+func TestMigrations(t *testing.T) {
+	db := setupTestDB(t)
+
+	// Verify all tables exist
+	tables := []string{
+		"hosts", "service_groups", "service_definitions", "host_expectations",
+		"host_aliases", "check_latest", "active_check_latest", "sentinels",
+		"sentinel_assignments", "discovered_hosts", "audit_log",
+	}
+	for _, table := range tables {
+		var count int
+		err := db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count)
+		if err != nil {
+			t.Errorf("table %s does not exist: %v", table, err)
+		}
+	}
+}
+
+func TestForeignKeysEnabled(t *testing.T) {
+	db := setupTestDB(t)
+
+	var fk int
+	db.QueryRow("PRAGMA foreign_keys").Scan(&fk)
+	if fk != 1 {
+		t.Errorf("foreign_keys = %d, want 1", fk)
+	}
+}
+
+// ============================================================
+// HOSTS
+// ============================================================
+
+func TestCreateHost(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "srv-01.example.com", DisplayName: "Server 01", Tags: `["prod","gpu"]`}
+	if err := CreateHost(db, h); err != nil {
+		t.Fatalf("CreateHost failed: %v", err)
+	}
+	if h.ID == 0 {
+		t.Error("expected non-zero ID")
+	}
+}
+
+func TestCreateHostDuplicate(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "srv-01"}
+	CreateHost(db, h)
+
+	h2 := &Host{Hostname: "srv-01"}
+	err := CreateHost(db, h2)
+	if err == nil {
+		t.Fatal("expected error for duplicate hostname")
+	}
+	if err.Error() != "conflict: hostname already exists" {
+		t.Errorf("unexpected error: %v", err)
+	}
+}
+
+func TestGetHost(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "srv-01", DisplayName: "Server 1"}
+	CreateHost(db, h)
+
+	got, err := GetHost(db, h.ID)
+	if err != nil {
+		t.Fatalf("GetHost failed: %v", err)
+	}
+	if got.Hostname != "srv-01" {
+		t.Errorf("hostname = %s, want srv-01", got.Hostname)
+	}
+	if got.DisplayName != "Server 1" {
+		t.Errorf("display_name = %s, want Server 1", got.DisplayName)
+	}
+}
+
+func TestGetHostNotFound(t *testing.T) {
+	db := setupTestDB(t)
+
+	got, err := GetHost(db, 999)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != nil {
+		t.Error("expected nil for nonexistent host")
+	}
+}
+
+func TestListHosts(t *testing.T) {
+	db := setupTestDB(t)
+
+	CreateHost(db, &Host{Hostname: "alpha"})
+	CreateHost(db, &Host{Hostname: "beta"})
+	CreateHost(db, &Host{Hostname: "gamma", Tags: `["gpu"]`})
+
+	// List all
+	hosts, err := ListHosts(db, "", "", "")
+	if err != nil {
+		t.Fatalf("ListHosts failed: %v", err)
+	}
+	if len(hosts) != 3 {
+		t.Errorf("got %d hosts, want 3", len(hosts))
+	}
+
+	// Search
+	hosts, _ = ListHosts(db, "", "alp", "")
+	if len(hosts) != 1 {
+		t.Errorf("search 'alp': got %d hosts, want 1", len(hosts))
+	}
+
+	// Tag filter
+	hosts, _ = ListHosts(db, "gpu", "", "")
+	if len(hosts) != 1 {
+		t.Errorf("tag 'gpu': got %d hosts, want 1", len(hosts))
+	}
+}
+
+func TestUpdateHost(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "srv-01"}
+	CreateHost(db, h)
+
+	h.Hostname = "srv-01-renamed"
+	h.DisplayName = "Updated"
+	if err := UpdateHost(db, h); err != nil {
+		t.Fatalf("UpdateHost failed: %v", err)
+	}
+
+	got, _ := GetHost(db, h.ID)
+	if got.Hostname != "srv-01-renamed" {
+		t.Errorf("hostname = %s, want srv-01-renamed", got.Hostname)
+	}
+}
+
+func TestDeleteHost(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "srv-01"}
+	CreateHost(db, h)
+
+	if err := DeleteHost(db, h.ID); err != nil {
+		t.Fatalf("DeleteHost failed: %v", err)
+	}
+
+	got, _ := GetHost(db, h.ID)
+	if got != nil {
+		t.Error("expected nil after delete")
+	}
+}
+
+func TestDeleteHostCascade(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "srv-01"}
+	CreateHost(db, h)
+
+	// Create a service and expectation
+	svc := &ServiceDefinition{Name: "test-svc", Type: "test", Category: "provider"}
+	CreateServiceDefinition(db, svc)
+
+	SetHostExpectations(db, h.ID, []HostExpectation{
+		{HostID: h.ID, ServiceID: svc.ID, Expected: true},
+	})
+
+	CreateHostAlias(db, &HostAlias{HostID: h.ID, Alias: "alias-01", Source: "manual"})
+
+	// Delete host - should cascade
+	DeleteHost(db, h.ID)
+
+	// Verify expectations are gone
+	exps, _ := GetHostExpectations(db, h.ID)
+	if len(exps) != 0 {
+		t.Errorf("expectations not cascaded: got %d", len(exps))
+	}
+
+	// Verify aliases are gone
+	aliases, _ := ListHostAliases(db, h.ID)
+	if len(aliases) != 0 {
+		t.Errorf("aliases not cascaded: got %d", len(aliases))
+	}
+}
+
+// ============================================================
+// SERVICE GROUPS
+// ============================================================
+
+func TestCRUDServiceGroup(t *testing.T) {
+	db := setupTestDB(t)
+
+	g := &ServiceGroup{Name: "monitoring", DisplayName: "Monitoring", Icon: "M"}
+	if err := CreateServiceGroup(db, g); err != nil {
+		t.Fatalf("CreateServiceGroup failed: %v", err)
+	}
+
+	got, _ := GetServiceGroup(db, g.ID)
+	if got.Name != "monitoring" {
+		t.Errorf("name = %s, want monitoring", got.Name)
+	}
+
+	groups, _ := ListServiceGroups(db)
+	if len(groups) != 1 {
+		t.Errorf("got %d groups, want 1", len(groups))
+	}
+
+	g.DisplayName = "Updated"
+	UpdateServiceGroup(db, g)
+	got, _ = GetServiceGroup(db, g.ID)
+	if got.DisplayName != "Updated" {
+		t.Errorf("display_name = %s, want Updated", got.DisplayName)
+	}
+
+	DeleteServiceGroup(db, g.ID)
+	got, _ = GetServiceGroup(db, g.ID)
+	if got != nil {
+		t.Error("expected nil after delete")
+	}
+}
+
+// ============================================================
+// SERVICE DEFINITIONS
+// ============================================================
+
+func TestCRUDServiceDefinition(t *testing.T) {
+	db := setupTestDB(t)
+
+	s := &ServiceDefinition{Name: "librenms", Type: "librenms", Category: "provider", CheckInterval: 300}
+	if err := CreateServiceDefinition(db, s); err != nil {
+		t.Fatalf("CreateServiceDefinition failed: %v", err)
+	}
+
+	got, _ := GetServiceDefinition(db, s.ID)
+	if got.Name != "librenms" {
+		t.Errorf("name = %s, want librenms", got.Name)
+	}
+
+	services, _ := ListServiceDefinitions(db, "provider", nil)
+	if len(services) != 1 {
+		t.Errorf("got %d services, want 1", len(services))
+	}
+
+	s.DisplayName = "LibreNMS Updated"
+	UpdateServiceDefinition(db, s)
+	got, _ = GetServiceDefinition(db, s.ID)
+	if got.DisplayName != "LibreNMS Updated" {
+		t.Errorf("display_name = %s, want LibreNMS Updated", got.DisplayName)
+	}
+
+	DeleteServiceDefinition(db, s.ID)
+	got, _ = GetServiceDefinition(db, s.ID)
+	if got != nil {
+		t.Error("expected nil after delete")
+	}
+}
+
+// ============================================================
+// EXPECTATIONS
+// ============================================================
+
+func TestHostExpectations(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "srv-01"}
+	CreateHost(db, h)
+
+	s1 := &ServiceDefinition{Name: "svc1", Type: "test", Category: "provider"}
+	s2 := &ServiceDefinition{Name: "svc2", Type: "test", Category: "provider"}
+	CreateServiceDefinition(db, s1)
+	CreateServiceDefinition(db, s2)
+
+	exps := []HostExpectation{
+		{HostID: h.ID, ServiceID: s1.ID, Expected: true},
+		{HostID: h.ID, ServiceID: s2.ID, Expected: true},
+	}
+	if err := SetHostExpectations(db, h.ID, exps); err != nil {
+		t.Fatalf("SetHostExpectations failed: %v", err)
+	}
+
+	got, _ := GetHostExpectations(db, h.ID)
+	if len(got) != 2 {
+		t.Errorf("got %d expectations, want 2", len(got))
+	}
+
+	// Bulk replace
+	SetHostExpectations(db, h.ID, []HostExpectation{
+		{HostID: h.ID, ServiceID: s1.ID, Expected: false},
+	})
+	got, _ = GetHostExpectations(db, h.ID)
+	if len(got) != 1 {
+		t.Errorf("after replace: got %d expectations, want 1", len(got))
+	}
+}
+
+// ============================================================
+// ALIASES
+// ============================================================
+
+func TestHostAliases(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "srv-01"}
+	CreateHost(db, h)
+
+	a := &HostAlias{HostID: h.ID, Alias: "10.0.0.1", Source: "manual"}
+	if err := CreateHostAlias(db, a); err != nil {
+		t.Fatalf("CreateHostAlias failed: %v", err)
+	}
+
+	aliases, _ := ListHostAliases(db, h.ID)
+	if len(aliases) != 1 {
+		t.Errorf("got %d aliases, want 1", len(aliases))
+	}
+
+	DeleteHostAlias(db, h.ID, a.ID)
+	aliases, _ = ListHostAliases(db, h.ID)
+	if len(aliases) != 0 {
+		t.Errorf("after delete: got %d aliases, want 0", len(aliases))
+	}
+}
+
+// ============================================================
+// SENTINELS
+// ============================================================
+
+func TestCRUDSentinel(t *testing.T) {
+	db := setupTestDB(t)
+
+	s := &Sentinel{Name: "paris-dc", Location: "Paris", AuthToken: "token123", Enabled: true}
+	if err := CreateSentinel(db, s); err != nil {
+		t.Fatalf("CreateSentinel failed: %v", err)
+	}
+
+	got, _ := GetSentinel(db, s.ID)
+	if got.Name != "paris-dc" {
+		t.Errorf("name = %s, want paris-dc", got.Name)
+	}
+
+	sentinels, _ := ListSentinels(db)
+	if len(sentinels) != 1 {
+		t.Errorf("got %d sentinels, want 1", len(sentinels))
+	}
+
+	s.DisplayName = "Paris DC Updated"
+	UpdateSentinel(db, s)
+	got, _ = GetSentinel(db, s.ID)
+	if got.DisplayName != "Paris DC Updated" {
+		t.Errorf("display_name = %s, want Paris DC Updated", got.DisplayName)
+	}
+
+	DeleteSentinel(db, s.ID)
+	got, _ = GetSentinel(db, s.ID)
+	if got != nil {
+		t.Error("expected nil after delete")
+	}
+}
+
+// ============================================================
+// GAPS
+// ============================================================
+
+func TestGaps(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "srv-01"}
+	CreateHost(db, h)
+
+	svc := &ServiceDefinition{Name: "svc1", Type: "test", Category: "provider"}
+	CreateServiceDefinition(db, svc)
+
+	// Set expectation
+	SetHostExpectations(db, h.ID, []HostExpectation{
+		{HostID: h.ID, ServiceID: svc.ID, Expected: true},
+	})
+
+	// No check_latest yet → should be a gap
+	gaps, err := GetGaps(db)
+	if err != nil {
+		t.Fatalf("GetGaps failed: %v", err)
+	}
+	if len(gaps) != 1 {
+		t.Errorf("got %d gaps, want 1", len(gaps))
+	}
+	if gaps[0].Hostname != "srv-01" {
+		t.Errorf("gap hostname = %s, want srv-01", gaps[0].Hostname)
+	}
+
+	// Add a check_latest with present=true → gap should disappear
+	db.Exec("INSERT INTO check_latest (host_id, service_id, present, checked_at) VALUES (?, ?, true, CURRENT_TIMESTAMP)", h.ID, svc.ID)
+	gaps, _ = GetGaps(db)
+	if len(gaps) != 0 {
+		t.Errorf("after check present: got %d gaps, want 0", len(gaps))
+	}
+}
+
+// ============================================================
+// AUDIT LOG
+// ============================================================
+
+func TestAuditLog(t *testing.T) {
+	db := setupTestDB(t)
+
+	CreateAuditLog(db, &AuditLogEntry{Username: "dev", Action: "create_host", Target: "srv-01"})
+	CreateAuditLog(db, &AuditLogEntry{Username: "admin", Action: "delete_host", Target: "srv-02"})
+
+	entries, err := ListAuditLog(db, "", "", "", "")
+	if err != nil {
+		t.Fatalf("ListAuditLog failed: %v", err)
+	}
+	if len(entries) != 2 {
+		t.Errorf("got %d entries, want 2", len(entries))
+	}
+
+	// Filter by username
+	entries, _ = ListAuditLog(db, "dev", "", "", "")
+	if len(entries) != 1 {
+		t.Errorf("filter by username: got %d, want 1", len(entries))
+	}
+}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+
+func TestDashboardSummary(t *testing.T) {
+	db := setupTestDB(t)
+
+	CreateHost(db, &Host{Hostname: "h1"})
+	CreateHost(db, &Host{Hostname: "h2"})
+	CreateServiceDefinition(db, &ServiceDefinition{Name: "s1", Type: "test", Category: "provider"})
+
+	summary, err := GetDashboardSummary(db)
+	if err != nil {
+		t.Fatalf("GetDashboardSummary failed: %v", err)
+	}
+	if summary.TotalHosts != 2 {
+		t.Errorf("total_hosts = %d, want 2", summary.TotalHosts)
+	}
+	if summary.TotalServices != 1 {
+		t.Errorf("total_services = %d, want 1", summary.TotalServices)
+	}
+}
+
+// ============================================================
+// VALIDATION
+// ============================================================
+
+func TestValidateHostname(t *testing.T) {
+	valid := []string{"srv-01", "my.host.name", "a", "a-b-c.d.e"}
+	for _, h := range valid {
+		if err := ValidateHostname(h); err != nil {
+			t.Errorf("ValidateHostname(%q) = %v, want nil", h, err)
+		}
+	}
+
+	invalid := []string{"", "-bad", ".bad", "has space", "has@char"}
+	for _, h := range invalid {
+		if err := ValidateHostname(h); err == nil {
+			t.Errorf("ValidateHostname(%q) = nil, want error", h)
+		}
+	}
+}
+
+func TestValidateTags(t *testing.T) {
+	if err := ValidateTags(""); err != nil {
+		t.Errorf("empty tags should be valid: %v", err)
+	}
+	if err := ValidateTags(`["a","b"]`); err != nil {
+		t.Errorf("valid tags: %v", err)
+	}
+	if err := ValidateTags("not json"); err == nil {
+		t.Error("invalid tags should error")
+	}
+}

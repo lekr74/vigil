@@ -1,0 +1,7 @@
+bin/
+*.db
+*.db-shm
+*.db-wal
+vigil
+vigil-sentinel
+.claude/

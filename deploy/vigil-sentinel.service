@@ -1,0 +1,14 @@
+[Unit]
+Description=Vigil Sentinel
+After=network.target
+
+[Service]
+Type=simple
+User=vigil-sentinel
+Group=vigil-sentinel
+ExecStart=/usr/local/bin/vigil-sentinel -config /etc/vigil/sentinel.yaml
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

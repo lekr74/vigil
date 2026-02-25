@@ -1,0 +1,35 @@
+{{template "layout" .}}
+{{define "content"}}
+<h1>Sentinels</h1>
+
+{{with .Data}}
+{{if .Sentinels}}
+<div class="overflow-auto">
+<table>
+    <thead>
+        <tr>
+            <th>Status</th>
+            <th>Name</th>
+            <th>Location</th>
+            <th>Last Seen</th>
+            <th>Enabled</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Sentinels}}
+        <tr>
+            <td>{{if .Enabled}}ON{{else}}OFF{{end}}</td>
+            <td>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
+            <td>{{.Location}}</td>
+            <td>{{if .LastSeen}}{{.LastSeen.Format "2006-01-02 15:04:05"}}{{else}}Never{{end}}</td>
+            <td>{{if .Enabled}}Yes{{else}}No{{end}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{else}}
+<p>No sentinels registered.</p>
+{{end}}
+{{end}}
+{{end}}

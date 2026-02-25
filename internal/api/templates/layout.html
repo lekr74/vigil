@@ -1,0 +1,36 @@
+{{define "layout"}}
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vigil — {{.Title}}</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <nav class="container-fluid">
+        <ul>
+            <li><a href="/"><strong>Vigil</strong></a></li>
+        </ul>
+        <ul>
+            <li><a href="/">Dashboard</a></li>
+            <li><a href="/hosts">Hosts</a></li>
+            <li><a href="/groups">Groups</a></li>
+            <li><a href="/sentinels">Sentinels</a></li>
+            <li><a href="/discovered">Discovered</a></li>
+        </ul>
+        <ul>
+            <li><small>{{.Username}}</small></li>
+        </ul>
+    </nav>
+    <main class="container">
+        {{template "content" .}}
+    </main>
+    <footer class="container">
+        <small>Vigil — Infrastructure Service Tracker</small>
+    </footer>
+    <script src="/static/app.js"></script>
+</body>
+</html>
+{{end}}

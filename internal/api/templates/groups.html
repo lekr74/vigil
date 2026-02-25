@@ -1,0 +1,39 @@
+{{template "layout" .}}
+{{define "content"}}
+<h1>Service Groups</h1>
+
+{{with .Data}}
+{{if .Summary.Groups}}
+<div class="overflow-auto">
+<table>
+    <thead>
+        <tr>
+            <th>Group</th>
+            <th>Services</th>
+            <th>Hosts</th>
+            <th>Gaps</th>
+            <th>Coverage</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Summary.Groups}}
+        <tr>
+            <td>{{if .Icon}}{{.Icon}} {{end}}<a href="/groups/{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</a></td>
+            <td>{{.ServiceCount}}</td>
+            <td>{{.HostCount}}</td>
+            <td>{{if gt .GapCount 0}}<mark>{{.GapCount}}</mark>{{else}}0{{end}}</td>
+            <td>
+                {{if gt .HostCount 0}}
+                <progress value="{{sub .HostCount .GapCount}}" max="{{.HostCount}}"></progress>
+                {{else}}-{{end}}
+            </td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{else}}
+<p>No groups defined yet.</p>
+{{end}}
+{{end}}
+{{end}}

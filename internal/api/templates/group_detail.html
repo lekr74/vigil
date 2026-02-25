@@ -1,0 +1,41 @@
+{{template "layout" .}}
+{{define "content"}}
+{{with .Data}}
+
+<hgroup>
+    <h1>{{if .Group.Icon}}{{.Group.Icon}} {{end}}{{if .Group.DisplayName}}{{.Group.DisplayName}}{{else}}{{.Group.Name}}{{end}}</h1>
+    <p>{{.Group.Description}}</p>
+</hgroup>
+
+{{if .Services}}
+<h2>Services in this group</h2>
+<div class="overflow-auto">
+<table>
+    <thead>
+        <tr>
+            <th>Service</th>
+            <th>Type</th>
+            <th>Category</th>
+            <th>Enabled</th>
+            <th>Interval</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Services}}
+        <tr>
+            <td>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
+            <td>{{.Type}}</td>
+            <td>{{.Category}}</td>
+            <td>{{if .Enabled}}Yes{{else}}No{{end}}</td>
+            <td>{{.CheckInterval}}s</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{else}}
+<p>No services in this group.</p>
+{{end}}
+
+{{end}}
+{{end}}

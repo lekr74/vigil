@@ -1,0 +1,490 @@
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/asrinfopro/vigil/internal/config"
+	"github.com/asrinfopro/vigil/internal/db"
+	"github.com/asrinfopro/vigil/internal/metrics"
+)
+
+func setupTestServer(t *testing.T) (*httptest.Server, *Server) {
+	t.Helper()
+	database, err := db.OpenMemory()
+	if err != nil {
+		t.Fatalf("failed to open test db: %v", err)
+	}
+	t.Cleanup(func() { database.Close() })
+
+	cfg := &config.Config{
+		Auth: config.AuthConfig{
+			HeaderUsername: "X-Test-User",
+			DevMode:        true,
+		},
+	}
+
+	m := metrics.New(database)
+
+	srv := &Server{
+		DB:      database,
+		Config:  cfg,
+		Metrics: m,
+	}
+
+	router := NewRouter(srv)
+	ts := httptest.NewServer(router)
+	t.Cleanup(ts.Close)
+
+	return ts, srv
+}
+
+func doJSON(method, url string, body any) (*http.Response, error) {
+	var buf bytes.Buffer
+	if body != nil {
+		json.NewEncoder(&buf).Encode(body)
+	}
+	req, err := http.NewRequest(method, url, &buf)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	return http.DefaultClient.Do(req)
+}
+
+func decodeJSON(resp *http.Response, v any) error {
+	defer resp.Body.Close()
+	return json.NewDecoder(resp.Body).Decode(v)
+}
+
+// ============================================================
+// HOSTS
+// ============================================================
+
+func TestAPICreateHost(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, err := doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{
+		"hostname":     "srv-01",
+		"display_name": "Server 01",
+		"tags":         `["prod"]`,
+	})
+	if err != nil {
+		t.Fatalf("request failed: %v", err)
+	}
+	if resp.StatusCode != http.StatusCreated {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusCreated)
+	}
+
+	var host map[string]any
+	decodeJSON(resp, &host)
+	if host["hostname"] != "srv-01" {
+		t.Errorf("hostname = %v, want srv-01", host["hostname"])
+	}
+}
+
+func TestAPICreateHostDuplicate(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "srv-01"})
+
+	resp, _ := doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "srv-01"})
+	if resp.StatusCode != http.StatusConflict {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusConflict)
+	}
+}
+
+func TestAPICreateHostInvalidHostname(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "-invalid"})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusBadRequest)
+	}
+}
+
+func TestAPIListHosts(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "alpha"})
+	doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "beta"})
+
+	resp, _ := http.Get(ts.URL + "/api/v1/hosts")
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+
+	var hosts []map[string]any
+	decodeJSON(resp, &hosts)
+	if len(hosts) != 2 {
+		t.Errorf("got %d hosts, want 2", len(hosts))
+	}
+}
+
+func TestAPIListHostsSearch(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "web-server-01"})
+	doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "db-server-01"})
+
+	resp, _ := http.Get(ts.URL + "/api/v1/hosts?search=web")
+	var hosts []map[string]any
+	decodeJSON(resp, &hosts)
+	if len(hosts) != 1 {
+		t.Errorf("search 'web': got %d hosts, want 1", len(hosts))
+	}
+}
+
+func TestAPIGetHost(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "srv-01"})
+	var created map[string]any
+	decodeJSON(resp, &created)
+
+	resp, _ = http.Get(ts.URL + "/api/v1/hosts/1")
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+
+	var detail map[string]any
+	decodeJSON(resp, &detail)
+	host := detail["host"].(map[string]any)
+	if host["hostname"] != "srv-01" {
+		t.Errorf("hostname = %v, want srv-01", host["hostname"])
+	}
+}
+
+func TestAPIGetHostNotFound(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := http.Get(ts.URL + "/api/v1/hosts/999")
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
+	}
+}
+
+func TestAPIUpdateHost(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "srv-01"})
+
+	resp, _ := doJSON("PUT", ts.URL+"/api/v1/hosts/1", map[string]any{
+		"hostname":     "srv-01-updated",
+		"display_name": "Updated",
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}
+
+func TestAPIDeleteHost(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "srv-01"})
+
+	resp, _ := doJSON("DELETE", ts.URL+"/api/v1/hosts/1", nil)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusNoContent)
+	}
+
+	// Verify gone
+	resp, _ = http.Get(ts.URL + "/api/v1/hosts/1")
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("after delete: status = %d, want %d", resp.StatusCode, http.StatusNotFound)
+	}
+}
+
+// ============================================================
+// GROUPS
+// ============================================================
+
+func TestAPICRUDGroup(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	// Create
+	resp, _ := doJSON("POST", ts.URL+"/api/v1/groups", map[string]any{
+		"name": "monitoring", "display_name": "Monitoring",
+	})
+	if resp.StatusCode != http.StatusCreated {
+		t.Errorf("create status = %d, want %d", resp.StatusCode, http.StatusCreated)
+	}
+
+	// List
+	resp, _ = http.Get(ts.URL + "/api/v1/groups")
+	var groups []map[string]any
+	decodeJSON(resp, &groups)
+	if len(groups) != 1 {
+		t.Errorf("got %d groups, want 1", len(groups))
+	}
+
+	// Update
+	resp, _ = doJSON("PUT", ts.URL+"/api/v1/groups/1", map[string]any{
+		"name": "monitoring-updated", "display_name": "Updated",
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("update status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+
+	// Delete
+	resp, _ = doJSON("DELETE", ts.URL+"/api/v1/groups/1", nil)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Errorf("delete status = %d, want %d", resp.StatusCode, http.StatusNoContent)
+	}
+}
+
+// ============================================================
+// SERVICES
+// ============================================================
+
+func TestAPICRUDService(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := doJSON("POST", ts.URL+"/api/v1/services", map[string]any{
+		"name": "librenms", "type": "librenms", "category": "provider",
+	})
+	if resp.StatusCode != http.StatusCreated {
+		t.Errorf("create status = %d, want %d", resp.StatusCode, http.StatusCreated)
+	}
+
+	resp, _ = http.Get(ts.URL + "/api/v1/services")
+	var services []map[string]any
+	decodeJSON(resp, &services)
+	if len(services) != 1 {
+		t.Errorf("got %d services, want 1", len(services))
+	}
+
+	resp, _ = doJSON("PUT", ts.URL+"/api/v1/services/1", map[string]any{
+		"name": "librenms-v2", "type": "librenms", "category": "provider",
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("update status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+
+	resp, _ = doJSON("DELETE", ts.URL+"/api/v1/services/1", nil)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Errorf("delete status = %d, want %d", resp.StatusCode, http.StatusNoContent)
+	}
+}
+
+// ============================================================
+// SENTINELS
+// ============================================================
+
+func TestAPICRUDSentinel(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := doJSON("POST", ts.URL+"/api/v1/sentinels", map[string]any{
+		"name": "paris-dc", "location": "Paris",
+	})
+	if resp.StatusCode != http.StatusCreated {
+		t.Errorf("create status = %d, want %d", resp.StatusCode, http.StatusCreated)
+	}
+
+	// Verify token is returned
+	var result map[string]any
+	decodeJSON(resp, &result)
+	if result["auth_token"] == nil || result["auth_token"] == "" {
+		t.Error("expected auth_token in response")
+	}
+
+	resp, _ = http.Get(ts.URL + "/api/v1/sentinels")
+	var sentinels []map[string]any
+	decodeJSON(resp, &sentinels)
+	if len(sentinels) != 1 {
+		t.Errorf("got %d sentinels, want 1", len(sentinels))
+	}
+
+	resp, _ = doJSON("PUT", ts.URL+"/api/v1/sentinels/1", map[string]any{
+		"name": "paris-dc-v2", "enabled": true,
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("update status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+
+	resp, _ = doJSON("DELETE", ts.URL+"/api/v1/sentinels/1", nil)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Errorf("delete status = %d, want %d", resp.StatusCode, http.StatusNoContent)
+	}
+}
+
+// ============================================================
+// EXPECTATIONS
+// ============================================================
+
+func TestAPIExpectations(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "srv-01"})
+	doJSON("POST", ts.URL+"/api/v1/services", map[string]any{
+		"name": "svc1", "type": "test", "category": "provider",
+	})
+
+	// Set expectations
+	resp, _ := doJSON("PUT", ts.URL+"/api/v1/hosts/1/expectations", []map[string]any{
+		{"service_id": 1, "expected": true},
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("set expectations status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+
+	// Get expectations
+	resp, _ = http.Get(ts.URL + "/api/v1/hosts/1/expectations")
+	var exps []map[string]any
+	decodeJSON(resp, &exps)
+	if len(exps) != 1 {
+		t.Errorf("got %d expectations, want 1", len(exps))
+	}
+}
+
+// ============================================================
+// CHECKS & GAPS
+// ============================================================
+
+func TestAPIChecksGaps(t *testing.T) {
+	ts, srv := setupTestServer(t)
+
+	doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "srv-01"})
+	doJSON("POST", ts.URL+"/api/v1/services", map[string]any{
+		"name": "svc1", "type": "test", "category": "provider",
+	})
+	doJSON("PUT", ts.URL+"/api/v1/hosts/1/expectations", []map[string]any{
+		{"service_id": 1, "expected": true},
+	})
+
+	// Should have 1 gap
+	resp, _ := http.Get(ts.URL + "/api/v1/checks/gaps")
+	var gaps []map[string]any
+	decodeJSON(resp, &gaps)
+	if len(gaps) != 1 {
+		t.Errorf("got %d gaps, want 1", len(gaps))
+	}
+
+	// Add check present
+	srv.DB.Exec("INSERT INTO check_latest (host_id, service_id, present, checked_at) VALUES (1, 1, true, CURRENT_TIMESTAMP)")
+
+	resp, _ = http.Get(ts.URL + "/api/v1/checks/gaps")
+	decodeJSON(resp, &gaps)
+	if len(gaps) != 0 {
+		t.Errorf("after check: got %d gaps, want 0", len(gaps))
+	}
+}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+
+func TestAPIDashboardSummary(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "h1"})
+	doJSON("POST", ts.URL+"/api/v1/hosts", map[string]any{"hostname": "h2"})
+
+	resp, _ := http.Get(ts.URL + "/api/v1/dashboard/summary")
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+
+	var summary map[string]any
+	decodeJSON(resp, &summary)
+	if summary["total_hosts"].(float64) != 2 {
+		t.Errorf("total_hosts = %v, want 2", summary["total_hosts"])
+	}
+}
+
+// ============================================================
+// AUTH
+// ============================================================
+
+func TestAPIAuthDevMode(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	// In dev mode, requests without auth header should still work
+	resp, _ := http.Get(ts.URL + "/api/v1/hosts")
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("dev mode: status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}
+
+func TestAPIAuthRequired(t *testing.T) {
+	database, _ := db.OpenMemory()
+	defer database.Close()
+
+	cfg := &config.Config{
+		Auth: config.AuthConfig{
+			HeaderUsername: "X-Test-User",
+			DevMode:        false,
+		},
+	}
+
+	srv := &Server{DB: database, Config: cfg}
+	router := NewRouter(srv)
+	ts := httptest.NewServer(router)
+	defer ts.Close()
+
+	// Without auth header
+	resp, _ := http.Get(ts.URL + "/api/v1/hosts")
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("no auth: status = %d, want %d", resp.StatusCode, http.StatusUnauthorized)
+	}
+
+	// With auth header
+	req, _ := http.NewRequest("GET", ts.URL+"/api/v1/hosts", nil)
+	req.Header.Set("X-Test-User", "testuser")
+	resp, _ = http.DefaultClient.Do(req)
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("with auth: status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}
+
+// ============================================================
+// WEB UI
+// ============================================================
+
+func TestWebDashboard(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := http.Get(ts.URL + "/")
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("dashboard status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}
+
+func TestWebHosts(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := http.Get(ts.URL + "/hosts")
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("hosts page status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}
+
+func TestWebGroups(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := http.Get(ts.URL + "/groups")
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("groups page status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}
+
+func TestWebSentinels(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := http.Get(ts.URL + "/sentinels")
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("sentinels page status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}
+
+func TestWebDiscovered(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := http.Get(ts.URL + "/discovered")
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("discovered page status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}

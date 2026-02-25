@@ -1,0 +1,203 @@
+package db
+
+import (
+	"database/sql"
+	"fmt"
+	"log/slog"
+
+	_ "modernc.org/sqlite"
+)
+
+const schema = `
+CREATE TABLE IF NOT EXISTS hosts (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    hostname        TEXT UNIQUE NOT NULL,
+    display_name    TEXT,
+    description     TEXT,
+    tags            TEXT,
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS service_groups (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT UNIQUE NOT NULL,
+    display_name    TEXT,
+    description     TEXT,
+    icon            TEXT,
+    sort_order      INTEGER DEFAULT 0,
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS service_definitions (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT UNIQUE NOT NULL,
+    type            TEXT NOT NULL,
+    category        TEXT NOT NULL DEFAULT 'provider',
+    group_id        INTEGER REFERENCES service_groups(id) ON DELETE SET NULL,
+    display_name    TEXT,
+    config          TEXT,
+    enabled         BOOLEAN DEFAULT true,
+    check_interval  INTEGER DEFAULT 300,
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS host_expectations (
+    host_id         INTEGER REFERENCES hosts(id) ON DELETE CASCADE,
+    service_id      INTEGER REFERENCES service_definitions(id) ON DELETE CASCADE,
+    expected        BOOLEAN DEFAULT true,
+    PRIMARY KEY (host_id, service_id)
+);
+
+CREATE TABLE IF NOT EXISTS host_aliases (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    host_id         INTEGER REFERENCES hosts(id) ON DELETE CASCADE,
+    alias           TEXT NOT NULL,
+    source          TEXT,
+    UNIQUE(alias, source)
+);
+
+CREATE TABLE IF NOT EXISTS check_latest (
+    host_id         INTEGER REFERENCES hosts(id) ON DELETE CASCADE,
+    service_id      INTEGER REFERENCES service_definitions(id) ON DELETE CASCADE,
+    present         BOOLEAN NOT NULL,
+    metadata        TEXT,
+    checked_at      TIMESTAMP,
+    PRIMARY KEY (host_id, service_id)
+);
+
+CREATE TABLE IF NOT EXISTS sentinels (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    name            TEXT UNIQUE NOT NULL,
+    display_name    TEXT,
+    location        TEXT,
+    auth_token      TEXT NOT NULL,
+    last_seen       TIMESTAMP,
+    enabled         BOOLEAN DEFAULT true,
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS active_check_latest (
+    host_id         INTEGER REFERENCES hosts(id) ON DELETE CASCADE,
+    service_id      INTEGER REFERENCES service_definitions(id) ON DELETE CASCADE,
+    sentinel_id     INTEGER REFERENCES sentinels(id) ON DELETE CASCADE,
+    success         BOOLEAN NOT NULL,
+    latency_ms      REAL,
+    message         TEXT,
+    metadata        TEXT,
+    checked_at      TIMESTAMP,
+    PRIMARY KEY (host_id, service_id, sentinel_id)
+);
+
+CREATE TABLE IF NOT EXISTS sentinel_assignments (
+    sentinel_id     INTEGER REFERENCES sentinels(id) ON DELETE CASCADE,
+    service_id      INTEGER REFERENCES service_definitions(id) ON DELETE CASCADE,
+    PRIMARY KEY (sentinel_id, service_id)
+);
+
+CREATE TABLE IF NOT EXISTS discovered_hosts (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    identifier      TEXT NOT NULL,
+    service_id      INTEGER REFERENCES service_definitions(id) ON DELETE CASCADE,
+    metadata        TEXT,
+    first_seen      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    dismissed       BOOLEAN DEFAULT false,
+    UNIQUE(identifier, service_id)
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    username        TEXT,
+    action          TEXT NOT NULL,
+    target          TEXT,
+    details         TEXT,
+    created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_hosts_tags ON hosts(tags);
+CREATE INDEX IF NOT EXISTS idx_check_latest_present ON check_latest(present);
+CREATE INDEX IF NOT EXISTS idx_check_latest_service ON check_latest(service_id);
+CREATE INDEX IF NOT EXISTS idx_active_check_latest_service ON active_check_latest(service_id);
+CREATE INDEX IF NOT EXISTS idx_active_check_latest_sentinel ON active_check_latest(sentinel_id);
+CREATE INDEX IF NOT EXISTS idx_host_aliases_alias ON host_aliases(alias);
+CREATE INDEX IF NOT EXISTS idx_host_expectations_service ON host_expectations(service_id);
+CREATE INDEX IF NOT EXISTS idx_service_definitions_group ON service_definitions(group_id);
+CREATE INDEX IF NOT EXISTS idx_service_definitions_category ON service_definitions(category);
+CREATE INDEX IF NOT EXISTS idx_audit_log_created_at ON audit_log(created_at);
+CREATE INDEX IF NOT EXISTS idx_audit_log_username ON audit_log(username);
+CREATE INDEX IF NOT EXISTS idx_discovered_hosts_dismissed ON discovered_hosts(dismissed);
+CREATE INDEX IF NOT EXISTS idx_sentinels_enabled ON sentinels(enabled);
+`
+
+func Open(dbPath string) (*sql.DB, error) {
+	dsn := fmt.Sprintf("file:%s", dbPath)
+
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("db: failed to open: %w", err)
+	}
+
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	db.SetConnMaxLifetime(0)
+
+	// Configure SQLite pragmas explicitly (DSN params not reliable with modernc.org/sqlite)
+	pragmas := []string{
+		"PRAGMA journal_mode=wal",
+		"PRAGMA busy_timeout=5000",
+		"PRAGMA foreign_keys=ON",
+	}
+	for _, p := range pragmas {
+		if _, err := db.Exec(p); err != nil {
+			return nil, fmt.Errorf("db: failed to set %s: %w", p, err)
+		}
+	}
+
+	var journalMode string
+	if err := db.QueryRow("PRAGMA journal_mode").Scan(&journalMode); err != nil {
+		return nil, fmt.Errorf("db: failed to check journal_mode: %w", err)
+	}
+	if journalMode != "wal" {
+		return nil, fmt.Errorf("db: WAL mode not active, got %s", journalMode)
+	}
+
+	var fkEnabled int
+	if err := db.QueryRow("PRAGMA foreign_keys").Scan(&fkEnabled); err != nil {
+		return nil, fmt.Errorf("db: failed to check foreign_keys: %w", err)
+	}
+	if fkEnabled != 1 {
+		return nil, fmt.Errorf("db: foreign_keys not enabled")
+	}
+
+	slog.Info("database opened", "path", dbPath, "journal_mode", journalMode, "foreign_keys", fkEnabled)
+
+	if _, err := db.Exec(schema); err != nil {
+		return nil, fmt.Errorf("db: failed to run migrations: %w", err)
+	}
+
+	slog.Info("database migrations applied")
+	return db, nil
+}
+
+// OpenMemory opens an in-memory SQLite database for testing.
+func OpenMemory() (*sql.DB, error) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		return nil, fmt.Errorf("db: failed to open memory db: %w", err)
+	}
+
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	db.SetConnMaxLifetime(0)
+
+	// Enable foreign keys explicitly for in-memory databases
+	if _, err := db.Exec("PRAGMA foreign_keys = ON"); err != nil {
+		return nil, fmt.Errorf("db: failed to enable foreign keys: %w", err)
+	}
+
+	if _, err := db.Exec(schema); err != nil {
+		return nil, fmt.Errorf("db: failed to run migrations: %w", err)
+	}
+
+	return db, nil
+}

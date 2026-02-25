@@ -1,0 +1,163 @@
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strconv"
+
+	"github.com/asrinfopro/vigil/internal/db"
+)
+
+func (s *Server) ListServices(w http.ResponseWriter, r *http.Request) {
+	category := r.URL.Query().Get("category")
+	var groupID *int64
+	if gid := r.URL.Query().Get("group_id"); gid != "" {
+		id, err := strconv.ParseInt(gid, 10, 64)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid group_id")
+			return
+		}
+		groupID = &id
+	}
+
+	services, err := db.ListServiceDefinitions(s.DB, category, groupID)
+	if err != nil {
+		slog.Error("failed to list services", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if services == nil {
+		services = []db.ServiceDefinition{}
+	}
+	writeJSON(w, http.StatusOK, services)
+}
+
+func (s *Server) CreateService(w http.ResponseWriter, r *http.Request) {
+	var svc db.ServiceDefinition
+	if err := json.NewDecoder(r.Body).Decode(&svc); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	if svc.Name == "" {
+		writeError(w, http.StatusBadRequest, "name is required")
+		return
+	}
+	if svc.Type == "" {
+		writeError(w, http.StatusBadRequest, "type is required")
+		return
+	}
+	if svc.Category == "" {
+		svc.Category = "provider"
+	}
+	if svc.Category != "provider" && svc.Category != "active" {
+		writeError(w, http.StatusBadRequest, "category must be 'provider' or 'active'")
+		return
+	}
+	if err := db.ValidateTextField(svc.Name, 253); err != nil {
+		writeError(w, http.StatusBadRequest, "name: "+err.Error())
+		return
+	}
+	if err := db.ValidateJSONObject(svc.Config); err != nil {
+		writeError(w, http.StatusBadRequest, "config: "+err.Error())
+		return
+	}
+	if svc.CheckInterval <= 0 {
+		svc.CheckInterval = 300
+	}
+
+	if err := db.CreateServiceDefinition(s.DB, &svc); err != nil {
+		if err.Error() == "conflict: service name already exists" {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		slog.Error("failed to create service", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	s.audit(r, "create_service", svc.Name, fmt.Sprintf("id=%d type=%s", svc.ID, svc.Type))
+	s.refreshMetrics()
+	writeJSON(w, http.StatusCreated, svc)
+}
+
+func (s *Server) UpdateService(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+
+	var svc db.ServiceDefinition
+	if err := json.NewDecoder(r.Body).Decode(&svc); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	svc.ID = id
+
+	if svc.Name == "" {
+		writeError(w, http.StatusBadRequest, "name is required")
+		return
+	}
+	if svc.Type == "" {
+		writeError(w, http.StatusBadRequest, "type is required")
+		return
+	}
+	if svc.Category != "provider" && svc.Category != "active" {
+		writeError(w, http.StatusBadRequest, "category must be 'provider' or 'active'")
+		return
+	}
+	if err := db.ValidateJSONObject(svc.Config); err != nil {
+		writeError(w, http.StatusBadRequest, "config: "+err.Error())
+		return
+	}
+
+	if err := db.UpdateServiceDefinition(s.DB, &svc); err != nil {
+		if err.Error() == "not found" {
+			writeError(w, http.StatusNotFound, "service not found")
+			return
+		}
+		if err.Error() == "conflict: service name already exists" {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		slog.Error("failed to update service", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	s.audit(r, "update_service", svc.Name, fmt.Sprintf("id=%d", id))
+	s.refreshMetrics()
+	writeJSON(w, http.StatusOK, svc)
+}
+
+func (s *Server) DeleteService(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+
+	svc, err := db.GetServiceDefinition(s.DB, id)
+	if err != nil {
+		slog.Error("failed to get service for delete", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if svc == nil {
+		writeError(w, http.StatusNotFound, "service not found")
+		return
+	}
+
+	if err := db.DeleteServiceDefinition(s.DB, id); err != nil {
+		slog.Error("failed to delete service", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	s.audit(r, "delete_service", svc.Name, fmt.Sprintf("id=%d", id))
+	s.refreshMetrics()
+	w.WriteHeader(http.StatusNoContent)
+}

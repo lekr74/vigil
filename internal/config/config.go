@@ -1,0 +1,76 @@
+package config
+
+import (
+	"fmt"
+	"os"
+
+	"gopkg.in/yaml.v3"
+)
+
+type Config struct {
+	Server       ServerConfig       `yaml:"server"`
+	Database     DatabaseConfig     `yaml:"database"`
+	Auth         AuthConfig         `yaml:"auth"`
+	Grafana      GrafanaConfig      `yaml:"grafana"`
+	Housekeeping HousekeepingConfig `yaml:"housekeeping"`
+}
+
+type ServerConfig struct {
+	Listen        string `yaml:"listen"`
+	MetricsListen string `yaml:"metrics_listen"`
+}
+
+type DatabaseConfig struct {
+	Path string `yaml:"path"`
+}
+
+type AuthConfig struct {
+	HeaderUsername string `yaml:"header_username"`
+	HeaderEmail    string `yaml:"header_email"`
+	HeaderGroups   string `yaml:"header_groups"`
+	DevMode        bool   `yaml:"dev_mode"`
+}
+
+type GrafanaConfig struct {
+	PublicDashboardURL string `yaml:"public_dashboard_url"`
+	BaseURL            string `yaml:"base_url"`
+	DashboardUID       string `yaml:"dashboard_uid"`
+	OrgID              int    `yaml:"org_id"`
+}
+
+type HousekeepingConfig struct {
+	AuditRetentionDays int `yaml:"audit_retention_days"`
+	PruneInterval      int `yaml:"prune_interval"`
+}
+
+func Load(path string) (*Config, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("config: failed to read %s: %w", path, err)
+	}
+
+	cfg := &Config{
+		Server: ServerConfig{
+			Listen:        "127.0.0.1:8080",
+			MetricsListen: "0.0.0.0:9101",
+		},
+		Database: DatabaseConfig{
+			Path: "/var/lib/vigil/vigil.db",
+		},
+		Auth: AuthConfig{
+			HeaderUsername: "X-authentik-username",
+			HeaderEmail:    "X-authentik-email",
+			HeaderGroups:   "X-authentik-groups",
+		},
+		Housekeeping: HousekeepingConfig{
+			AuditRetentionDays: 90,
+			PruneInterval:      3600,
+		},
+	}
+
+	if err := yaml.Unmarshal(data, cfg); err != nil {
+		return nil, fmt.Errorf("config: failed to parse %s: %w", path, err)
+	}
+
+	return cfg, nil
+}

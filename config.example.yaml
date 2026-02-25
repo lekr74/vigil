@@ -1,0 +1,24 @@
+server:
+  listen: "127.0.0.1:8080"
+  metrics_listen: "0.0.0.0:9101"
+
+database:
+  path: "./vigil.db"
+
+auth:
+  header_username: "X-authentik-username"
+  header_email: "X-authentik-email"
+  header_groups: "X-authentik-groups"
+  dev_mode: true
+
+grafana:
+  public_dashboard_url: "https://grafana.example.com/public-dashboards/abc123def456"
+  base_url: "https://grafana.example.com"
+  dashboard_uid: "vigil-overview"
+  org_id: 1
+
+housekeeping:
+  audit_retention_days: 90
+  prune_interval: 3600
+
+services: []

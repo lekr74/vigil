@@ -1,0 +1,39 @@
+{{template "layout" .}}
+{{define "content"}}
+<h1>Discovered Hosts</h1>
+
+{{with .Data}}
+{{if .Hosts}}
+<p>These hosts were found by providers but are not yet tracked in Vigil.</p>
+<div class="overflow-auto">
+<table>
+    <thead>
+        <tr>
+            <th>Identifier</th>
+            <th>Service</th>
+            <th>First Seen</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Hosts}}
+        <tr>
+            <td>{{.Identifier}}</td>
+            <td>Service #{{.ServiceID}}</td>
+            <td>{{.FirstSeen.Format "2006-01-02 15:04"}}</td>
+            <td>
+                <div class="grid">
+                    <button class="btn-adopt" data-id="{{.ID}}" onclick="adoptHost({{.ID}})">Adopt</button>
+                    <button class="secondary btn-dismiss" data-id="{{.ID}}" onclick="dismissHost({{.ID}})">Dismiss</button>
+                </div>
+            </td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{else}}
+<p>No undiscovered hosts.</p>
+{{end}}
+{{end}}
+{{end}}

@@ -1,0 +1,34 @@
+groups:
+  - name: vigil
+    rules:
+      - alert: VigilGapsDetected
+        expr: vigil_gaps_total > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Vigil has detected {{ $value }} gap(s)"
+
+      - alert: VigilSentinelDown
+        expr: time() - vigil_sentinel_last_seen_timestamp > 300
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Sentinel {{ $labels.sentinel }} has not reported in >5m"
+
+      - alert: VigilActiveCheckFailing
+        expr: vigil_active_check_success == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Active check {{ $labels.check }} failing on {{ $labels.hostname }}"
+
+      - alert: VigilTLSExpiringSoon
+        expr: vigil_active_check_tls_days_remaining < 30
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "TLS cert for {{ $labels.hostname }} expires in {{ $value }} days"
