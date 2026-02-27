@@ -18,8 +18,8 @@ build:
   stage: build
   image: golang:1.25
   script:
-    - CGO_ENABLED=0 go build -ldflags="-s -w" -o bin/vigil ./cmd/vigil/
-    - CGO_ENABLED=0 go build -ldflags="-s -w" -o bin/vigil-sentinel ./cmd/vigil-sentinel/
+    - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o bin/vigil ./cmd/vigil/
+    - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o bin/vigil-sentinel ./cmd/vigil-sentinel/
   artifacts:
     paths:
       - bin/
