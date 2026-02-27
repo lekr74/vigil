@@ -876,6 +876,40 @@ func MarkHostsAbsentForService(db *sql.DB, serviceID int64, presentHostIDs []int
 }
 
 // ============================================================
+// HOST CHECK SUMMARIES
+// ============================================================
+
+type CheckSummary struct {
+	Checked int
+	Present int
+}
+
+func GetHostCheckSummaries(db *sql.DB) (map[int64]CheckSummary, error) {
+	rows, err := db.Query(`
+		SELECT cl.host_id,
+			COUNT(DISTINCT cl.service_id) as checked,
+			COUNT(DISTINCT CASE WHEN cl.present = true THEN cl.service_id END) as present
+		FROM check_latest cl
+		GROUP BY cl.host_id
+	`)
+	if err != nil {
+		return nil, fmt.Errorf("db: get check summaries: %w", err)
+	}
+	defer rows.Close()
+
+	summaries := make(map[int64]CheckSummary)
+	for rows.Next() {
+		var hostID int64
+		var s CheckSummary
+		if err := rows.Scan(&hostID, &s.Checked, &s.Present); err != nil {
+			return nil, fmt.Errorf("db: scan check summary: %w", err)
+		}
+		summaries[hostID] = s
+	}
+	return summaries, nil
+}
+
+// ============================================================
 // DASHBOARD SUMMARY
 // ============================================================
 

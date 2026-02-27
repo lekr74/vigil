@@ -49,7 +49,7 @@ func TestCheckerRunAll(t *testing.T) {
 	})
 
 	// Run the checker
-	chk := New(database, m)
+	chk := New(database, m, "")
 	chk.RunAll(context.Background())
 
 	// Verify: srv-01 should be present in check_latest
@@ -109,7 +109,7 @@ func TestCheckerRunService(t *testing.T) {
 	}
 	db.CreateServiceDefinition(database, svc)
 
-	chk := New(database, m)
+	chk := New(database, m, "")
 	if err := chk.RunService(context.Background(), svc.ID); err != nil {
 		t.Fatalf("RunService failed: %v", err)
 	}

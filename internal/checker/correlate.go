@@ -22,6 +22,11 @@ func Correlate(database *sql.DB, serviceID int64, results []providers.HostResult
 	var matchedIDs []int64
 
 	for _, r := range results {
+		if r.Identifier == "" {
+			slog.Warn("correlate: skipping result with empty identifier")
+			continue
+		}
+
 		meta := ""
 		if r.Metadata != nil {
 			if b, err := json.Marshal(r.Metadata); err == nil {

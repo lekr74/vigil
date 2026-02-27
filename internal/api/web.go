@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/asrinfopro/vigil/internal/auth"
+	"github.com/asrinfopro/vigil/internal/crypto"
 	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/go-chi/chi/v5"
 )
@@ -121,11 +122,13 @@ func (s *Server) webHosts(w http.ResponseWriter, r *http.Request) {
 
 	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
 	groups, _ := db.ListServiceGroups(s.DB)
+	checkSummaries, _ := db.GetHostCheckSummaries(s.DB)
 
 	data := map[string]any{
-		"Hosts":    hosts,
-		"Services": services,
-		"Groups":   groups,
+		"Hosts":          hosts,
+		"Services":       services,
+		"Groups":         groups,
+		"CheckSummaries": checkSummaries,
 		"Filter": map[string]string{
 			"tag":    tag,
 			"search": search,
@@ -248,6 +251,17 @@ func (s *Server) webServices(w http.ResponseWriter, r *http.Request) {
 		slog.Error("web: failed to list services", "error", err)
 		http.Error(w, "Internal Server Error", 500)
 		return
+	}
+
+	// Mask sensitive config values for display
+	for i := range services {
+		plain, err := crypto.DecryptIfNeeded(services[i].Config, s.Config.EncryptionKey)
+		if err != nil {
+			slog.Error("web: failed to decrypt service config", "service", services[i].Name, "error", err)
+			services[i].Config = "{}"
+			continue
+		}
+		services[i].Config = crypto.MaskSensitiveJSON(plain)
 	}
 
 	groups, _ := db.ListServiceGroups(s.DB)

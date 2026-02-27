@@ -27,6 +27,7 @@
         <tr>
             <th>Hostname</th>
             <th>Display Name</th>
+            <th>Status</th>
             <th>Tags</th>
             <th>Created</th>
             <th>Actions</th>
@@ -37,6 +38,7 @@
         <tr>
             <td><a href="/hosts/{{.ID}}">{{.Hostname}}</a></td>
             <td>{{.DisplayName}}</td>
+            <td>{{with index $.CheckSummaries .ID}}{{if eq .Present .Checked}}<mark style="background:#2ecc40;color:#fff;padding:2px 8px;border-radius:4px">{{.Present}}/{{.Checked}}</mark>{{else}}<mark style="background:#ff851b;color:#fff;padding:2px 8px;border-radius:4px">{{.Present}}/{{.Checked}}</mark>{{end}}{{else}}<small style="color:#aaa">-</small>{{end}}</td>
             <td><small>{{.Tags}}</small></td>
             <td><small>{{.CreatedAt.Format "2006-01-02"}}</small></td>
             <td>
@@ -47,7 +49,7 @@
             </td>
         </tr>
         {{else}}
-        <tr><td colspan="5">No hosts found.</td></tr>
+        <tr><td colspan="6">No hosts found.</td></tr>
         {{end}}
     </tbody>
 </table>

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/asrinfopro/vigil/internal/crypto"
 	"github.com/asrinfopro/vigil/internal/db"
 )
 
@@ -30,6 +31,15 @@ func (s *Server) ListServices(w http.ResponseWriter, r *http.Request) {
 	}
 	if services == nil {
 		services = []db.ServiceDefinition{}
+	}
+	// Decrypt configs for internal use, then mask sensitive values for API response
+	for i := range services {
+		plain, err := crypto.DecryptIfNeeded(services[i].Config, s.Config.EncryptionKey)
+		if err != nil {
+			slog.Error("failed to decrypt service config", "service", services[i].Name, "error", err)
+			continue
+		}
+		services[i].Config = crypto.MaskSensitiveJSON(plain)
 	}
 	writeJSON(w, http.StatusOK, services)
 }
@@ -68,6 +78,14 @@ func (s *Server) CreateService(w http.ResponseWriter, r *http.Request) {
 		svc.CheckInterval = 300
 	}
 
+	// Encrypt config before storing
+	encrypted, err := crypto.EncryptIfKey(svc.Config, s.Config.EncryptionKey)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to encrypt config")
+		return
+	}
+	svc.Config = encrypted
+
 	if err := db.CreateServiceDefinition(s.DB, &svc); err != nil {
 		if err.Error() == "conflict: service name already exists" {
 			writeError(w, http.StatusConflict, err.Error())
@@ -80,6 +98,9 @@ func (s *Server) CreateService(w http.ResponseWriter, r *http.Request) {
 
 	s.audit(r, "create_service", svc.Name, fmt.Sprintf("id=%d type=%s", svc.ID, svc.Type))
 	s.refreshMetrics()
+	// Return masked config in response
+	plain, _ := crypto.DecryptIfNeeded(svc.Config, s.Config.EncryptionKey)
+	svc.Config = crypto.MaskSensitiveJSON(plain)
 	writeJSON(w, http.StatusCreated, svc)
 }
 
@@ -109,9 +130,25 @@ func (s *Server) UpdateService(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "category must be 'provider' or 'active'")
 		return
 	}
-	if err := db.ValidateJSONObject(svc.Config); err != nil {
-		writeError(w, http.StatusBadRequest, "config: "+err.Error())
-		return
+	// If config is empty, keep the existing config (user didn't provide a new one)
+	if svc.Config == "" {
+		existing, err := db.GetServiceDefinition(s.DB, id)
+		if err != nil || existing == nil {
+			writeError(w, http.StatusNotFound, "service not found")
+			return
+		}
+		svc.Config = existing.Config
+	} else {
+		if err := db.ValidateJSONObject(svc.Config); err != nil {
+			writeError(w, http.StatusBadRequest, "config: "+err.Error())
+			return
+		}
+		encrypted, err := crypto.EncryptIfKey(svc.Config, s.Config.EncryptionKey)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to encrypt config")
+			return
+		}
+		svc.Config = encrypted
 	}
 
 	if err := db.UpdateServiceDefinition(s.DB, &svc); err != nil {
@@ -130,6 +167,9 @@ func (s *Server) UpdateService(w http.ResponseWriter, r *http.Request) {
 
 	s.audit(r, "update_service", svc.Name, fmt.Sprintf("id=%d", id))
 	s.refreshMetrics()
+	// Return masked config in response
+	plain, _ := crypto.DecryptIfNeeded(svc.Config, s.Config.EncryptionKey)
+	svc.Config = crypto.MaskSensitiveJSON(plain)
 	writeJSON(w, http.StatusOK, svc)
 }
 

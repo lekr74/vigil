@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"flag"
 	"log/slog"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 	"github.com/asrinfopro/vigil/internal/api"
 	"github.com/asrinfopro/vigil/internal/checker"
 	"github.com/asrinfopro/vigil/internal/config"
+	"github.com/asrinfopro/vigil/internal/crypto"
 	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/asrinfopro/vigil/internal/housekeeping"
 	"github.com/asrinfopro/vigil/internal/metrics"
@@ -37,11 +39,16 @@ func main() {
 	}
 	defer database.Close()
 
+	// Migrate unencrypted service configs if encryption_key is set
+	if cfg.EncryptionKey != "" {
+		migrateServiceConfigs(database, cfg.EncryptionKey)
+	}
+
 	m := metrics.New(database)
 	m.Refresh()
 
 	// Start checker (provider scheduler)
-	chk := checker.New(database, m)
+	chk := checker.New(database, m, cfg.EncryptionKey)
 
 	srv := &api.Server{
 		DB:      database,
@@ -98,4 +105,35 @@ func main() {
 	metricsSrv.Shutdown(context.Background())
 
 	slog.Info("vigil stopped")
+}
+
+// migrateServiceConfigs encrypts any service configs that are still in plaintext.
+func migrateServiceConfigs(database *sql.DB, encryptionKey string) {
+	services, err := db.ListServiceDefinitions(database, "", nil)
+	if err != nil {
+		slog.Error("migration: failed to list services", "error", err)
+		return
+	}
+
+	migrated := 0
+	for _, svc := range services {
+		if svc.Config == "" || crypto.IsEncrypted(svc.Config) {
+			continue
+		}
+		encrypted, err := crypto.Encrypt(svc.Config, encryptionKey)
+		if err != nil {
+			slog.Error("migration: failed to encrypt config", "service", svc.Name, "error", err)
+			continue
+		}
+		svc.Config = encrypted
+		if err := db.UpdateServiceDefinition(database, &svc); err != nil {
+			slog.Error("migration: failed to update service", "service", svc.Name, "error", err)
+			continue
+		}
+		migrated++
+	}
+
+	if migrated > 0 {
+		slog.Info("migration: encrypted service configs", "count", migrated)
+	}
 }

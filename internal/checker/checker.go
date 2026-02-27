@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/asrinfopro/vigil/internal/crypto"
 	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/asrinfopro/vigil/internal/metrics"
 	"github.com/asrinfopro/vigil/internal/providers"
@@ -15,19 +16,21 @@ import (
 
 // Checker runs provider checks on a schedule.
 type Checker struct {
-	db      *sql.DB
-	metrics *metrics.Metrics
+	db            *sql.DB
+	metrics       *metrics.Metrics
+	encryptionKey string
 
 	mu      sync.Mutex
 	lastRun map[int64]time.Time // serviceID → last run time
 }
 
 // New creates a new Checker.
-func New(database *sql.DB, m *metrics.Metrics) *Checker {
+func New(database *sql.DB, m *metrics.Metrics, encryptionKey string) *Checker {
 	return &Checker{
-		db:      database,
-		metrics: m,
-		lastRun: make(map[int64]time.Time),
+		db:            database,
+		metrics:       m,
+		encryptionKey: encryptionKey,
+		lastRun:       make(map[int64]time.Time),
 	}
 }
 
@@ -109,7 +112,14 @@ func (c *Checker) runProvider(ctx context.Context, svc db.ServiceDefinition) {
 		return
 	}
 
-	provider, err := factory(svc.Name, svc.Config)
+	// Decrypt config if encrypted
+	configJSON, err := crypto.DecryptIfNeeded(svc.Config, c.encryptionKey)
+	if err != nil {
+		logger.Error("checker: decrypt config failed", "error", err)
+		return
+	}
+
+	provider, err := factory(svc.Name, configJSON)
 	if err != nil {
 		logger.Error("checker: create provider failed", "error", err)
 		c.metrics.CheckErrorsTotal.WithLabelValues(svc.Name).Inc()

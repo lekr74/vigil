@@ -21,4 +21,8 @@ housekeeping:
   audit_retention_days: 90
   prune_interval: 3600
 
+# 64 hex chars (32 bytes) — generate with: openssl rand -hex 32
+# If set, service configs (containing API tokens) are encrypted at rest.
+# encryption_key: ""
+
 services: []

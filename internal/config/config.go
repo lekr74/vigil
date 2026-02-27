@@ -8,11 +8,12 @@ import (
 )
 
 type Config struct {
-	Server       ServerConfig       `yaml:"server"`
-	Database     DatabaseConfig     `yaml:"database"`
-	Auth         AuthConfig         `yaml:"auth"`
-	Grafana      GrafanaConfig      `yaml:"grafana"`
-	Housekeeping HousekeepingConfig `yaml:"housekeeping"`
+	Server        ServerConfig       `yaml:"server"`
+	Database      DatabaseConfig     `yaml:"database"`
+	Auth          AuthConfig         `yaml:"auth"`
+	Grafana       GrafanaConfig      `yaml:"grafana"`
+	Housekeeping  HousekeepingConfig `yaml:"housekeeping"`
+	EncryptionKey string             `yaml:"encryption_key"`
 }
 
 type ServerConfig struct {
