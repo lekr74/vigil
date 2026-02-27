@@ -62,11 +62,12 @@ func TestLibreNMSCollect(t *testing.T) {
 		t.Fatalf("got %d results, want 2", len(results))
 	}
 
-	if results[0].Identifier != "srv-01" || !results[0].Present {
-		t.Errorf("result[0] = %+v, want srv-01 present", results[0])
+	// sysName is preferred over hostname
+	if results[0].Identifier != "srv-01.local" || !results[0].Present {
+		t.Errorf("result[0] = %+v, want srv-01.local present", results[0])
 	}
-	if results[1].Identifier != "srv-02" || results[1].Present {
-		t.Errorf("result[1] = %+v, want srv-02 not present", results[1])
+	if results[1].Identifier != "srv-02.local" || results[1].Present {
+		t.Errorf("result[1] = %+v, want srv-02.local not present", results[1])
 	}
 }
 

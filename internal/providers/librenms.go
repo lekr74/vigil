@@ -91,8 +91,12 @@ func (p *librenmsProvider) Collect(ctx context.Context) ([]HostResult, error) {
 
 	results := make([]HostResult, 0, len(payload.Devices))
 	for _, d := range payload.Devices {
+		identifier := d.SysName
+		if identifier == "" {
+			identifier = d.Hostname
+		}
 		results = append(results, HostResult{
-			Identifier: d.Hostname,
+			Identifier: identifier,
 			Present:    d.Status == 1,
 			Metadata: map[string]any{
 				"ip":      d.IP,
