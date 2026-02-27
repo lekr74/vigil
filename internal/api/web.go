@@ -328,8 +328,19 @@ func (s *Server) webDiscovered(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
+	svcMap := make(map[int64]string, len(services))
+	for _, svc := range services {
+		name := svc.DisplayName
+		if name == "" {
+			name = svc.Name
+		}
+		svcMap[svc.ID] = name
+	}
+
 	data := map[string]any{
-		"Hosts": hosts,
+		"Hosts":      hosts,
+		"ServiceMap": svcMap,
 	}
 
 	renderTemplate(w, "discovered.html", s.newPageData(r, "Discovered Hosts", data))

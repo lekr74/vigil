@@ -5,32 +5,36 @@
 {{$cs := .CheckSummaries}}
 <div class="page-header">
     <h1>Hosts</h1>
-    <button onclick="openDialog('add-host-dialog')">+ Add Host</button>
+    <div class="header-actions">
+        <button class="icon-btn" onclick="toggleFilter()" title="Filter"><span class="icon">&#x1f50d;</span></button>
+        <button class="btn-add" onclick="openDialog('add-host-dialog')"><span class="icon">+</span> Add</button>
+    </div>
 </div>
 
-<form method="get" action="/hosts">
-    <div class="filter-bar">
+<form method="get" action="/hosts" id="filter-panel" class="filter-panel" {{if not (or .Filter.search .Filter.tag .Filter.group)}}hidden{{end}}>
+    <div class="filter-row">
         <input type="text" name="search" placeholder="Search hostname..." value="{{.Filter.search}}">
-        <input type="text" name="tag" placeholder="Filter by tag..." value="{{.Filter.tag}}">
+        <input type="text" name="tag" placeholder="Tag..." value="{{.Filter.tag}}">
         <select name="group">
             <option value="">All groups</option>
             {{range .Groups}}
             <option value="{{.Name}}" {{if eq $.Filter.group .Name}}selected{{end}}>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
             {{end}}
         </select>
-        <button type="submit">Filter</button>
+        <button type="submit" class="btn-sm">Apply</button>
+        {{if or .Filter.search .Filter.tag .Filter.group}}<a href="/hosts" class="btn-clear">Clear</a>{{end}}
     </div>
 </form>
 
 <div class="overflow-auto">
-<table>
+<table id="hosts-table">
     <thead>
         <tr>
-            <th>Hostname</th>
-            <th>Display Name</th>
-            <th>Status</th>
+            <th class="sortable" data-sort="text">Hostname</th>
+            <th class="sortable" data-sort="text">Display Name</th>
+            <th class="sortable" data-sort="status">Status</th>
             <th>Tags</th>
-            <th>Created</th>
+            <th class="sortable" data-sort="text">Created</th>
             <th>Actions</th>
         </tr>
     </thead>
@@ -46,8 +50,8 @@
             <td><small>{{.CreatedAt.Format "2006-01-02"}}</small></td>
             <td>
                 <div class="actions">
-                    <button class="secondary outline" onclick="openEditDialog('edit-host-dialog', {id: {{.ID}}, hostname: '{{.Hostname}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', tags: '{{.Tags}}'})">Edit</button>
-                    <button class="contrast outline" onclick="confirmAction('Delete this host? This cannot be undone.', () => deleteHost({{.ID}}))">Delete</button>
+                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-host-dialog', {id: {{.ID}}, hostname: '{{.Hostname}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', tags: '{{.Tags}}'})">&#x270e;</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this host? This cannot be undone.', () => deleteHost({{.ID}}))">&#x2715;</button>
                 </div>
             </td>
         </tr>

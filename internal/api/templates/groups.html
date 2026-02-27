@@ -4,7 +4,7 @@
 {{with .Data}}
 <div class="page-header">
     <h1>Service Groups</h1>
-    <button onclick="openDialog('add-group-dialog')">+ Add Group</button>
+    <button class="btn-add" onclick="openDialog('add-group-dialog')"><span class="icon">+</span> Add</button>
 </div>
 
 {{if .Summary.Groups}}
@@ -34,8 +34,8 @@
             </td>
             <td>
                 <div class="actions">
-                    <button class="secondary outline" onclick="openEditDialog('edit-group-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', icon: '{{.Icon}}', sort_order: {{.SortOrder}}})">Edit</button>
-                    <button class="contrast outline" onclick="confirmAction('Delete group {{.Name}}?', () => deleteGroup({{.ID}}))">Delete</button>
+                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-group-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', icon: '{{.Icon}}', sort_order: {{.SortOrder}}})">&#x270e;</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete group {{.Name}}?', () => deleteGroup({{.ID}}))">&#x2715;</button>
                 </div>
             </td>
         </tr>

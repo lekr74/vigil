@@ -6,14 +6,15 @@
 </div>
 
 {{with .Data}}
+{{$svcMap := .ServiceMap}}
 {{if .Hosts}}
-<p style="color:var(--v-muted);font-size:0.9rem;margin-bottom:1rem">These hosts were found by providers but are not yet tracked in Vigil.</p>
+<p style="color:var(--v-muted);font-size:0.85rem;margin-bottom:1rem">These hosts were found by providers but are not yet tracked in Vigil.</p>
 <div class="overflow-auto">
 <table>
     <thead>
         <tr>
             <th>Identifier</th>
-            <th>Service</th>
+            <th>Provider</th>
             <th>First Seen</th>
             <th>Actions</th>
         </tr>
@@ -22,12 +23,12 @@
         {{range .Hosts}}
         <tr>
             <td><strong>{{.Identifier}}</strong></td>
-            <td>Service #{{.ServiceID}}</td>
+            <td>{{with index $svcMap .ServiceID}}{{.}}{{else}}Service #{{$.ServiceID}}{{end}}</td>
             <td>{{.FirstSeen.Format "2006-01-02 15:04"}}</td>
             <td>
                 <div class="actions">
-                    <button class="outline" onclick="confirmAction('Adopt host {{.Identifier}}?', () => adoptHost({{.ID}}))">Adopt</button>
-                    <button class="secondary outline" onclick="confirmAction('Dismiss {{.Identifier}}?', () => dismissHost({{.ID}}))">Dismiss</button>
+                    <button class="btn-icon-sm" title="Adopt" onclick="confirmAction('Adopt host {{.Identifier}}?', () => adoptHost({{.ID}}))">&#x2713;</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Dismiss" onclick="confirmAction('Dismiss {{.Identifier}}?', () => dismissHost({{.ID}}))">&#x2715;</button>
                 </div>
             </td>
         </tr>

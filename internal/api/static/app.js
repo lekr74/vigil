@@ -125,6 +125,45 @@ document.addEventListener('click', (e) => {
 });
 
 // ============================================================
+// Filter toggle
+// ============================================================
+
+function toggleFilter() {
+    const panel = document.getElementById('filter-panel');
+    if (!panel) return;
+    if (panel.hidden) {
+        panel.hidden = false;
+        panel.querySelector('input, select')?.focus();
+    } else {
+        panel.hidden = true;
+    }
+}
+
+// ============================================================
+// Sortable table columns
+// ============================================================
+
+document.addEventListener('click', (e) => {
+    const th = e.target.closest('.sortable');
+    if (!th) return;
+    const table = th.closest('table');
+    const tbody = table.querySelector('tbody');
+    const idx = Array.from(th.parentNode.children).indexOf(th);
+    const isAsc = th.classList.contains('asc');
+    // Reset all
+    th.parentNode.querySelectorAll('.sortable').forEach(s => s.classList.remove('asc', 'desc'));
+    th.classList.add(isAsc ? 'desc' : 'asc');
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    const dir = isAsc ? -1 : 1;
+    rows.sort((a, b) => {
+        const aText = (a.children[idx]?.textContent || '').trim().toLowerCase();
+        const bText = (b.children[idx]?.textContent || '').trim().toLowerCase();
+        return aText.localeCompare(bText, undefined, { numeric: true }) * dir;
+    });
+    rows.forEach(r => tbody.appendChild(r));
+});
+
+// ============================================================
 // Loading state for buttons
 // ============================================================
 

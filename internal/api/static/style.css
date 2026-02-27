@@ -116,13 +116,13 @@ footer.container {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.5rem;
+    margin-bottom: 1.25rem;
     gap: 1rem;
 }
 
 .page-header h1 {
     margin: 0;
-    font-size: 1.75rem;
+    font-size: 1.5rem;
     font-weight: 700;
     letter-spacing: -0.02em;
 }
@@ -141,8 +141,158 @@ footer.container {
     font-size: 0.9rem;
 }
 
-.page-header button {
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+/* --- Add / Action Buttons --- */
+.btn-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    border-radius: var(--v-radius);
+    border: none;
+    background: var(--pico-primary-background);
+    color: var(--pico-primary-inverse);
+    cursor: pointer;
+    transition: opacity 0.15s;
     white-space: nowrap;
+}
+
+.btn-add:hover {
+    opacity: 0.85;
+}
+
+.btn-add .icon {
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border-radius: var(--v-radius);
+    border: 1px solid var(--v-border);
+    background: var(--v-surface);
+    color: var(--v-muted);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    font-size: 0.85rem;
+}
+
+.icon-btn:hover {
+    background: var(--v-surface-hover);
+    color: var(--pico-color);
+}
+
+/* Small icon buttons for table actions */
+.btn-icon-sm {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    padding: 0;
+    border-radius: var(--v-radius-sm);
+    border: 1px solid var(--v-border);
+    background: var(--v-surface);
+    color: var(--v-muted);
+    cursor: pointer;
+    font-size: 0.78rem;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+    margin: 0;
+}
+
+.btn-icon-sm:hover {
+    background: var(--v-surface-hover);
+    color: var(--pico-color);
+    border-color: rgba(255, 255, 255, 0.15);
+}
+
+.btn-icon-danger:hover {
+    color: var(--v-error);
+    border-color: var(--v-error);
+    background: var(--v-error-subtle);
+}
+
+/* --- Filter Panel --- */
+.filter-panel {
+    margin-bottom: 1rem;
+    animation: tab-fade 0.2s ease;
+}
+
+.filter-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.filter-row input,
+.filter-row select {
+    margin-bottom: 0;
+    font-size: 0.82rem;
+    padding: 0.3rem 0.5rem;
+    height: 2rem;
+    flex: 1;
+    min-width: 120px;
+    max-width: 200px;
+}
+
+.btn-sm {
+    padding: 0.3rem 0.7rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    height: 2rem;
+    margin: 0;
+    white-space: nowrap;
+    border-radius: var(--v-radius-sm);
+}
+
+.btn-clear {
+    font-size: 0.78rem;
+    color: var(--v-muted);
+    text-decoration: none;
+    padding: 0.3rem 0.5rem;
+}
+
+.btn-clear:hover {
+    color: var(--v-error);
+}
+
+/* --- Sortable Columns --- */
+.sortable {
+    cursor: pointer;
+    user-select: none;
+    position: relative;
+    padding-right: 1.2rem !important;
+}
+
+.sortable::after {
+    content: "\\2195";
+    position: absolute;
+    right: 0.3rem;
+    opacity: 0.3;
+    font-size: 0.7rem;
+}
+
+.sortable.asc::after {
+    content: "\\2191";
+    opacity: 0.8;
+}
+
+.sortable.desc::after {
+    content: "\\2193";
+    opacity: 0.8;
 }
 
 /* --- Stat Cards (Dashboard) --- */

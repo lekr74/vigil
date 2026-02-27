@@ -4,7 +4,7 @@
 {{with .Data}}
 <div class="page-header">
     <h1>Sentinels</h1>
-    <button onclick="openDialog('add-sentinel-dialog')">+ Add Sentinel</button>
+    <button class="btn-add" onclick="openDialog('add-sentinel-dialog')"><span class="icon">+</span> Add</button>
 </div>
 
 {{if .Sentinels}}
@@ -28,8 +28,8 @@
             <td>{{if .LastSeen}}{{.LastSeen.Format "2006-01-02 15:04"}}{{else}}<span class="badge badge-muted">Never</span>{{end}}</td>
             <td>
                 <div class="actions">
-                    <button class="secondary outline" onclick="openEditDialog('edit-sentinel-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', location: '{{.Location}}', enabled: {{.Enabled}}})">Edit</button>
-                    <button class="contrast outline" onclick="confirmAction('Delete sentinel {{.Name}}?', () => deleteSentinel({{.ID}}))">Delete</button>
+                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-sentinel-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', location: '{{.Location}}', enabled: {{.Enabled}}})">&#x270e;</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete sentinel {{.Name}}?', () => deleteSentinel({{.ID}}))">&#x2715;</button>
                 </div>
             </td>
         </tr>
