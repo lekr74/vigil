@@ -51,7 +51,7 @@ func Load(path string) (*Config, error) {
 
 	cfg := &Config{
 		Server: ServerConfig{
-			Listen:        "127.0.0.1:8080",
+			Listen:        "0.0.0.0:8080",
 			MetricsListen: "0.0.0.0:9101",
 		},
 		Database: DatabaseConfig{
