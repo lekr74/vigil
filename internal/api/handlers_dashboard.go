@@ -89,6 +89,11 @@ func (s *Server) AdoptDiscovered(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Auto-expect all provider services for this new host
+	if err := db.EnsureDefaultExpectations(s.DB, host.ID); err != nil {
+		slog.Error("failed to set default expectations", "host", host.Hostname, "error", err)
+	}
+
 	// Dismiss the discovered entry
 	db.DismissDiscoveredHost(s.DB, id)
 

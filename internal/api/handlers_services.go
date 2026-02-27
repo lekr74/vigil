@@ -96,6 +96,13 @@ func (s *Server) CreateService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Auto-expect this provider service on all existing hosts
+	if svc.Category == "provider" {
+		if err := db.EnsureDefaultExpectationsForService(s.DB, svc.ID); err != nil {
+			slog.Error("failed to set default expectations for service", "service", svc.Name, "error", err)
+		}
+	}
+
 	s.audit(r, "create_service", svc.Name, fmt.Sprintf("id=%d type=%s", svc.ID, svc.Type))
 	s.refreshMetrics()
 	// Return masked config in response

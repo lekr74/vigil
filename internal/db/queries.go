@@ -378,6 +378,43 @@ func SetHostExpectations(db *sql.DB, hostID int64, expectations []HostExpectatio
 	return tx.Commit()
 }
 
+// EnsureDefaultExpectations creates expected=true entries for a host on all
+// provider services where no expectation row exists yet.
+func EnsureDefaultExpectations(db *sql.DB, hostID int64) error {
+	_, err := db.Exec(`
+		INSERT INTO host_expectations (host_id, service_id, expected)
+		SELECT ?, sd.id, true
+		FROM service_definitions sd
+		WHERE sd.category = 'provider'
+		AND NOT EXISTS (
+			SELECT 1 FROM host_expectations he
+			WHERE he.host_id = ? AND he.service_id = sd.id
+		)
+	`, hostID, hostID)
+	if err != nil {
+		return fmt.Errorf("db: ensure default expectations: %w", err)
+	}
+	return nil
+}
+
+// EnsureDefaultExpectationsForService creates expected=true entries for a
+// provider service on all hosts where no expectation row exists yet.
+func EnsureDefaultExpectationsForService(db *sql.DB, serviceID int64) error {
+	_, err := db.Exec(`
+		INSERT INTO host_expectations (host_id, service_id, expected)
+		SELECT h.id, ?, true
+		FROM hosts h
+		WHERE NOT EXISTS (
+			SELECT 1 FROM host_expectations he
+			WHERE he.host_id = h.id AND he.service_id = ?
+		)
+	`, serviceID, serviceID)
+	if err != nil {
+		return fmt.Errorf("db: ensure default expectations for service: %w", err)
+	}
+	return nil
+}
+
 // ============================================================
 // HOST ALIASES
 // ============================================================

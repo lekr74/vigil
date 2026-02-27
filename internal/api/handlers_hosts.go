@@ -60,6 +60,11 @@ func (s *Server) CreateHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Auto-expect all provider services for this new host
+	if err := db.EnsureDefaultExpectations(s.DB, h.ID); err != nil {
+		slog.Error("failed to set default expectations", "host", h.Hostname, "error", err)
+	}
+
 	s.audit(r, "create_host", h.Hostname, fmt.Sprintf("id=%d", h.ID))
 	s.refreshMetrics()
 	writeJSON(w, http.StatusCreated, h)
