@@ -10,28 +10,24 @@
 </head>
 <body>
     <nav>
-        <div class="container-fluid">
-            <ul>
-                <li><a href="/" class="brand">Vigil</a></li>
-            </ul>
-            <ul>
-                <li><a href="/" {{if eq .CurrentPath "/"}}class="active"{{end}}>Dashboard</a></li>
-                <li><a href="/hosts" {{if hasPrefix .CurrentPath "/hosts"}}class="active"{{end}}>Hosts</a></li>
-                <li><a href="/groups" {{if hasPrefix .CurrentPath "/groups"}}class="active"{{end}}>Groups</a></li>
-                <li><a href="/services" {{if eq .CurrentPath "/services"}}class="active"{{end}}>Services</a></li>
-                <li><a href="/sentinels" {{if eq .CurrentPath "/sentinels"}}class="active"{{end}}>Sentinels</a></li>
-                <li><a href="/discovered" {{if eq .CurrentPath "/discovered"}}class="active"{{end}}>Discovered</a></li>
-            </ul>
-            <ul>
-                <li><span class="nav-user">{{.Username}}</span></li>
-            </ul>
+        <div class="container-fluid navbar">
+            <a href="/" class="brand">Vigil</a>
+            <div class="nav-links">
+                <a href="/" {{if eq .CurrentPath "/"}}class="active"{{end}}>Dashboard</a>
+                <a href="/hosts" {{if hasPrefix .CurrentPath "/hosts"}}class="active"{{end}}>Hosts</a>
+                <a href="/groups" {{if hasPrefix .CurrentPath "/groups"}}class="active"{{end}}>Groups</a>
+                <a href="/services" {{if eq .CurrentPath "/services"}}class="active"{{end}}>Services</a>
+                <a href="/sentinels" {{if eq .CurrentPath "/sentinels"}}class="active"{{end}}>Sentinels</a>
+                <a href="/discovered" {{if eq .CurrentPath "/discovered"}}class="active"{{end}}>Discovered</a>
+            </div>
+            <span class="nav-user">{{.Username}}</span>
         </div>
     </nav>
     <main class="container">
         {{template "content" .}}
     </main>
     <footer class="container">
-        <small>Vigil {{.Version}}</small>
+        <small>Vigil {{.Version}} — dev</small>
     </footer>
     <div id="toast-container"></div>
     <dialog id="confirm-dialog" class="confirm-dialog">
