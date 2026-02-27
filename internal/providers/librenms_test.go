@@ -31,8 +31,8 @@ func TestLibreNMSValidate(t *testing.T) {
 func TestLibreNMSCollect(t *testing.T) {
 	devices := map[string]any{
 		"devices": []map[string]any{
-			{"hostname": "srv-01", "sysName": "srv-01.local", "status": 1, "os": "linux", "ip": "10.0.0.1", "uptime": 86400},
-			{"hostname": "srv-02", "sysName": "srv-02.local", "status": 0, "os": "freebsd", "ip": "10.0.0.2", "uptime": 0},
+			{"device_id": 10, "hostname": "srv-01", "sysName": "srv-01.local", "status": 1, "os": "linux", "ip": "10.0.0.1", "uptime": 86400},
+			{"device_id": 20, "hostname": "srv-02", "sysName": "srv-02.local", "status": 0, "os": "freebsd", "ip": "10.0.0.2", "uptime": 0},
 		},
 	}
 
@@ -70,6 +70,15 @@ func TestLibreNMSCollect(t *testing.T) {
 	if results[1].Identifier != "srv-02.local" || !results[1].Present {
 		t.Errorf("result[1] = %+v, want srv-02.local present", results[1])
 	}
+
+	// Check device_id and device_url in metadata
+	if id, ok := results[0].Metadata["device_id"]; !ok || id != 10 {
+		t.Errorf("result[0] device_id = %v, want 10", id)
+	}
+	expectedURL := srv.URL + "/device/device=10/"
+	if url, ok := results[0].Metadata["device_url"]; !ok || url != expectedURL {
+		t.Errorf("result[0] device_url = %v, want %s", url, expectedURL)
+	}
 }
 
 func TestLibreNMSCollectDeviceGroup(t *testing.T) {
@@ -86,7 +95,7 @@ func TestLibreNMSCollectDeviceGroup(t *testing.T) {
 		case "/api/v0/devices/42":
 			json.NewEncoder(w).Encode(map[string]any{
 				"devices": []map[string]any{
-					{"hostname": "10.0.1.1", "sysName": "prod-01", "status": 1, "os": "linux", "ip": "10.0.1.1"},
+					{"device_id": 42, "hostname": "10.0.1.1", "sysName": "prod-01", "status": 1, "os": "linux", "ip": "10.0.1.1"},
 				},
 			})
 		default:
@@ -108,6 +117,9 @@ func TestLibreNMSCollectDeviceGroup(t *testing.T) {
 	}
 	if len(results) != 1 || results[0].Identifier != "prod-01" {
 		t.Errorf("unexpected results: %+v", results)
+	}
+	if url, ok := results[0].Metadata["device_url"]; !ok || url != srv.URL+"/device/device=42/" {
+		t.Errorf("device_url = %v, want %s/device/device=42/", url, srv.URL)
 	}
 }
 

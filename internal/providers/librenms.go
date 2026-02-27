@@ -69,7 +69,7 @@ func (p *librenmsProvider) collectAllDevices(ctx context.Context) ([]HostResult,
 		return nil, fmt.Errorf("librenms: parse response: %w", err)
 	}
 
-	return devicesToResults(payload.Devices), nil
+	return devicesToResults(payload.Devices, p.config.URL), nil
 }
 
 // collectByGroup fetches device IDs from the group, then fetches each device.
@@ -104,7 +104,7 @@ func (p *librenmsProvider) collectByGroup(ctx context.Context) ([]HostResult, er
 		devices = append(devices, devPayload.Devices...)
 	}
 
-	return devicesToResults(devices), nil
+	return devicesToResults(devices, p.config.URL), nil
 }
 
 func (p *librenmsProvider) apiGet(ctx context.Context, path string) ([]byte, error) {
@@ -132,6 +132,7 @@ func (p *librenmsProvider) apiGet(ctx context.Context, path string) ([]byte, err
 }
 
 type librenmsDevice struct {
+	DeviceID int    `json:"device_id"`
 	Hostname string `json:"hostname"`
 	SysName  string `json:"sysName"`
 	Status   any    `json:"status"`
@@ -153,23 +154,28 @@ func (d librenmsDevice) isUp() bool {
 	}
 }
 
-func devicesToResults(devices []librenmsDevice) []HostResult {
+func devicesToResults(devices []librenmsDevice, baseURL string) []HostResult {
 	results := make([]HostResult, 0, len(devices))
 	for _, d := range devices {
 		identifier := d.SysName
 		if identifier == "" {
 			identifier = d.Hostname
 		}
+		meta := map[string]any{
+			"ip":      d.IP,
+			"os":      d.OS,
+			"status":  d.Status,
+			"sysName": d.SysName,
+			"uptime":  d.Uptime,
+		}
+		if d.DeviceID > 0 {
+			meta["device_id"] = d.DeviceID
+			meta["device_url"] = fmt.Sprintf("%s/device/device=%d/", baseURL, d.DeviceID)
+		}
 		results = append(results, HostResult{
 			Identifier: identifier,
 			Present:    true, // device exists in LibreNMS = present
-			Metadata: map[string]any{
-				"ip":      d.IP,
-				"os":      d.OS,
-				"status":  d.Status,
-				"sysName": d.SysName,
-				"uptime":  d.Uptime,
-			},
+			Metadata:   meta,
 		})
 	}
 	return results

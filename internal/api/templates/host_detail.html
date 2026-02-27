@@ -2,6 +2,7 @@
 {{define "content"}}
 {{with .Data}}
 {{$expMap := .ExpMap}}
+{{$svcMap := .ServiceMap}}
 
 <div class="page-header">
     <hgroup>
@@ -19,6 +20,16 @@
             <dt>Created</dt><dd>{{.Host.CreatedAt.Format "2006-01-02 15:04"}}</dd>
             <dt>Updated</dt><dd>{{.Host.UpdatedAt.Format "2006-01-02 15:04"}}</dd>
         </dl>
+        {{if .ProviderLinks}}
+        <dl>
+            <dt>External Links</dt>
+            <dd>
+                {{range .ProviderLinks}}
+                <a href="{{.URL}}" target="_blank" rel="noopener">{{.ServiceName}}</a><br>
+                {{end}}
+            </dd>
+        </dl>
+        {{end}}
     </article>
     <article>
         <header>
@@ -74,8 +85,8 @@
     <tbody>
         {{range .Checks}}
         <tr>
-            <td>Service #{{.ServiceID}}</td>
-            <td>{{if .Present}}Present{{else}}Absent{{end}}</td>
+            <td>{{with index $svcMap .ServiceID}}{{.}}{{else}}Service #{{$.ServiceID}}{{end}}</td>
+            <td>{{if .Present}}<mark style="background:#2ecc40;color:#fff;padding:2px 8px;border-radius:4px">Present</mark>{{else}}<mark style="background:#ff4136;color:#fff;padding:2px 8px;border-radius:4px">Absent</mark>{{end}}</td>
             <td>{{.CheckedAt.Format "2006-01-02 15:04:05"}}</td>
         </tr>
         {{end}}
@@ -94,7 +105,7 @@
     <tbody>
         {{range .ActiveChecks}}
         <tr>
-            <td>Service #{{.ServiceID}}</td>
+            <td>{{with index $svcMap .ServiceID}}{{.}}{{else}}Service #{{$.ServiceID}}{{end}}</td>
             <td>Sentinel #{{.SentinelID}}</td>
             <td>{{if .Success}}OK{{else}}FAIL{{end}}</td>
             <td>{{printf "%.1f" .LatencyMs}}ms</td>

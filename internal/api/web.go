@@ -2,6 +2,7 @@ package api
 
 import (
 	"embed"
+	"encoding/json"
 	"html/template"
 	"log/slog"
 	"net/http"
@@ -169,14 +170,47 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Build serviceID → name map and extract provider links from check metadata
+	svcMap := make(map[int64]string)
+	for _, svc := range services {
+		name := svc.DisplayName
+		if name == "" {
+			name = svc.Name
+		}
+		svcMap[svc.ID] = name
+	}
+
+	type ProviderLink struct {
+		ServiceName string
+		URL         string
+	}
+	var providerLinks []ProviderLink
+	for _, c := range checks {
+		if c.Metadata == "" {
+			continue
+		}
+		var meta map[string]any
+		if err := json.Unmarshal([]byte(c.Metadata), &meta); err != nil {
+			continue
+		}
+		if deviceURL, ok := meta["device_url"].(string); ok && deviceURL != "" {
+			providerLinks = append(providerLinks, ProviderLink{
+				ServiceName: svcMap[c.ServiceID],
+				URL:         deviceURL,
+			})
+		}
+	}
+
 	data := map[string]any{
-		"Host":         host,
-		"Checks":       checks,
-		"ActiveChecks": activeChecks,
-		"Aliases":      aliases,
-		"Expectations": expectations,
-		"Services":     services,
-		"ExpMap":       expMap,
+		"Host":          host,
+		"Checks":        checks,
+		"ActiveChecks":  activeChecks,
+		"Aliases":       aliases,
+		"Expectations":  expectations,
+		"Services":      services,
+		"ExpMap":        expMap,
+		"ServiceMap":    svcMap,
+		"ProviderLinks": providerLinks,
 	}
 
 	renderTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data))
