@@ -3,7 +3,9 @@ package api
 import (
 	"log/slog"
 	"net/http"
+	"strconv"
 
+	"github.com/asrinfopro/vigil/internal/auth"
 	"github.com/asrinfopro/vigil/internal/db"
 )
 
@@ -57,4 +59,38 @@ func (s *Server) GetActiveFailing(w http.ResponseWriter, r *http.Request) {
 		checks = []db.ActiveCheckLatest{}
 	}
 	writeJSON(w, http.StatusOK, checks)
+}
+
+func (s *Server) TriggerChecks(w http.ResponseWriter, r *http.Request) {
+	if s.Checker == nil {
+		writeError(w, http.StatusServiceUnavailable, "checker not available")
+		return
+	}
+
+	username := auth.Username(r.Context())
+
+	serviceIDStr := r.URL.Query().Get("service_id")
+	if serviceIDStr != "" {
+		serviceID, err := strconv.ParseInt(serviceIDStr, 10, 64)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid service_id")
+			return
+		}
+		if err := s.Checker.RunService(r.Context(), serviceID); err != nil {
+			slog.Error("trigger check failed", "service_id", serviceID, "error", err)
+			writeError(w, http.StatusInternalServerError, "check failed")
+			return
+		}
+		db.CreateAuditLog(s.DB, &db.AuditLogEntry{
+			Username: username, Action: "trigger_check", Target: serviceIDStr,
+		})
+	} else {
+		s.Checker.RunAll(r.Context())
+		db.CreateAuditLog(s.DB, &db.AuditLogEntry{
+			Username: username, Action: "trigger_check_all",
+		})
+	}
+
+	s.Metrics.Refresh()
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }

@@ -1,0 +1,113 @@
+package providers
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestLibreNMSValidate(t *testing.T) {
+	// Missing URL
+	p, _ := newLibreNMS("test", `{"api_token":"tok"}`)
+	if err := p.Validate(); err == nil {
+		t.Error("expected error for missing url")
+	}
+
+	// Missing token
+	p, _ = newLibreNMS("test", `{"url":"http://localhost"}`)
+	if err := p.Validate(); err == nil {
+		t.Error("expected error for missing api_token")
+	}
+
+	// Valid
+	p, _ = newLibreNMS("test", `{"url":"http://localhost","api_token":"tok"}`)
+	if err := p.Validate(); err != nil {
+		t.Errorf("unexpected error: %v", err)
+	}
+}
+
+func TestLibreNMSCollect(t *testing.T) {
+	devices := map[string]any{
+		"devices": []map[string]any{
+			{"hostname": "srv-01", "sysName": "srv-01.local", "status": 1, "os": "linux", "ip": "10.0.0.1", "uptime": 86400},
+			{"hostname": "srv-02", "sysName": "srv-02.local", "status": 0, "os": "freebsd", "ip": "10.0.0.2", "uptime": 0},
+		},
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Auth-Token") != "test-token" {
+			t.Errorf("missing or wrong X-Auth-Token: %s", r.Header.Get("X-Auth-Token"))
+		}
+		if r.URL.Path != "/api/v0/devices" {
+			t.Errorf("unexpected path: %s", r.URL.Path)
+		}
+		json.NewEncoder(w).Encode(devices)
+	}))
+	defer srv.Close()
+
+	cfg := `{"url":"` + srv.URL + `","api_token":"test-token"}`
+	p, err := newLibreNMS("librenms-test", cfg)
+	if err != nil {
+		t.Fatalf("newLibreNMS failed: %v", err)
+	}
+
+	results, err := p.Collect(context.Background())
+	if err != nil {
+		t.Fatalf("Collect failed: %v", err)
+	}
+
+	if len(results) != 2 {
+		t.Fatalf("got %d results, want 2", len(results))
+	}
+
+	if results[0].Identifier != "srv-01" || !results[0].Present {
+		t.Errorf("result[0] = %+v, want srv-01 present", results[0])
+	}
+	if results[1].Identifier != "srv-02" || results[1].Present {
+		t.Errorf("result[1] = %+v, want srv-02 not present", results[1])
+	}
+}
+
+func TestLibreNMSCollectDeviceGroup(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v0/devicegroups/prod" {
+			t.Errorf("expected devicegroups path, got: %s", r.URL.Path)
+		}
+		json.NewEncoder(w).Encode(map[string]any{
+			"devices": []map[string]any{
+				{"hostname": "prod-01", "status": 1, "os": "linux", "ip": "10.0.1.1"},
+			},
+		})
+	}))
+	defer srv.Close()
+
+	cfg := `{"url":"` + srv.URL + `","api_token":"tok","device_group":"prod"}`
+	p, err := newLibreNMS("test", cfg)
+	if err != nil {
+		t.Fatalf("newLibreNMS failed: %v", err)
+	}
+
+	results, err := p.Collect(context.Background())
+	if err != nil {
+		t.Fatalf("Collect failed: %v", err)
+	}
+	if len(results) != 1 || results[0].Identifier != "prod-01" {
+		t.Errorf("unexpected results: %+v", results)
+	}
+}
+
+func TestLibreNMSCollectError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	cfg := `{"url":"` + srv.URL + `","api_token":"tok"}`
+	p, _ := newLibreNMS("test", cfg)
+	_, err := p.Collect(context.Background())
+	if err == nil {
+		t.Error("expected error for 500 response")
+	}
+}
