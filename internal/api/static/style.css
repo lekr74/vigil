@@ -290,7 +290,7 @@ footer.container {
 }
 
 .sortable::after {
-    content: "\\2195";
+    content: "\2195";
     position: absolute;
     right: 0.3rem;
     opacity: 0.3;
@@ -298,12 +298,12 @@ footer.container {
 }
 
 .sortable.asc::after {
-    content: "\\2191";
+    content: "\2191";
     opacity: 0.8;
 }
 
 .sortable.desc::after {
-    content: "\\2193";
+    content: "\2193";
     opacity: 0.8;
 }
 
