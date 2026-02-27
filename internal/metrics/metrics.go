@@ -170,6 +170,7 @@ func (m *Metrics) Refresh() {
 	m.refreshGlobalCounts()
 	m.refreshPerServiceCounts()
 	m.refreshPerGroupGaps()
+	m.refreshPerHostServiceStatus()
 }
 
 func (m *Metrics) refreshGlobalCounts() {
@@ -281,5 +282,67 @@ func (m *Metrics) refreshPerGroupGaps() {
 			continue
 		}
 		m.GroupGapsTotal.WithLabelValues(name).Set(gaps)
+	}
+}
+
+func (m *Metrics) refreshPerHostServiceStatus() {
+	// Reset to avoid stale series from deleted hosts/services
+	m.HostServicePresent.Reset()
+	m.HostServiceGap.Reset()
+
+	// Per-host service presence from check_latest
+	rows, err := m.db.Query(`
+		SELECT h.hostname, sd.name, COALESCE(sg.name, 'ungrouped'), cl.present
+		FROM check_latest cl
+		JOIN hosts h ON h.id = cl.host_id
+		JOIN service_definitions sd ON sd.id = cl.service_id
+		LEFT JOIN service_groups sg ON sg.id = sd.group_id
+	`)
+	if err != nil {
+		slog.Error("metrics: failed to query host_service_present", "error", err)
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var hostname, service, group string
+		var present bool
+		if err := rows.Scan(&hostname, &service, &group, &present); err != nil {
+			slog.Error("metrics: failed to scan host_service_present", "error", err)
+			continue
+		}
+		val := 0.0
+		if present {
+			val = 1.0
+		}
+		m.HostServicePresent.WithLabelValues(hostname, service, group).Set(val)
+	}
+
+	// Per-host service gaps
+	gapRows, err := m.db.Query(`
+		SELECT h.hostname, sd.name, COALESCE(sg.name, 'ungrouped')
+		FROM host_expectations he
+		JOIN hosts h ON h.id = he.host_id
+		JOIN service_definitions sd ON sd.id = he.service_id
+		LEFT JOIN service_groups sg ON sg.id = sd.group_id
+		WHERE he.expected = true
+		AND NOT EXISTS (
+			SELECT 1 FROM check_latest cl
+			WHERE cl.host_id = he.host_id AND cl.service_id = he.service_id AND cl.present = true
+		)
+	`)
+	if err != nil {
+		slog.Error("metrics: failed to query host_service_gap", "error", err)
+		return
+	}
+	defer gapRows.Close()
+
+	for gapRows.Next() {
+		var hostname, service, group string
+		if err := gapRows.Scan(&hostname, &service, &group); err != nil {
+			slog.Error("metrics: failed to scan host_service_gap", "error", err)
+			continue
+		}
+		m.HostServiceGap.WithLabelValues(hostname, service, group).Set(1)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 )
 
 var hostnameRegex = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9.\-]{0,252}$`)
@@ -754,6 +755,124 @@ func ListAuditLog(db *sql.DB, username, action, since, until string) ([]AuditLog
 		entries = append(entries, e)
 	}
 	return entries, nil
+}
+
+// ============================================================
+// PROVIDER FUNCTIONS
+// ============================================================
+
+func UpsertCheckLatest(db *sql.DB, hostID, serviceID int64, present bool, metadata string) error {
+	_, err := db.Exec(`
+		INSERT INTO check_latest (host_id, service_id, present, metadata, checked_at)
+		VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+		ON CONFLICT (host_id, service_id) DO UPDATE SET
+			present = excluded.present,
+			metadata = excluded.metadata,
+			checked_at = excluded.checked_at
+	`, hostID, serviceID, present, metadata)
+	if err != nil {
+		return fmt.Errorf("db: upsert check_latest: %w", err)
+	}
+	return nil
+}
+
+func UpsertDiscoveredHost(db *sql.DB, identifier string, serviceID int64, metadata string) error {
+	_, err := db.Exec(`
+		INSERT INTO discovered_hosts (identifier, service_id, metadata, first_seen, dismissed)
+		VALUES (?, ?, ?, CURRENT_TIMESTAMP, false)
+		ON CONFLICT (identifier, service_id) DO UPDATE SET
+			metadata = excluded.metadata
+	`, identifier, serviceID, metadata)
+	if err != nil {
+		return fmt.Errorf("db: upsert discovered_host: %w", err)
+	}
+	return nil
+}
+
+func FindHostByIdentifier(db *sql.DB, identifier string) (*Host, error) {
+	// Try exact hostname match first
+	h := &Host{}
+	err := db.QueryRow(
+		"SELECT id, hostname, display_name, description, tags, created_at, updated_at FROM hosts WHERE hostname = ?", identifier,
+	).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.CreatedAt, &h.UpdatedAt)
+	if err == nil {
+		return h, nil
+	}
+	if err != sql.ErrNoRows {
+		return nil, fmt.Errorf("db: find host by hostname: %w", err)
+	}
+
+	// Try alias match
+	err = db.QueryRow(`
+		SELECT h.id, h.hostname, h.display_name, h.description, h.tags, h.created_at, h.updated_at
+		FROM hosts h
+		JOIN host_aliases ha ON ha.host_id = h.id
+		WHERE ha.alias = ?
+		LIMIT 1
+	`, identifier).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.CreatedAt, &h.UpdatedAt)
+	if err == nil {
+		return h, nil
+	}
+	if err != sql.ErrNoRows {
+		return nil, fmt.Errorf("db: find host by alias: %w", err)
+	}
+
+	return nil, nil
+}
+
+func ListEnabledProviderServices(db *sql.DB) ([]ServiceDefinition, error) {
+	rows, err := db.Query(
+		"SELECT id, name, type, category, group_id, display_name, config, enabled, check_interval, created_at FROM service_definitions WHERE category = 'provider' AND enabled = true ORDER BY name",
+	)
+	if err != nil {
+		return nil, fmt.Errorf("db: list enabled provider services: %w", err)
+	}
+	defer rows.Close()
+
+	var services []ServiceDefinition
+	for rows.Next() {
+		var s ServiceDefinition
+		if err := rows.Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.CheckInterval, &s.CreatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan provider service: %w", err)
+		}
+		services = append(services, s)
+	}
+	return services, nil
+}
+
+func MarkHostsAbsentForService(db *sql.DB, serviceID int64, presentHostIDs []int64, checkedAt time.Time) (int64, error) {
+	if len(presentHostIDs) == 0 {
+		// No hosts present → mark all as absent for this service
+		result, err := db.Exec(`
+			UPDATE check_latest SET present = false, checked_at = ?
+			WHERE service_id = ? AND present = true
+		`, checkedAt, serviceID)
+		if err != nil {
+			return 0, fmt.Errorf("db: mark all absent: %w", err)
+		}
+		n, _ := result.RowsAffected()
+		return n, nil
+	}
+
+	placeholders := make([]string, len(presentHostIDs))
+	args := []any{checkedAt, serviceID}
+	for i, id := range presentHostIDs {
+		placeholders[i] = "?"
+		args = append(args, id)
+	}
+
+	query := fmt.Sprintf(`
+		UPDATE check_latest SET present = false, checked_at = ?
+		WHERE service_id = ? AND present = true
+		AND host_id NOT IN (%s)
+	`, strings.Join(placeholders, ","))
+
+	result, err := db.Exec(query, args...)
+	if err != nil {
+		return 0, fmt.Errorf("db: mark absent: %w", err)
+	}
+	n, _ := result.RowsAffected()
+	return n, nil
 }
 
 // ============================================================

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/asrinfopro/vigil/internal/auth"
+	"github.com/asrinfopro/vigil/internal/checker"
 	"github.com/asrinfopro/vigil/internal/config"
 	"github.com/asrinfopro/vigil/internal/metrics"
 	"github.com/go-chi/chi/v5"
@@ -15,6 +16,7 @@ type Server struct {
 	DB      *sql.DB
 	Config  *config.Config
 	Metrics *metrics.Metrics
+	Checker *checker.Checker
 }
 
 func NewRouter(s *Server) http.Handler {
@@ -55,6 +57,7 @@ func NewRouter(s *Server) http.Handler {
 		// Checks (passive)
 		r.Get("/checks/latest", s.GetChecksLatest)
 		r.Get("/checks/gaps", s.GetChecksGaps)
+		r.Post("/checks/trigger", s.TriggerChecks)
 
 		// Active checks
 		r.Get("/active/latest", s.GetActiveLatest)

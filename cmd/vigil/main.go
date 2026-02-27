@@ -10,10 +10,12 @@ import (
 	"syscall"
 
 	"github.com/asrinfopro/vigil/internal/api"
+	"github.com/asrinfopro/vigil/internal/checker"
 	"github.com/asrinfopro/vigil/internal/config"
 	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/asrinfopro/vigil/internal/housekeeping"
 	"github.com/asrinfopro/vigil/internal/metrics"
+	_ "github.com/asrinfopro/vigil/internal/providers" // register provider factories
 )
 
 func main() {
@@ -38,10 +40,14 @@ func main() {
 	m := metrics.New(database)
 	m.Refresh()
 
+	// Start checker (provider scheduler)
+	chk := checker.New(database, m)
+
 	srv := &api.Server{
 		DB:      database,
 		Config:  cfg,
 		Metrics: m,
+		Checker: chk,
 	}
 
 	router := api.NewRouter(srv)
@@ -52,6 +58,9 @@ func main() {
 	// Start housekeeping pruner
 	pruner := housekeeping.NewPruner(database, cfg.Housekeeping.AuditRetentionDays, cfg.Housekeeping.PruneInterval)
 	go pruner.Start(ctx)
+
+	// Start provider checker
+	go chk.Start(ctx)
 
 	// Start metrics server on separate port
 	metricsSrv := &http.Server{

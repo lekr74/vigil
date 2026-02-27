@@ -1,7 +1,56 @@
-image: python:3.12-slim
+stages:
+  - test
+  - build
+  - deploy
 
+# ── Tests ──────────────────────────────────────────────
+test:
+  stage: test
+  image: golang:1.25
+  script:
+    - go test ./... -count=1
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+# ── Build ──────────────────────────────────────────────
+build:
+  stage: build
+  image: golang:1.25
+  script:
+    - CGO_ENABLED=0 go build -ldflags="-s -w" -o bin/vigil ./cmd/vigil/
+    - CGO_ENABLED=0 go build -ldflags="-s -w" -o bin/vigil-sentinel ./cmd/vigil-sentinel/
+  artifacts:
+    paths:
+      - bin/
+    expire_in: 1 hour
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+# ── Deploy (main only) ────────────────────────────────
+# Requires CI/CD variables: SSH_PRIVATE_KEY, DEPLOY_HOST, DEPLOY_USER
+deploy:
+  stage: deploy
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache openssh-client
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+    - chmod 600 ~/.ssh/id_ed25519
+    - ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+  script:
+    - scp bin/vigil "${DEPLOY_USER}@${DEPLOY_HOST}:/usr/local/bin/vigil"
+    - ssh "${DEPLOY_USER}@${DEPLOY_HOST}" "systemctl restart vigil"
+  needs:
+    - build
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ── Documentation (GitLab Pages) ──────────────────────
 pages:
   stage: deploy
+  image: python:3.12-slim
   before_script:
     - pip install "mkdocs-material==9.*"
   script:

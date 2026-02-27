@@ -52,6 +52,7 @@ All endpoints are under `/api/v1/`. Responses are JSON. Errors return `{"error":
 |--------|----------|-------------|
 | `GET` | `/checks/latest` | Latest passive check results |
 | `GET` | `/checks/gaps` | Current compliance gaps |
+| `POST` | `/checks/trigger` | Trigger provider checks (query: `?service_id=`) |
 | `GET` | `/active/latest` | Latest active check results |
 | `GET` | `/active/failing` | Currently failing active checks |
 

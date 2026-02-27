@@ -3,6 +3,7 @@ package db
 import (
 	"database/sql"
 	"testing"
+	"time"
 )
 
 func setupTestDB(t *testing.T) *sql.DB {
@@ -488,5 +489,206 @@ func TestValidateTags(t *testing.T) {
 	}
 	if err := ValidateTags("not json"); err == nil {
 		t.Error("invalid tags should error")
+	}
+}
+
+// ============================================================
+// PROVIDER FUNCTIONS
+// ============================================================
+
+func TestUpsertCheckLatest(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "srv-01"}
+	CreateHost(db, h)
+	svc := &ServiceDefinition{Name: "librenms", Type: "librenms", Category: "provider"}
+	CreateServiceDefinition(db, svc)
+
+	// Insert
+	if err := UpsertCheckLatest(db, h.ID, svc.ID, true, `{"os":"linux"}`); err != nil {
+		t.Fatalf("UpsertCheckLatest insert failed: %v", err)
+	}
+
+	checks, _ := GetCheckLatestForHost(db, h.ID)
+	if len(checks) != 1 {
+		t.Fatalf("got %d checks, want 1", len(checks))
+	}
+	if !checks[0].Present {
+		t.Error("expected present=true")
+	}
+	if checks[0].Metadata != `{"os":"linux"}` {
+		t.Errorf("metadata = %s, want {\"os\":\"linux\"}", checks[0].Metadata)
+	}
+
+	// Update (upsert)
+	if err := UpsertCheckLatest(db, h.ID, svc.ID, false, `{"os":"freebsd"}`); err != nil {
+		t.Fatalf("UpsertCheckLatest update failed: %v", err)
+	}
+
+	checks, _ = GetCheckLatestForHost(db, h.ID)
+	if len(checks) != 1 {
+		t.Fatalf("after upsert: got %d checks, want 1", len(checks))
+	}
+	if checks[0].Present {
+		t.Error("expected present=false after upsert")
+	}
+	if checks[0].Metadata != `{"os":"freebsd"}` {
+		t.Errorf("metadata = %s, want {\"os\":\"freebsd\"}", checks[0].Metadata)
+	}
+}
+
+func TestUpsertDiscoveredHost(t *testing.T) {
+	db := setupTestDB(t)
+
+	svc := &ServiceDefinition{Name: "librenms", Type: "librenms", Category: "provider"}
+	CreateServiceDefinition(db, svc)
+
+	// Insert
+	if err := UpsertDiscoveredHost(db, "unknown-host", svc.ID, `{"ip":"10.0.0.5"}`); err != nil {
+		t.Fatalf("UpsertDiscoveredHost insert failed: %v", err)
+	}
+
+	discovered, _ := ListDiscoveredHosts(db)
+	if len(discovered) != 1 {
+		t.Fatalf("got %d discovered, want 1", len(discovered))
+	}
+	if discovered[0].Identifier != "unknown-host" {
+		t.Errorf("identifier = %s, want unknown-host", discovered[0].Identifier)
+	}
+
+	// Update (upsert) — metadata should change, no duplicate
+	if err := UpsertDiscoveredHost(db, "unknown-host", svc.ID, `{"ip":"10.0.0.6"}`); err != nil {
+		t.Fatalf("UpsertDiscoveredHost update failed: %v", err)
+	}
+
+	discovered, _ = ListDiscoveredHosts(db)
+	if len(discovered) != 1 {
+		t.Fatalf("after upsert: got %d discovered, want 1", len(discovered))
+	}
+	if discovered[0].Metadata != `{"ip":"10.0.0.6"}` {
+		t.Errorf("metadata = %s, want {\"ip\":\"10.0.0.6\"}", discovered[0].Metadata)
+	}
+}
+
+func TestFindHostByIdentifier(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "srv-01.example.com"}
+	CreateHost(db, h)
+	CreateHostAlias(db, &HostAlias{HostID: h.ID, Alias: "10.0.0.1", Source: "ip"})
+	CreateHostAlias(db, &HostAlias{HostID: h.ID, Alias: "server-one", Source: "manual"})
+
+	// Match by exact hostname
+	found, err := FindHostByIdentifier(db, "srv-01.example.com")
+	if err != nil {
+		t.Fatalf("FindHostByIdentifier hostname failed: %v", err)
+	}
+	if found == nil || found.ID != h.ID {
+		t.Errorf("expected host %d, got %v", h.ID, found)
+	}
+
+	// Match by alias
+	found, err = FindHostByIdentifier(db, "10.0.0.1")
+	if err != nil {
+		t.Fatalf("FindHostByIdentifier alias failed: %v", err)
+	}
+	if found == nil || found.ID != h.ID {
+		t.Errorf("expected host %d via alias, got %v", h.ID, found)
+	}
+
+	// Match by second alias
+	found, err = FindHostByIdentifier(db, "server-one")
+	if err != nil {
+		t.Fatalf("FindHostByIdentifier alias2 failed: %v", err)
+	}
+	if found == nil || found.ID != h.ID {
+		t.Errorf("expected host %d via alias2, got %v", h.ID, found)
+	}
+
+	// No match
+	found, err = FindHostByIdentifier(db, "nonexistent")
+	if err != nil {
+		t.Fatalf("FindHostByIdentifier no match failed: %v", err)
+	}
+	if found != nil {
+		t.Errorf("expected nil for nonexistent, got %v", found)
+	}
+}
+
+func TestListEnabledProviderServices(t *testing.T) {
+	db := setupTestDB(t)
+
+	// Provider, enabled
+	CreateServiceDefinition(db, &ServiceDefinition{Name: "librenms", Type: "librenms", Category: "provider", Enabled: true})
+	// Provider, disabled
+	CreateServiceDefinition(db, &ServiceDefinition{Name: "zt-disabled", Type: "zerotier", Category: "provider", Enabled: false})
+	// Active (not provider), enabled
+	CreateServiceDefinition(db, &ServiceDefinition{Name: "ping", Type: "ping", Category: "active", Enabled: true})
+
+	services, err := ListEnabledProviderServices(db)
+	if err != nil {
+		t.Fatalf("ListEnabledProviderServices failed: %v", err)
+	}
+	if len(services) != 1 {
+		t.Fatalf("got %d services, want 1", len(services))
+	}
+	if services[0].Name != "librenms" {
+		t.Errorf("name = %s, want librenms", services[0].Name)
+	}
+}
+
+func TestMarkHostsAbsentForService(t *testing.T) {
+	db := setupTestDB(t)
+
+	h1 := &Host{Hostname: "srv-01"}
+	h2 := &Host{Hostname: "srv-02"}
+	h3 := &Host{Hostname: "srv-03"}
+	CreateHost(db, h1)
+	CreateHost(db, h2)
+	CreateHost(db, h3)
+
+	svc := &ServiceDefinition{Name: "librenms", Type: "librenms", Category: "provider"}
+	CreateServiceDefinition(db, svc)
+
+	// All three present initially
+	UpsertCheckLatest(db, h1.ID, svc.ID, true, "")
+	UpsertCheckLatest(db, h2.ID, svc.ID, true, "")
+	UpsertCheckLatest(db, h3.ID, svc.ID, true, "")
+
+	// Mark absent except h1 — h2 and h3 should become absent
+	now := time.Now()
+	n, err := MarkHostsAbsentForService(db, svc.ID, []int64{h1.ID}, now)
+	if err != nil {
+		t.Fatalf("MarkHostsAbsentForService failed: %v", err)
+	}
+	if n != 2 {
+		t.Errorf("rows affected = %d, want 2", n)
+	}
+
+	checks, _ := GetCheckLatestForHost(db, h1.ID)
+	if len(checks) != 1 || !checks[0].Present {
+		t.Error("h1 should still be present")
+	}
+	checks, _ = GetCheckLatestForHost(db, h2.ID)
+	if len(checks) != 1 || checks[0].Present {
+		t.Error("h2 should be absent")
+	}
+	checks, _ = GetCheckLatestForHost(db, h3.ID)
+	if len(checks) != 1 || checks[0].Present {
+		t.Error("h3 should be absent")
+	}
+
+	// Mark all absent (empty presentHostIDs)
+	UpsertCheckLatest(db, h1.ID, svc.ID, true, "")
+	n, err = MarkHostsAbsentForService(db, svc.ID, []int64{}, now)
+	if err != nil {
+		t.Fatalf("MarkHostsAbsentForService (all) failed: %v", err)
+	}
+	if n != 1 {
+		t.Errorf("rows affected = %d, want 1", n)
+	}
+	checks, _ = GetCheckLatestForHost(db, h1.ID)
+	if len(checks) != 1 || checks[0].Present {
+		t.Error("h1 should be absent after mark-all")
 	}
 }

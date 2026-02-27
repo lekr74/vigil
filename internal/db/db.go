@@ -179,6 +179,26 @@ func Open(dbPath string) (*sql.DB, error) {
 	return db, nil
 }
 
+// OpenMemoryForTest opens an in-memory SQLite database and registers cleanup.
+// Exported for use by other packages' tests.
+func OpenMemoryForTest(t interface{ Helper(); Cleanup(func()); Fatalf(string, ...any) }) *sql.DB {
+	t.Helper()
+	db, err := OpenMemory()
+	if err != nil {
+		t.Fatalf("failed to open test db: %v", err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+// TestDB is an alias kept for backward compatibility.
+type TestDB = sql.DB
+
+// OpenTestDB is an alias for OpenMemoryForTest.
+func OpenTestDB(t interface{ Helper(); Cleanup(func()); Fatalf(string, ...any) }) *TestDB {
+	return OpenMemoryForTest(t)
+}
+
 // OpenMemory opens an in-memory SQLite database for testing.
 func OpenMemory() (*sql.DB, error) {
 	db, err := sql.Open("sqlite", ":memory:")
