@@ -38,7 +38,10 @@ deploy:
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
     - chmod 600 ~/.ssh/id_ed25519
-    - ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+    - echo "DEBUG — testing connectivity to $DEPLOY_HOST"
+    - ping -c 1 -W 3 "$DEPLOY_HOST" || echo "WARN — ping failed (may be blocked by firewall)"
+    - ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts || echo "WARN — ssh-keyscan failed, trying with -p 22"
+    - ssh-keyscan -H -p 22 "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>&1 || true
   script:
     - scp bin/vigil "${DEPLOY_USER}@${DEPLOY_HOST}:/usr/local/bin/vigil"
     - ssh "${DEPLOY_USER}@${DEPLOY_HOST}" "systemctl restart vigil"
