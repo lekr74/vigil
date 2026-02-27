@@ -38,13 +38,21 @@ deploy:
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
     - chmod 600 ~/.ssh/id_ed25519
-    - echo "DEBUG — testing connectivity to $DEPLOY_HOST"
-    - ping -c 1 -W 3 "$DEPLOY_HOST" || echo "WARN — ping failed (may be blocked by firewall)"
-    - ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts || echo "WARN — ssh-keyscan failed, trying with -p 22"
-    - ssh-keyscan -H -p 22 "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>&1 || true
+    - ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
   script:
+    # Upload binary + service file
     - scp bin/vigil "${DEPLOY_USER}@${DEPLOY_HOST}:/usr/local/bin/vigil"
-    - ssh "${DEPLOY_USER}@${DEPLOY_HOST}" "systemctl restart vigil"
+    - scp deploy/vigil.service "${DEPLOY_USER}@${DEPLOY_HOST}:/etc/systemd/system/vigil.service"
+    # Ensure user, dirs, and service are set up (idempotent)
+    - |
+      ssh "${DEPLOY_USER}@${DEPLOY_HOST}" '
+        id vigil &>/dev/null || useradd -r -s /usr/sbin/nologin vigil
+        mkdir -p /var/lib/vigil /etc/vigil
+        chown vigil:vigil /var/lib/vigil
+        systemctl daemon-reload
+        systemctl enable vigil
+        systemctl restart vigil
+      '
   needs:
     - build
   rules:
