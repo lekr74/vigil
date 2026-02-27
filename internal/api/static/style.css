@@ -141,6 +141,12 @@ footer.container {
     font-size: 0.9rem;
 }
 
+.page-subtitle {
+    margin: 0.15rem 0 0;
+    color: var(--v-muted);
+    font-size: 0.82rem;
+}
+
 .header-actions {
     display: flex;
     align-items: center;
@@ -216,6 +222,12 @@ footer.container {
     background: var(--v-surface-hover);
     color: var(--pico-color);
     border-color: rgba(255, 255, 255, 0.15);
+}
+
+.btn-icon-ok:hover {
+    color: var(--v-ok);
+    border-color: var(--v-ok);
+    background: var(--v-ok-subtle);
 }
 
 .btn-icon-danger:hover {

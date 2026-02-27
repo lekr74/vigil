@@ -2,20 +2,22 @@
 {{define "content"}}
 
 <div class="page-header">
-    <h1>Discovered Hosts</h1>
+    <div>
+        <h1>Discovered Hosts</h1>
+        <p class="page-subtitle">Hosts found by providers but not yet tracked in Vigil</p>
+    </div>
 </div>
 
 {{with .Data}}
 {{$svcMap := .ServiceMap}}
 {{if .Hosts}}
-<p style="color:var(--v-muted);font-size:0.85rem;margin-bottom:1rem">These hosts were found by providers but are not yet tracked in Vigil.</p>
 <div class="overflow-auto">
 <table>
     <thead>
         <tr>
-            <th>Identifier</th>
-            <th>Provider</th>
-            <th>First Seen</th>
+            <th class="sortable" data-sort="text">Identifier</th>
+            <th class="sortable" data-sort="text">Provider</th>
+            <th class="sortable" data-sort="text">First Seen</th>
             <th>Actions</th>
         </tr>
     </thead>
@@ -23,11 +25,11 @@
         {{range .Hosts}}
         <tr>
             <td><strong>{{.Identifier}}</strong></td>
-            <td>{{with index $svcMap .ServiceID}}{{.}}{{else}}Service #{{$.ServiceID}}{{end}}</td>
-            <td>{{.FirstSeen.Format "2006-01-02 15:04"}}</td>
+            <td><span class="badge badge-info">{{with index $svcMap .ServiceID}}{{.}}{{else}}#{{$.ServiceID}}{{end}}</span></td>
+            <td><small>{{.FirstSeen.Format "2006-01-02 15:04"}}</small></td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm" title="Adopt" onclick="confirmAction('Adopt host {{.Identifier}}?', () => adoptHost({{.ID}}))">&#x2713;</button>
+                    <button class="btn-icon-sm btn-icon-ok" title="Adopt" onclick="confirmAction('Adopt host {{.Identifier}}?', () => adoptHost({{.ID}}))">&#x2713;</button>
                     <button class="btn-icon-sm btn-icon-danger" title="Dismiss" onclick="confirmAction('Dismiss {{.Identifier}}?', () => dismissHost({{.ID}}))">&#x2715;</button>
                 </div>
             </td>
