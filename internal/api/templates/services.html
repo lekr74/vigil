@@ -4,11 +4,11 @@
 {{with .Data}}
 <div class="page-header">
     <h1>Services</h1>
-    <button onclick="openDialog('add-service-dialog')">Add Service</button>
+    <button onclick="openDialog('add-service-dialog')">+ Add Service</button>
 </div>
 
-<form method="get" action="/services" role="search">
-    <div class="grid">
+<form method="get" action="/services">
+    <div class="filter-bar">
         <select name="category">
             <option value="">All categories</option>
             <option value="passive" {{if eq .Filter.category "passive"}}selected{{end}}>Passive</option>
@@ -35,23 +35,23 @@
             <th>Category</th>
             <th>Group</th>
             <th>Interval</th>
-            <th>Enabled</th>
+            <th>Status</th>
             <th>Actions</th>
         </tr>
     </thead>
     <tbody>
         {{range .Services}}
         <tr>
-            <td>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
-            <td><small>{{.Type}}</small></td>
-            <td>{{.Category}}</td>
-            <td>{{if .GroupID}}Group #{{.GroupID}}{{else}}-{{end}}</td>
+            <td><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></td>
+            <td><span class="badge badge-muted">{{.Type}}</span></td>
+            <td>{{if eq .Category "provider"}}<span class="badge badge-info">provider</span>{{else if eq .Category "active"}}<span class="badge badge-warn">active</span>{{else}}<span class="badge badge-muted">passive</span>{{end}}</td>
+            <td>{{if .GroupID}}Group #{{.GroupID}}{{else}}<span class="badge badge-muted">-</span>{{end}}</td>
             <td>{{.CheckInterval}}s</td>
-            <td>{{if .Enabled}}Yes{{else}}No{{end}}</td>
+            <td>{{if .Enabled}}<span class="badge badge-ok">&#x2713; On</span>{{else}}<span class="badge badge-muted">Off</span>{{end}}</td>
             <td>
                 <div class="actions">
                     <button class="secondary outline" onclick="openEditDialog('edit-service-dialog', {id: {{.ID}}, name: '{{.Name}}', type: '{{.Type}}', category: '{{.Category}}', display_name: '{{.DisplayName}}', check_interval: {{.CheckInterval}}, enabled: {{.Enabled}}, group_id: '{{if .GroupID}}{{.GroupID}}{{end}}'})">Edit</button>
-                    <button class="contrast outline" onclick="deleteService({{.ID}})">Delete</button>
+                    <button class="contrast outline" onclick="confirmAction('Delete service {{.Name}}?', () => deleteService({{.ID}}))">Delete</button>
                 </div>
             </td>
         </tr>
@@ -60,7 +60,11 @@
 </table>
 </div>
 {{else}}
-<p>No services defined yet.</p>
+<div class="empty-state">
+    <div class="empty-icon">&#x2699;</div>
+    <p>No services defined yet</p>
+    <p class="empty-hint">Add a service to start monitoring</p>
+</div>
 {{end}}
 {{end}}
 
@@ -72,9 +76,9 @@
             <h3>Add Service</h3>
         </header>
         <form onsubmit="event.preventDefault(); createService(this)">
-            <label>Name <input type="text" name="name" required placeholder="e.g. ntp-check"></label>
-            <label>Display Name <input type="text" name="display_name" placeholder="NTP Check"></label>
-            <label>Type <input type="text" name="type" required placeholder="e.g. ntp, dns, http, port"></label>
+            <label>Name <input type="text" name="name" required placeholder="e.g. librenms-prod"></label>
+            <label>Display Name <input type="text" name="display_name" placeholder="LibreNMS Production"></label>
+            <label>Type <input type="text" name="type" required placeholder="e.g. librenms, sshmanager, prometheus"></label>
             <label>Category
                 <select name="category">
                     <option value="passive">Passive</option>
@@ -90,8 +94,8 @@
                     {{end}}{{end}}
                 </select>
             </label>
-            <label>Check Interval (seconds) <input type="number" name="check_interval" value="300" min="10"></label>
-            <label>Config (JSON) <textarea name="config" placeholder='{"port": 123}'></textarea></label>
+            <label>Check Interval <small>seconds</small> <input type="number" name="check_interval" value="300" min="10"></label>
+            <label>Config <small>JSON</small> <textarea name="config" placeholder='{"url": "...", "api_token": "..."}'></textarea></label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('add-service-dialog')">Cancel</button>
                 <button type="submit">Create</button>
@@ -127,8 +131,8 @@
                     {{end}}{{end}}
                 </select>
             </label>
-            <label>Check Interval (seconds) <input type="number" name="check_interval" value="300" min="10"></label>
-            <label>Config (JSON) <small>Leave empty to keep current config</small> <textarea name="config" placeholder='Enter new config to replace existing'></textarea></label>
+            <label>Check Interval <small>seconds</small> <input type="number" name="check_interval" value="300" min="10"></label>
+            <label>Config <small>JSON — leave empty to keep current</small> <textarea name="config" placeholder="Enter new config to replace existing"></textarea></label>
             <label><input type="checkbox" name="enabled" checked> Enabled</label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('edit-service-dialog')">Cancel</button>

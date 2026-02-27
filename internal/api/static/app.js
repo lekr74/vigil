@@ -18,7 +18,12 @@ function showToast(message, type = 'success') {
     toast.className = `toast ${type}`;
     toast.textContent = message;
     container.appendChild(toast);
-    setTimeout(() => toast.remove(), 4000);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-0.5rem)';
+        toast.style.transition = 'all 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+    }, 3500);
 }
 
 // ============================================================
@@ -41,6 +46,31 @@ async function apiCall(method, url, body = null) {
 }
 
 // ============================================================
+// Confirm dialog (replaces browser confirm())
+// ============================================================
+
+let _confirmResolve = null;
+
+function confirmAction(message, callback) {
+    const dlg = document.getElementById('confirm-dialog');
+    if (!dlg) {
+        // fallback if dialog doesn't exist
+        if (confirm(message)) callback();
+        return;
+    }
+    document.getElementById('confirm-message').textContent = message;
+    const okBtn = document.getElementById('confirm-ok');
+    const newBtn = okBtn.cloneNode(true);
+    okBtn.parentNode.replaceChild(newBtn, okBtn);
+    newBtn.id = 'confirm-ok';
+    newBtn.addEventListener('click', () => {
+        dlg.close();
+        callback();
+    });
+    dlg.showModal();
+}
+
+// ============================================================
 // Dialog helpers
 // ============================================================
 
@@ -60,6 +90,8 @@ function openEditDialog(dialogId, data) {
         if (!input) continue;
         if (input.type === 'checkbox') {
             input.checked = !!value;
+        } else if (input.tagName === 'SELECT') {
+            input.value = value ?? '';
         } else {
             input.value = value ?? '';
         }
@@ -67,11 +99,36 @@ function openEditDialog(dialogId, data) {
     dlg.showModal();
 }
 
+// Close dialog on backdrop click
+document.addEventListener('click', (e) => {
+    if (e.target.tagName === 'DIALOG') {
+        e.target.close();
+    }
+});
+
+// ============================================================
+// Loading state for buttons
+// ============================================================
+
+function setLoading(btn, loading) {
+    if (loading) {
+        btn.classList.add('loading');
+        btn.dataset.originalText = btn.textContent;
+        btn.disabled = true;
+    } else {
+        btn.classList.remove('loading');
+        if (btn.dataset.originalText) btn.textContent = btn.dataset.originalText;
+        btn.disabled = false;
+    }
+}
+
 // ============================================================
 // Hosts
 // ============================================================
 
 async function createHost(form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
     const body = {
         hostname: form.hostname.value.trim(),
         display_name: form.display_name.value.trim(),
@@ -88,10 +145,13 @@ async function createHost(form) {
         setTimeout(() => location.href = '/hosts', 500);
     } catch (e) {
         showToast(e.message, 'error');
+        setLoading(btn, false);
     }
 }
 
 async function updateHost(id, form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
     const body = {
         hostname: form.hostname.value.trim(),
         display_name: form.display_name.value.trim(),
@@ -108,11 +168,11 @@ async function updateHost(id, form) {
         setTimeout(() => location.reload(), 500);
     } catch (e) {
         showToast(e.message, 'error');
+        setLoading(btn, false);
     }
 }
 
 async function deleteHost(id) {
-    if (!confirm('Are you sure you want to delete this host? This action cannot be undone.')) return;
     try {
         await apiCall('DELETE', `/api/v1/hosts/${id}`);
         showToast('Host deleted');
@@ -127,6 +187,8 @@ async function deleteHost(id) {
 // ============================================================
 
 async function addAlias(hostId, form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
     const body = {
         alias: form.alias.value.trim(),
         source: form.source.value.trim(),
@@ -137,11 +199,11 @@ async function addAlias(hostId, form) {
         setTimeout(() => location.reload(), 500);
     } catch (e) {
         showToast(e.message, 'error');
+        setLoading(btn, false);
     }
 }
 
 async function deleteAlias(hostId, aliasId) {
-    if (!confirm('Delete this alias?')) return;
     try {
         await apiCall('DELETE', `/api/v1/hosts/${hostId}/aliases/${aliasId}`);
         showToast('Alias deleted');
@@ -176,6 +238,8 @@ async function saveExpectations(hostId) {
 // ============================================================
 
 async function createGroup(form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
     const body = {
         name: form.name.value.trim(),
         display_name: form.display_name.value.trim(),
@@ -189,10 +253,13 @@ async function createGroup(form) {
         setTimeout(() => location.reload(), 500);
     } catch (e) {
         showToast(e.message, 'error');
+        setLoading(btn, false);
     }
 }
 
 async function updateGroup(id, form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
     const body = {
         name: form.name.value.trim(),
         display_name: form.display_name.value.trim(),
@@ -206,11 +273,11 @@ async function updateGroup(id, form) {
         setTimeout(() => location.reload(), 500);
     } catch (e) {
         showToast(e.message, 'error');
+        setLoading(btn, false);
     }
 }
 
 async function deleteGroup(id) {
-    if (!confirm('Delete this group?')) return;
     try {
         await apiCall('DELETE', `/api/v1/groups/${id}`);
         showToast('Group deleted');
@@ -225,6 +292,8 @@ async function deleteGroup(id) {
 // ============================================================
 
 async function createService(form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
     const body = {
         name: form.name.value.trim(),
         type: form.type.value.trim(),
@@ -242,10 +311,13 @@ async function createService(form) {
         setTimeout(() => location.reload(), 500);
     } catch (e) {
         showToast(e.message, 'error');
+        setLoading(btn, false);
     }
 }
 
 async function updateService(id, form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
     const body = {
         name: form.name.value.trim(),
         type: form.type.value.trim(),
@@ -263,11 +335,11 @@ async function updateService(id, form) {
         setTimeout(() => location.reload(), 500);
     } catch (e) {
         showToast(e.message, 'error');
+        setLoading(btn, false);
     }
 }
 
 async function deleteService(id) {
-    if (!confirm('Delete this service definition?')) return;
     try {
         await apiCall('DELETE', `/api/v1/services/${id}`);
         showToast('Service deleted');
@@ -282,6 +354,8 @@ async function deleteService(id) {
 // ============================================================
 
 async function createSentinel(form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
     const body = {
         name: form.name.value.trim(),
         display_name: form.display_name.value.trim(),
@@ -289,20 +363,24 @@ async function createSentinel(form) {
     };
     try {
         const data = await apiCall('POST', '/api/v1/sentinels', body);
+        closeDialog('add-sentinel-dialog');
         const dlg = document.getElementById('token-dialog');
         if (dlg) {
             document.getElementById('token-value').textContent = data.auth_token;
             dlg.showModal();
         } else {
-            alert('Auth token (save it now!):\n\n' + data.auth_token);
+            showToast('Sentinel created. Token: ' + data.auth_token);
             location.reload();
         }
     } catch (e) {
         showToast(e.message, 'error');
+        setLoading(btn, false);
     }
 }
 
 async function updateSentinel(id, form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
     const body = {
         name: form.name.value.trim(),
         display_name: form.display_name.value.trim(),
@@ -315,11 +393,11 @@ async function updateSentinel(id, form) {
         setTimeout(() => location.reload(), 500);
     } catch (e) {
         showToast(e.message, 'error');
+        setLoading(btn, false);
     }
 }
 
 async function deleteSentinel(id) {
-    if (!confirm('Delete this sentinel?')) return;
     try {
         await apiCall('DELETE', `/api/v1/sentinels/${id}`);
         showToast('Sentinel deleted');
@@ -334,7 +412,6 @@ async function deleteSentinel(id) {
 // ============================================================
 
 async function adoptHost(id) {
-    if (!confirm('Adopt this host?')) return;
     try {
         await apiCall('POST', `/api/v1/discovered/${id}/adopt`);
         showToast('Host adopted');
@@ -345,7 +422,6 @@ async function adoptHost(id) {
 }
 
 async function dismissHost(id) {
-    if (!confirm('Dismiss this host?')) return;
     try {
         await apiCall('POST', `/api/v1/discovered/${id}/dismiss`);
         showToast('Host dismissed');

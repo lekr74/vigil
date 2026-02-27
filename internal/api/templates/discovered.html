@@ -1,10 +1,13 @@
 {{template "layout" .}}
 {{define "content"}}
-<h1>Discovered Hosts</h1>
+
+<div class="page-header">
+    <h1>Discovered Hosts</h1>
+</div>
 
 {{with .Data}}
 {{if .Hosts}}
-<p>These hosts were found by providers but are not yet tracked in Vigil.</p>
+<p style="color:var(--v-muted);font-size:0.9rem;margin-bottom:1rem">These hosts were found by providers but are not yet tracked in Vigil.</p>
 <div class="overflow-auto">
 <table>
     <thead>
@@ -18,13 +21,13 @@
     <tbody>
         {{range .Hosts}}
         <tr>
-            <td>{{.Identifier}}</td>
+            <td><strong>{{.Identifier}}</strong></td>
             <td>Service #{{.ServiceID}}</td>
             <td>{{.FirstSeen.Format "2006-01-02 15:04"}}</td>
             <td>
                 <div class="actions">
-                    <button class="outline" onclick="adoptHost({{.ID}})">Adopt</button>
-                    <button class="secondary outline" onclick="dismissHost({{.ID}})">Dismiss</button>
+                    <button class="outline" onclick="confirmAction('Adopt host {{.Identifier}}?', () => adoptHost({{.ID}}))">Adopt</button>
+                    <button class="secondary outline" onclick="confirmAction('Dismiss {{.Identifier}}?', () => dismissHost({{.ID}}))">Dismiss</button>
                 </div>
             </td>
         </tr>
@@ -33,7 +36,12 @@
 </table>
 </div>
 {{else}}
-<p>No undiscovered hosts.</p>
+<div class="empty-state">
+    <div class="empty-icon">&#x1f50d;</div>
+    <p>No discovered hosts</p>
+    <p class="empty-hint">When providers find unknown hosts, they'll appear here</p>
+</div>
 {{end}}
 {{end}}
+
 {{end}}

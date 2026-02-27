@@ -4,7 +4,7 @@
 {{with .Data}}
 <div class="page-header">
     <h1>Service Groups</h1>
-    <button onclick="openDialog('add-group-dialog')">Add Group</button>
+    <button onclick="openDialog('add-group-dialog')">+ Add Group</button>
 </div>
 
 {{if .Summary.Groups}}
@@ -23,19 +23,19 @@
     <tbody>
         {{range .Summary.Groups}}
         <tr>
-            <td>{{if .Icon}}{{.Icon}} {{end}}<a href="/groups/{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</a></td>
+            <td>{{if .Icon}}{{.Icon}} {{end}}<a href="/groups/{{.ID}}"><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></a></td>
             <td>{{.ServiceCount}}</td>
             <td>{{.HostCount}}</td>
-            <td>{{if gt .GapCount 0}}<mark>{{.GapCount}}</mark>{{else}}0{{end}}</td>
+            <td>{{if gt .GapCount 0}}<span class="badge badge-error">{{.GapCount}}</span>{{else}}<span class="badge badge-ok">0</span>{{end}}</td>
             <td>
                 {{if gt .HostCount 0}}
                 <progress value="{{sub .HostCount .GapCount}}" max="{{.HostCount}}"></progress>
-                {{else}}-{{end}}
+                {{else}}<span class="badge badge-muted">-</span>{{end}}
             </td>
             <td>
                 <div class="actions">
                     <button class="secondary outline" onclick="openEditDialog('edit-group-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', icon: '{{.Icon}}', sort_order: {{.SortOrder}}})">Edit</button>
-                    <button class="contrast outline" onclick="deleteGroup({{.ID}})">Delete</button>
+                    <button class="contrast outline" onclick="confirmAction('Delete group {{.Name}}?', () => deleteGroup({{.ID}}))">Delete</button>
                 </div>
             </td>
         </tr>
@@ -44,7 +44,11 @@
 </table>
 </div>
 {{else}}
-<p>No groups defined yet.</p>
+<div class="empty-state">
+    <div class="empty-icon">&#x1f4c1;</div>
+    <p>No groups defined yet</p>
+    <p class="empty-hint">Groups help organize your services</p>
+</div>
 {{end}}
 {{end}}
 
@@ -59,7 +63,7 @@
             <label>Name <input type="text" name="name" required placeholder="e.g. network-monitoring"></label>
             <label>Display Name <input type="text" name="display_name" placeholder="Network Monitoring"></label>
             <label>Description <textarea name="description" placeholder="Optional description"></textarea></label>
-            <label>Icon <input type="text" name="icon" placeholder="e.g. 🌐"></label>
+            <label>Icon <small>emoji</small> <input type="text" name="icon" placeholder="e.g. &#x1f310;"></label>
             <label>Sort Order <input type="number" name="sort_order" value="0"></label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('add-group-dialog')">Cancel</button>
@@ -81,7 +85,7 @@
             <label>Name <input type="text" name="name" required></label>
             <label>Display Name <input type="text" name="display_name"></label>
             <label>Description <textarea name="description"></textarea></label>
-            <label>Icon <input type="text" name="icon"></label>
+            <label>Icon <small>emoji</small> <input type="text" name="icon"></label>
             <label>Sort Order <input type="number" name="sort_order" value="0"></label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('edit-group-dialog')">Cancel</button>

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/asrinfopro/vigil/internal/auth"
 	"github.com/asrinfopro/vigil/internal/crypto"
@@ -24,7 +25,9 @@ var staticFS embed.FS
 var tmplMap map[string]*template.Template
 
 var funcMap = template.FuncMap{
-	"sub": func(a, b int) int { return a - b },
+	"sub":       func(a, b int) int { return a - b },
+	"hasPrefix": strings.HasPrefix,
+	"split":     strings.Split,
 }
 
 func init() {
@@ -75,20 +78,22 @@ func RegisterWebRoutes(r chi.Router, s *Server) {
 }
 
 type pageData struct {
-	Title    string
-	Username string
-	Version  string
-	Config   interface{}
-	Data     interface{}
+	Title       string
+	Username    string
+	Version     string
+	CurrentPath string
+	Config      interface{}
+	Data        interface{}
 }
 
 func (s *Server) newPageData(r *http.Request, title string, data interface{}) pageData {
 	return pageData{
-		Title:    title,
-		Username: auth.Username(r.Context()),
-		Version:  version.Version,
-		Config:   s.Config,
-		Data:     data,
+		Title:       title,
+		Username:    auth.Username(r.Context()),
+		Version:     version.Version,
+		CurrentPath: r.URL.Path,
+		Config:      s.Config,
+		Data:        data,
 	}
 }
 

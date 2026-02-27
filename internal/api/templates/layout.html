@@ -9,28 +9,41 @@
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-    <nav class="container-fluid">
-        <ul>
-            <li><a href="/"><strong>Vigil</strong></a></li>
-        </ul>
-        <ul>
-            <li><a href="/">Dashboard</a></li>
-            <li><a href="/hosts">Hosts</a></li>
-            <li><a href="/groups">Groups</a></li>
-            <li><a href="/services">Services</a></li>
-            <li><a href="/sentinels">Sentinels</a></li>
-            <li><a href="/discovered">Discovered</a></li>
-        </ul>
-        <ul>
-            <li><small>{{.Username}}</small></li>
-        </ul>
+    <nav>
+        <div class="container-fluid">
+            <ul>
+                <li><a href="/" class="brand">Vigil</a></li>
+            </ul>
+            <ul>
+                <li><a href="/" {{if eq .CurrentPath "/"}}class="active"{{end}}>Dashboard</a></li>
+                <li><a href="/hosts" {{if hasPrefix .CurrentPath "/hosts"}}class="active"{{end}}>Hosts</a></li>
+                <li><a href="/groups" {{if hasPrefix .CurrentPath "/groups"}}class="active"{{end}}>Groups</a></li>
+                <li><a href="/services" {{if eq .CurrentPath "/services"}}class="active"{{end}}>Services</a></li>
+                <li><a href="/sentinels" {{if eq .CurrentPath "/sentinels"}}class="active"{{end}}>Sentinels</a></li>
+                <li><a href="/discovered" {{if eq .CurrentPath "/discovered"}}class="active"{{end}}>Discovered</a></li>
+            </ul>
+            <ul>
+                <li><span class="nav-user">{{.Username}}</span></li>
+            </ul>
+        </div>
     </nav>
     <main class="container">
         {{template "content" .}}
     </main>
     <footer class="container">
-        <small>Vigil {{.Version}} — Infrastructure Service Tracker</small>
+        <small>Vigil {{.Version}}</small>
     </footer>
+    <div id="toast-container"></div>
+    <dialog id="confirm-dialog" class="confirm-dialog">
+        <article>
+            <header><h3 id="confirm-title">Confirm</h3></header>
+            <p class="confirm-message" id="confirm-message"></p>
+            <footer>
+                <button class="secondary" onclick="closeDialog('confirm-dialog')">Cancel</button>
+                <button class="contrast" id="confirm-ok">Confirm</button>
+            </footer>
+        </article>
+    </dialog>
     <script src="/static/app.js"></script>
 </body>
 </html>

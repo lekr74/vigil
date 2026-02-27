@@ -15,43 +15,54 @@
 <div class="grid">
     <article>
         <header>Info</header>
-        <dl>
-            <dt>Tags</dt><dd>{{.Host.Tags}}</dd>
-            <dt>Created</dt><dd>{{.Host.CreatedAt.Format "2006-01-02 15:04"}}</dd>
-            <dt>Updated</dt><dd>{{.Host.UpdatedAt.Format "2006-01-02 15:04"}}</dd>
-        </dl>
-        {{if .ProviderLinks}}
-        <dl>
-            <dt>External Links</dt>
-            <dd>
-                {{range .ProviderLinks}}
-                <a href="{{.URL}}" target="_blank" rel="noopener">{{.ServiceName}}</a><br>
-                {{end}}
-            </dd>
-        </dl>
-        {{end}}
+        <div style="padding:0.5rem 0">
+            <dl class="info-grid">
+                <dt>Tags</dt>
+                <dd>
+                    {{if .Host.Tags}}<div class="tag-list">{{range $i, $t := split .Host.Tags ", "}}<span class="tag">{{$t}}</span>{{end}}</div>{{else}}<span class="badge badge-muted">none</span>{{end}}
+                </dd>
+                <dt>Created</dt><dd>{{.Host.CreatedAt.Format "2006-01-02 15:04"}}</dd>
+                <dt>Updated</dt><dd>{{.Host.UpdatedAt.Format "2006-01-02 15:04"}}</dd>
+            </dl>
+            {{if .ProviderLinks}}
+            <dl class="info-grid" style="margin-top:0.75rem">
+                <dt>Links</dt>
+                <dd>
+                    <div class="external-links">
+                        {{range .ProviderLinks}}
+                        <a href="{{.URL}}" target="_blank" rel="noopener" class="external-link">&#x2197; {{.ServiceName}}</a>
+                        {{end}}
+                    </div>
+                </dd>
+            </dl>
+            {{end}}
+        </div>
     </article>
     <article>
         <header>
             Aliases
-            <button class="outline" style="float:right;padding:0.15rem 0.5rem;font-size:0.75rem" onclick="openDialog('add-alias-dialog')">+ Add</button>
+            <button class="outline header-action" onclick="openDialog('add-alias-dialog')">+ Add</button>
         </header>
-        {{if .Aliases}}
-        <ul>
-            {{range .Aliases}}
-            <li>
-                {{.Alias}} <small>({{.Source}})</small>
-                <button class="contrast outline" style="padding:0.1rem 0.35rem;font-size:0.7rem;margin-left:0.5rem" onclick="deleteAlias({{.HostID}}, {{.ID}})">x</button>
-            </li>
+        <div style="padding:0.25rem 0">
+            {{if .Aliases}}
+            <ul class="alias-list">
+                {{range .Aliases}}
+                <li>
+                    <span>{{.Alias}} <span class="alias-source">({{.Source}})</span></span>
+                    <button class="contrast outline" onclick="confirmAction('Delete alias {{.Alias}}?', () => deleteAlias({{.HostID}}, {{.ID}}))">&#x2715;</button>
+                </li>
+                {{end}}
+            </ul>
+            {{else}}
+            <div class="empty-state" style="padding:1.5rem 0">
+                <p class="empty-hint">No aliases configured</p>
+            </div>
             {{end}}
-        </ul>
-        {{else}}
-        <p><small>No aliases</small></p>
-        {{end}}
+        </div>
     </article>
 </div>
 
-<h2>Expectations</h2>
+<h2 class="section-heading">Expectations</h2>
 {{if .Services}}
 <form onsubmit="event.preventDefault(); saveExpectations({{.Host.ID}})">
     <div class="overflow-auto">
@@ -62,31 +73,34 @@
         <tbody>
             {{range .Services}}
             <tr>
-                <td>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}} <small>({{.Type}})</small></td>
+                <td>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}} <span class="badge badge-muted">{{.Type}}</span></td>
                 <td><input type="checkbox" class="exp-checkbox" data-service-id="{{.ID}}" {{if index $expMap .ID}}checked{{end}}></td>
             </tr>
             {{end}}
         </tbody>
     </table>
     </div>
-    <button type="submit">Save Expectations</button>
+    <button type="submit" style="margin-top:0.75rem">Save Expectations</button>
 </form>
 {{else}}
-<p><small>No services defined yet. <a href="/services">Create services</a> first.</small></p>
+<div class="empty-state">
+    <p>No services defined yet</p>
+    <p class="empty-hint"><a href="/services">Create services</a> first</p>
+</div>
 {{end}}
 
 {{if .Checks}}
-<h2>Passive Checks (Latest)</h2>
+<h2 class="section-heading">Passive Checks (Latest)</h2>
 <div class="overflow-auto">
 <table>
     <thead>
-        <tr><th>Service</th><th>Present</th><th>Checked At</th></tr>
+        <tr><th>Service</th><th>Status</th><th>Checked At</th></tr>
     </thead>
     <tbody>
         {{range .Checks}}
         <tr>
             <td>{{with index $svcMap .ServiceID}}{{.}}{{else}}Service #{{$.ServiceID}}{{end}}</td>
-            <td>{{if .Present}}<mark style="background:#2ecc40;color:#fff;padding:2px 8px;border-radius:4px">Present</mark>{{else}}<mark style="background:#ff4136;color:#fff;padding:2px 8px;border-radius:4px">Absent</mark>{{end}}</td>
+            <td>{{if .Present}}<span class="badge badge-ok">&#x2713; Present</span>{{else}}<span class="badge badge-error">&#x2717; Absent</span>{{end}}</td>
             <td>{{.CheckedAt.Format "2006-01-02 15:04:05"}}</td>
         </tr>
         {{end}}
@@ -96,18 +110,18 @@
 {{end}}
 
 {{if .ActiveChecks}}
-<h2>Active Checks (Latest)</h2>
+<h2 class="section-heading">Active Checks (Latest)</h2>
 <div class="overflow-auto">
 <table>
     <thead>
-        <tr><th>Service</th><th>Sentinel</th><th>Success</th><th>Latency</th><th>Message</th><th>Checked At</th></tr>
+        <tr><th>Service</th><th>Sentinel</th><th>Status</th><th>Latency</th><th>Message</th><th>Checked At</th></tr>
     </thead>
     <tbody>
         {{range .ActiveChecks}}
         <tr>
             <td>{{with index $svcMap .ServiceID}}{{.}}{{else}}Service #{{$.ServiceID}}{{end}}</td>
             <td>Sentinel #{{.SentinelID}}</td>
-            <td>{{if .Success}}OK{{else}}FAIL{{end}}</td>
+            <td>{{if .Success}}<span class="badge badge-ok">&#x2713; OK</span>{{else}}<span class="badge badge-error">&#x2717; FAIL</span>{{end}}</td>
             <td>{{printf "%.1f" .LatencyMs}}ms</td>
             <td>{{.Message}}</td>
             <td>{{.CheckedAt.Format "2006-01-02 15:04:05"}}</td>
@@ -118,14 +132,11 @@
 </div>
 {{end}}
 
-<h2>Grafana History</h2>
-<p><small>Grafana panels will be embedded here when configured.</small></p>
-
 <!-- Danger Zone -->
 <div class="danger-zone">
     <h3>Danger Zone</h3>
     <p>Deleting this host will remove all its aliases, expectations, and check data.</p>
-    <button class="contrast" onclick="deleteHost({{.Host.ID}})">Delete Host</button>
+    <button class="contrast" onclick="confirmAction('Delete host {{.Host.Hostname}}? This cannot be undone.', () => deleteHost({{.Host.ID}}))">Delete Host</button>
 </div>
 
 {{end}}
@@ -141,7 +152,7 @@
             <label>Hostname <input type="text" name="hostname" required></label>
             <label>Display Name <input type="text" name="display_name"></label>
             <label>Description <textarea name="description"></textarea></label>
-            <label>Tags <input type="text" name="tags"></label>
+            <label>Tags <small>comma-separated</small> <input type="text" name="tags"></label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('edit-host-dialog')">Cancel</button>
                 <button type="submit">Save</button>

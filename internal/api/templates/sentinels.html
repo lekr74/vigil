@@ -4,7 +4,7 @@
 {{with .Data}}
 <div class="page-header">
     <h1>Sentinels</h1>
-    <button onclick="openDialog('add-sentinel-dialog')">Add Sentinel</button>
+    <button onclick="openDialog('add-sentinel-dialog')">+ Add Sentinel</button>
 </div>
 
 {{if .Sentinels}}
@@ -16,22 +16,20 @@
             <th>Name</th>
             <th>Location</th>
             <th>Last Seen</th>
-            <th>Enabled</th>
             <th>Actions</th>
         </tr>
     </thead>
     <tbody>
         {{range .Sentinels}}
         <tr>
-            <td>{{if .Enabled}}ON{{else}}OFF{{end}}</td>
-            <td>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
-            <td>{{.Location}}</td>
-            <td>{{if .LastSeen}}{{.LastSeen.Format "2006-01-02 15:04:05"}}{{else}}Never{{end}}</td>
-            <td>{{if .Enabled}}Yes{{else}}No{{end}}</td>
+            <td>{{if .Enabled}}<span class="badge badge-ok">&#x2713; Online</span>{{else}}<span class="badge badge-muted">Offline</span>{{end}}</td>
+            <td><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></td>
+            <td>{{if .Location}}{{.Location}}{{else}}<span class="badge badge-muted">-</span>{{end}}</td>
+            <td>{{if .LastSeen}}{{.LastSeen.Format "2006-01-02 15:04"}}{{else}}<span class="badge badge-muted">Never</span>{{end}}</td>
             <td>
                 <div class="actions">
                     <button class="secondary outline" onclick="openEditDialog('edit-sentinel-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', location: '{{.Location}}', enabled: {{.Enabled}}})">Edit</button>
-                    <button class="contrast outline" onclick="deleteSentinel({{.ID}})">Delete</button>
+                    <button class="contrast outline" onclick="confirmAction('Delete sentinel {{.Name}}?', () => deleteSentinel({{.ID}}))">Delete</button>
                 </div>
             </td>
         </tr>
@@ -40,7 +38,11 @@
 </table>
 </div>
 {{else}}
-<p>No sentinels registered.</p>
+<div class="empty-state">
+    <div class="empty-icon">&#x1f4e1;</div>
+    <p>No sentinels registered</p>
+    <p class="empty-hint">Sentinels are distributed probes that run active checks</p>
+</div>
 {{end}}
 {{end}}
 
@@ -90,10 +92,10 @@
         <header>
             <h3>Sentinel Created</h3>
         </header>
-        <p><strong>Save this auth token now!</strong> It will not be shown again.</p>
+        <p><span class="badge badge-warn">&#x26a0; Important</span> Save this auth token now! It will not be shown again.</p>
         <div class="token-display" id="token-value"></div>
         <footer>
-            <button onclick="navigator.clipboard.writeText(document.getElementById('token-value').textContent); showToast('Token copied!')">Copy</button>
+            <button onclick="navigator.clipboard.writeText(document.getElementById('token-value').textContent); showToast('Token copied!')">Copy Token</button>
             <button class="secondary" onclick="closeDialog('token-dialog'); location.reload()">Close</button>
         </footer>
     </article>
