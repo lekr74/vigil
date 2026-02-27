@@ -415,6 +415,28 @@ func EnsureDefaultExpectationsForService(db *sql.DB, serviceID int64) error {
 	return nil
 }
 
+// EnsureAllDefaultExpectations creates expected=true entries for every
+// (host, provider service) pair where no expectation row exists yet.
+// Called at startup to backfill expectations for existing data.
+func EnsureAllDefaultExpectations(db *sql.DB) (int64, error) {
+	result, err := db.Exec(`
+		INSERT INTO host_expectations (host_id, service_id, expected)
+		SELECT h.id, sd.id, true
+		FROM hosts h
+		CROSS JOIN service_definitions sd
+		WHERE sd.category = 'provider'
+		AND NOT EXISTS (
+			SELECT 1 FROM host_expectations he
+			WHERE he.host_id = h.id AND he.service_id = sd.id
+		)
+	`)
+	if err != nil {
+		return 0, fmt.Errorf("db: ensure all default expectations: %w", err)
+	}
+	n, _ := result.RowsAffected()
+	return n, nil
+}
+
 // ============================================================
 // HOST ALIASES
 // ============================================================

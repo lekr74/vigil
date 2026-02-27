@@ -45,6 +45,13 @@ func main() {
 		migrateServiceConfigs(database, cfg.EncryptionKey)
 	}
 
+	// Ensure all hosts have expectations for all provider services
+	if n, err := db.EnsureAllDefaultExpectations(database); err != nil {
+		slog.Error("migration: failed to ensure default expectations", "error", err)
+	} else if n > 0 {
+		slog.Info("migration: created default expectations", "count", n)
+	}
+
 	m := metrics.New(database)
 	m.Refresh()
 
