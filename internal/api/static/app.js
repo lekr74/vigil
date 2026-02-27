@@ -406,6 +406,20 @@ async function deleteService(id) {
     }
 }
 
+async function triggerCheck(serviceId, btn) {
+    btn.classList.add('spin');
+    btn.disabled = true;
+    try {
+        await apiCall('POST', `/api/v1/checks/trigger?service_id=${serviceId}`);
+        showToast('Scan triggered');
+    } catch (e) {
+        showToast(e.message, 'error');
+    } finally {
+        btn.classList.remove('spin');
+        btn.disabled = false;
+    }
+}
+
 // ============================================================
 // Sentinels
 // ============================================================

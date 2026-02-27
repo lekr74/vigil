@@ -54,6 +54,7 @@
             <td>{{if .Enabled}}<span class="badge badge-ok">&#x2713; On</span>{{else}}<span class="badge badge-muted">Off</span>{{end}}</td>
             <td>
                 <div class="actions">
+                    {{if eq .Category "provider"}}<button class="btn-icon-sm btn-icon-ok" title="Trigger scan" onclick="triggerCheck({{.ID}}, this)">&#x21bb;</button>{{end}}
                     <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-service-dialog', {id: {{.ID}}, name: '{{.Name}}', type: '{{.Type}}', category: '{{.Category}}', display_name: '{{.DisplayName}}', check_interval: {{.CheckInterval}}, enabled: {{.Enabled}}, group_id: '{{if .GroupID}}{{.GroupID}}{{end}}'})">&#x270e;</button>
                     <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete service {{.Name}}?', () => deleteService({{.ID}}))">&#x2715;</button>
                 </div>
