@@ -134,10 +134,23 @@ func (p *librenmsProvider) apiGet(ctx context.Context, path string) ([]byte, err
 type librenmsDevice struct {
 	Hostname string `json:"hostname"`
 	SysName  string `json:"sysName"`
-	Status   int    `json:"status"`
+	Status   any    `json:"status"`
 	OS       string `json:"os"`
 	IP       string `json:"ip"`
 	Uptime   int64  `json:"uptime"`
+}
+
+// isUp returns true if the device status indicates the device is up.
+// LibreNMS API returns status as int (1=up, 0=down) or bool (true/false).
+func (d librenmsDevice) isUp() bool {
+	switch v := d.Status.(type) {
+	case float64:
+		return v == 1
+	case bool:
+		return v
+	default:
+		return false
+	}
 }
 
 func devicesToResults(devices []librenmsDevice) []HostResult {
@@ -149,7 +162,7 @@ func devicesToResults(devices []librenmsDevice) []HostResult {
 		}
 		results = append(results, HostResult{
 			Identifier: identifier,
-			Present:    d.Status == 1,
+			Present:    d.isUp(),
 			Metadata: map[string]any{
 				"ip":      d.IP,
 				"os":      d.OS,

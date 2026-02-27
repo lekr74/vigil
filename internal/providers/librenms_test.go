@@ -110,6 +110,37 @@ func TestLibreNMSCollectDeviceGroup(t *testing.T) {
 	}
 }
 
+func TestLibreNMSCollectBoolStatus(t *testing.T) {
+	// LibreNMS sometimes returns status as bool instead of int
+	devices := map[string]any{
+		"devices": []map[string]any{
+			{"hostname": "sw-01", "sysName": "sw-01.local", "status": true, "os": "linux", "ip": "10.0.0.1"},
+			{"hostname": "sw-02", "sysName": "sw-02.local", "status": false, "os": "linux", "ip": "10.0.0.2"},
+		},
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(devices)
+	}))
+	defer srv.Close()
+
+	cfg := `{"url":"` + srv.URL + `","api_token":"tok"}`
+	p, _ := newLibreNMS("test", cfg)
+	results, err := p.Collect(context.Background())
+	if err != nil {
+		t.Fatalf("Collect failed: %v", err)
+	}
+	if len(results) != 2 {
+		t.Fatalf("got %d results, want 2", len(results))
+	}
+	if !results[0].Present {
+		t.Error("sw-01 with status=true should be present")
+	}
+	if results[1].Present {
+		t.Error("sw-02 with status=false should not be present")
+	}
+}
+
 func TestLibreNMSCollectError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)

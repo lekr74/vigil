@@ -1,6 +1,7 @@
 {{template "layout" .}}
 {{define "content"}}
 {{with .Data}}
+{{$expMap := .ExpMap}}
 
 <div class="page-header">
     <hgroup>
@@ -51,7 +52,7 @@
             {{range .Services}}
             <tr>
                 <td>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}} <small>({{.Type}})</small></td>
-                <td><input type="checkbox" class="exp-checkbox" data-service-id="{{.ID}}" {{if index $.ExpMap .ID}}checked{{end}}></td>
+                <td><input type="checkbox" class="exp-checkbox" data-service-id="{{.ID}}" {{if index $expMap .ID}}checked{{end}}></td>
             </tr>
             {{end}}
         </tbody>
