@@ -18,13 +18,14 @@ import (
 	"github.com/asrinfopro/vigil/internal/housekeeping"
 	"github.com/asrinfopro/vigil/internal/metrics"
 	_ "github.com/asrinfopro/vigil/internal/providers" // register provider factories
+	"github.com/asrinfopro/vigil/internal/version"
 )
 
 func main() {
 	configPath := flag.String("config", "config.yaml", "path to config file")
 	flag.Parse()
 
-	slog.Info("vigil starting", "config", *configPath)
+	slog.Info("vigil starting", "version", version.Version, "commit", version.Commit, "config", *configPath)
 
 	cfg, err := config.Load(*configPath)
 	if err != nil {

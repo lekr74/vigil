@@ -5,7 +5,16 @@ import (
 	"net/http"
 
 	"github.com/asrinfopro/vigil/internal/db"
+	"github.com/asrinfopro/vigil/internal/version"
 )
+
+func (s *Server) GetVersion(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{
+		"version": version.Version,
+		"commit":  version.Commit,
+		"date":    version.Date,
+	})
+}
 
 func (s *Server) GetDashboardSummary(w http.ResponseWriter, r *http.Request) {
 	summary, err := db.GetDashboardSummary(s.DB)

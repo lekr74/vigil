@@ -13,6 +13,7 @@
             <option value="">All categories</option>
             <option value="passive" {{if eq .Filter.category "passive"}}selected{{end}}>Passive</option>
             <option value="active" {{if eq .Filter.category "active"}}selected{{end}}>Active</option>
+            <option value="provider" {{if eq .Filter.category "provider"}}selected{{end}}>Provider</option>
         </select>
         <select name="group_id">
             <option value="">All groups</option>
@@ -78,6 +79,7 @@
                 <select name="category">
                     <option value="passive">Passive</option>
                     <option value="active">Active</option>
+                    <option value="provider">Provider</option>
                 </select>
             </label>
             <label>Group
@@ -114,6 +116,7 @@
                 <select name="category">
                     <option value="passive">Passive</option>
                     <option value="active">Active</option>
+                    <option value="provider">Provider</option>
                 </select>
             </label>
             <label>Group

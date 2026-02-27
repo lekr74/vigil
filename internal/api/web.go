@@ -10,6 +10,7 @@ import (
 	"github.com/asrinfopro/vigil/internal/auth"
 	"github.com/asrinfopro/vigil/internal/crypto"
 	"github.com/asrinfopro/vigil/internal/db"
+	"github.com/asrinfopro/vigil/internal/version"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -75,6 +76,7 @@ func RegisterWebRoutes(r chi.Router, s *Server) {
 type pageData struct {
 	Title    string
 	Username string
+	Version  string
 	Config   interface{}
 	Data     interface{}
 }
@@ -83,6 +85,7 @@ func (s *Server) newPageData(r *http.Request, title string, data interface{}) pa
 	return pageData{
 		Title:    title,
 		Username: auth.Username(r.Context()),
+		Version:  version.Version,
 		Config:   s.Config,
 		Data:     data,
 	}

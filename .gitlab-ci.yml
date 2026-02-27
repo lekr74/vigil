@@ -17,8 +17,15 @@ test:
 build:
   stage: build
   image: golang:1.25
+  variables:
+    VERSION_PKG: github.com/asrinfopro/vigil/internal/version
   script:
-    - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o bin/vigil ./cmd/vigil/
+    - >-
+      LDFLAGS="-s -w
+      -X ${VERSION_PKG}.Version=${CI_COMMIT_TAG:-${CI_COMMIT_SHORT_SHA}}
+      -X ${VERSION_PKG}.Commit=${CI_COMMIT_SHORT_SHA}
+      -X ${VERSION_PKG}.Date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="${LDFLAGS}" -o bin/vigil ./cmd/vigil/
     - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o bin/vigil-sentinel ./cmd/vigil-sentinel/
   artifacts:
     paths:

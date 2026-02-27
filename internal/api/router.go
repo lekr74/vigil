@@ -74,9 +74,10 @@ func NewRouter(s *Server) http.Handler {
 		r.Post("/discovered/{id}/adopt", s.AdoptDiscovered)
 		r.Post("/discovered/{id}/dismiss", s.DismissDiscovered)
 
-		// Dashboard & Audit
+		// Dashboard, Audit & Version
 		r.Get("/dashboard/summary", s.GetDashboardSummary)
 		r.Get("/audit", s.ListAudit)
+		r.Get("/version", s.GetVersion)
 	})
 
 	// Web UI
