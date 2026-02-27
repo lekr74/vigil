@@ -60,10 +60,10 @@ func (s *Server) CreateService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if svc.Category == "" {
-		svc.Category = "provider"
+		svc.Category = "passive"
 	}
-	if svc.Category != "provider" && svc.Category != "active" {
-		writeError(w, http.StatusBadRequest, "category must be 'provider' or 'active'")
+	if svc.Category != "passive" && svc.Category != "active" && svc.Category != "provider" {
+		writeError(w, http.StatusBadRequest, "category must be 'passive', 'active', or 'provider'")
 		return
 	}
 	if err := db.ValidateTextField(svc.Name, 253); err != nil {
@@ -126,8 +126,8 @@ func (s *Server) UpdateService(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "type is required")
 		return
 	}
-	if svc.Category != "provider" && svc.Category != "active" {
-		writeError(w, http.StatusBadRequest, "category must be 'provider' or 'active'")
+	if svc.Category != "passive" && svc.Category != "active" && svc.Category != "provider" {
+		writeError(w, http.StatusBadRequest, "category must be 'passive', 'active', or 'provider'")
 		return
 	}
 	// If config is empty, keep the existing config (user didn't provide a new one)
