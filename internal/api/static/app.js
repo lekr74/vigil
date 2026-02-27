@@ -107,6 +107,24 @@ document.addEventListener('click', (e) => {
 });
 
 // ============================================================
+// Tabs
+// ============================================================
+
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn) return;
+    const tabId = btn.dataset.tab;
+    // Deactivate siblings
+    btn.closest('.tabs').querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    // Show target panel, hide others
+    const panels = btn.closest('.tabs').parentElement.querySelectorAll('.tab-panel');
+    panels.forEach(p => p.classList.remove('active'));
+    const target = document.getElementById('tab-' + tabId);
+    if (target) target.classList.add('active');
+});
+
+// ============================================================
 // Loading state for buttons
 // ============================================================
 
