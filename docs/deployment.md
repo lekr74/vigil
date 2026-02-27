@@ -1,6 +1,6 @@
 # Déploiement CI/CD
 
-Vigil se déploie automatiquement sur la VM cible à chaque merge sur `main`, via le pipeline GitLab CI.
+Vigil se déploie automatiquement sur la VM cible à chaque merge sur `main`, via le pipeline GitLab CI et un playbook Ansible.
 
 ## Pipeline
 
@@ -9,7 +9,7 @@ push/MR (toute branche)          merge sur main
        │                                │
    ┌───▼───┐   ┌───────┐        ┌──────▼──────┐   ┌───────┐
    │ test  │──▶│ build │        │   deploy    │   │ pages │
-   │ go    │   │ go    │        │ scp + ssh   │   │ mkdocs│
+   │ go    │   │ go    │        │  ansible    │   │ mkdocs│
    └───────┘   └───┬───┘        └─────────────┘   └───────┘
                    │                    ▲
                    │  artifacts: bin/   │
@@ -18,7 +18,7 @@ push/MR (toute branche)          merge sur main
 
 - **test** — `go test ./...` (toutes les branches)
 - **build** — compile les binaires statiques (toutes les branches)
-- **deploy** — copie le binaire sur la VM et redémarre le service (main uniquement)
+- **deploy** — provisionne la VM et déploie le binaire via Ansible (main uniquement)
 - **pages** — publie la documentation mkdocs (main uniquement)
 
 ## Variables CI/CD à configurer
@@ -29,17 +29,22 @@ Dans **Settings → CI/CD → Variables** du projet GitLab :
 |----------|------|-----------|--------|--------|
 | `SSH_PRIVATE_KEY` | Variable | oui | oui | Contenu de la clé privée ed25519 |
 | `DEPLOY_HOST` | Variable | oui | oui | IP privée de la VM (ex: `10.0.0.5`) |
-| `DEPLOY_USER` | Variable | oui | non | Utilisateur SSH (ex: `deploy`) |
+| `DEPLOY_USER` | Variable | oui | non | Utilisateur SSH (ex: `root`) |
+
+## Ce que fait le playbook Ansible
+
+Le fichier `deploy/playbook.yml` gère tout le provisionnement de façon idempotente :
+
+1. Crée l'utilisateur système `vigil` (si absent)
+2. Crée les répertoires `/var/lib/vigil` et `/etc/vigil`
+3. Copie `config.example.yaml` → `/etc/vigil/config.yaml` (uniquement si le fichier n'existe pas — ne jamais écraser la config prod)
+4. Copie le binaire `vigil` → `/usr/local/bin/vigil`
+5. Copie `vigil.service` → `/etc/systemd/system/`
+6. Active et redémarre le service (uniquement si le binaire ou le service file a changé)
 
 ## Préparation de la VM cible
 
-### 1. Créer l'utilisateur de déploiement
-
-```bash
-sudo useradd -r -m -s /bin/bash deploy
-```
-
-### 2. Générer et autoriser la clé SSH
+### 1. Générer et autoriser la clé SSH
 
 Sur votre machine locale :
 
@@ -50,59 +55,32 @@ ssh-keygen -t ed25519 -C "gitlab-ci-deploy" -f vigil-deploy-key -N ""
 Sur la VM :
 
 ```bash
-sudo mkdir -p /home/deploy/.ssh
-sudo cp vigil-deploy-key.pub /home/deploy/.ssh/authorized_keys
-sudo chown -R deploy:deploy /home/deploy/.ssh
-sudo chmod 700 /home/deploy/.ssh
-sudo chmod 600 /home/deploy/.ssh/authorized_keys
+sudo mkdir -p ~/.ssh  # ou /home/<user>/.ssh
+cat vigil-deploy-key.pub >> ~/.ssh/authorized_keys
+chmod 700 ~/.ssh
+chmod 600 ~/.ssh/authorized_keys
 ```
 
 Copiez le contenu de `vigil-deploy-key` (clé privée) dans la variable `SSH_PRIVATE_KEY` de GitLab.
 
-### 3. Autoriser le redémarrage du service sans mot de passe
+### 2. Éditer la config de production
+
+Après le premier déploiement, Ansible copie `config.example.yaml` comme base. Éditez-la :
 
 ```bash
-echo "deploy ALL=(ALL) NOPASSWD: /bin/systemctl restart vigil, /bin/systemctl status vigil" | sudo tee /etc/sudoers.d/vigil-deploy
+sudo vi /etc/vigil/config.yaml
+# Modifier les valeurs : listen, database path, auth headers, etc.
+sudo systemctl restart vigil
 ```
 
-!!! note
-    Le job CI exécute `systemctl restart vigil` directement. Si l'utilisateur `deploy` n'est pas root, modifiez la commande dans `.gitlab-ci.yml` pour ajouter `sudo` :
-    ```yaml
-    - ssh "${DEPLOY_USER}@${DEPLOY_HOST}" "sudo systemctl restart vigil"
-    ```
-
-### 4. Installer le service systemd
-
-```bash
-sudo cp deploy/vigil.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable vigil
-```
-
-### 5. Créer l'utilisateur vigil et le répertoire de données
-
-```bash
-sudo useradd -r -s /usr/sbin/nologin vigil
-sudo mkdir -p /var/lib/vigil /etc/vigil
-sudo cp config.example.yaml /etc/vigil/config.yaml
-# Éditer /etc/vigil/config.yaml avec les valeurs de production
-sudo chown -R vigil:vigil /var/lib/vigil
-```
-
-### 6. Autoriser l'écriture du binaire
-
-```bash
-sudo chown deploy /usr/local/bin/vigil
-# ou
-sudo chmod 775 /usr/local/bin/
-```
+Les déploiements suivants ne toucheront plus à ce fichier.
 
 ## Premier déploiement
 
-Après avoir configuré les variables CI/CD et préparé la VM :
+Après avoir configuré les variables CI/CD :
 
 1. Mergez votre branche dans `main`
-2. Le pipeline lance test → build → deploy
+2. Le pipeline lance test → build → deploy (Ansible)
 3. Vérifiez sur la VM :
 
 ```bash
