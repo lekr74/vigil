@@ -72,15 +72,26 @@ func TestLibreNMSCollect(t *testing.T) {
 }
 
 func TestLibreNMSCollectDeviceGroup(t *testing.T) {
+	// The devicegroups endpoint returns only device IDs,
+	// then each device is fetched individually.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v0/devicegroups/prod" {
-			t.Errorf("expected devicegroups path, got: %s", r.URL.Path)
+		switch r.URL.Path {
+		case "/api/v0/devicegroups/prod":
+			json.NewEncoder(w).Encode(map[string]any{
+				"devices": []map[string]any{
+					{"device_id": 42},
+				},
+			})
+		case "/api/v0/devices/42":
+			json.NewEncoder(w).Encode(map[string]any{
+				"devices": []map[string]any{
+					{"hostname": "10.0.1.1", "sysName": "prod-01", "status": 1, "os": "linux", "ip": "10.0.1.1"},
+				},
+			})
+		default:
+			t.Errorf("unexpected path: %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
 		}
-		json.NewEncoder(w).Encode(map[string]any{
-			"devices": []map[string]any{
-				{"hostname": "prod-01", "status": 1, "os": "linux", "ip": "10.0.1.1"},
-			},
-		})
 	}))
 	defer srv.Close()
 

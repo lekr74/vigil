@@ -49,12 +49,66 @@ func (p *librenmsProvider) Validate() error {
 }
 
 func (p *librenmsProvider) Collect(ctx context.Context) ([]HostResult, error) {
-	endpoint := p.config.URL + "/api/v0/devices"
 	if p.config.DeviceGroup != "" {
-		endpoint = p.config.URL + "/api/v0/devicegroups/" + p.config.DeviceGroup
+		return p.collectByGroup(ctx)
+	}
+	return p.collectAllDevices(ctx)
+}
+
+// collectAllDevices fetches /api/v0/devices which returns full device objects.
+func (p *librenmsProvider) collectAllDevices(ctx context.Context) ([]HostResult, error) {
+	body, err := p.apiGet(ctx, "/api/v0/devices")
+	if err != nil {
+		return nil, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	var payload struct {
+		Devices []librenmsDevice `json:"devices"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, fmt.Errorf("librenms: parse response: %w", err)
+	}
+
+	return devicesToResults(payload.Devices), nil
+}
+
+// collectByGroup fetches device IDs from the group, then fetches each device.
+// The devicegroups endpoint only returns {"device_id": N}, not full objects.
+func (p *librenmsProvider) collectByGroup(ctx context.Context) ([]HostResult, error) {
+	body, err := p.apiGet(ctx, "/api/v0/devicegroups/"+p.config.DeviceGroup)
+	if err != nil {
+		return nil, err
+	}
+
+	var groupPayload struct {
+		Devices []struct {
+			DeviceID int `json:"device_id"`
+		} `json:"devices"`
+	}
+	if err := json.Unmarshal(body, &groupPayload); err != nil {
+		return nil, fmt.Errorf("librenms: parse group response: %w", err)
+	}
+
+	var devices []librenmsDevice
+	for _, entry := range groupPayload.Devices {
+		devBody, err := p.apiGet(ctx, fmt.Sprintf("/api/v0/devices/%d", entry.DeviceID))
+		if err != nil {
+			return nil, err
+		}
+		var devPayload struct {
+			Devices []librenmsDevice `json:"devices"`
+		}
+		if err := json.Unmarshal(devBody, &devPayload); err != nil {
+			return nil, fmt.Errorf("librenms: parse device %d: %w", entry.DeviceID, err)
+		}
+		devices = append(devices, devPayload.Devices...)
+	}
+
+	return devicesToResults(devices), nil
+}
+
+func (p *librenmsProvider) apiGet(ctx context.Context, path string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.config.URL+path, nil)
 	if err != nil {
 		return nil, fmt.Errorf("librenms: build request: %w", err)
 	}
@@ -67,30 +121,28 @@ func (p *librenmsProvider) Collect(ctx context.Context) ([]HostResult, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("librenms: unexpected status %d", resp.StatusCode)
+		return nil, fmt.Errorf("librenms: unexpected status %d for %s", resp.StatusCode, path)
 	}
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, fmt.Errorf("librenms: read body: %w", err)
 	}
+	return body, nil
+}
 
-	var payload struct {
-		Devices []struct {
-			Hostname string `json:"hostname"`
-			SysName  string `json:"sysName"`
-			Status   int    `json:"status"`
-			OS       string `json:"os"`
-			IP       string `json:"ip"`
-			Uptime   int64  `json:"uptime"`
-		} `json:"devices"`
-	}
-	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf("librenms: parse response: %w", err)
-	}
+type librenmsDevice struct {
+	Hostname string `json:"hostname"`
+	SysName  string `json:"sysName"`
+	Status   int    `json:"status"`
+	OS       string `json:"os"`
+	IP       string `json:"ip"`
+	Uptime   int64  `json:"uptime"`
+}
 
-	results := make([]HostResult, 0, len(payload.Devices))
-	for _, d := range payload.Devices {
+func devicesToResults(devices []librenmsDevice) []HostResult {
+	results := make([]HostResult, 0, len(devices))
+	for _, d := range devices {
 		identifier := d.SysName
 		if identifier == "" {
 			identifier = d.Hostname
@@ -107,6 +159,5 @@ func (p *librenmsProvider) Collect(ctx context.Context) ([]HostResult, error) {
 			},
 		})
 	}
-
-	return results, nil
+	return results
 }
