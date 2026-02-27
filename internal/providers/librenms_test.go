@@ -66,8 +66,9 @@ func TestLibreNMSCollect(t *testing.T) {
 	if results[0].Identifier != "srv-01.local" || !results[0].Present {
 		t.Errorf("result[0] = %+v, want srv-01.local present", results[0])
 	}
-	if results[1].Identifier != "srv-02.local" || results[1].Present {
-		t.Errorf("result[1] = %+v, want srv-02.local not present", results[1])
+	// All devices returned by LibreNMS are present (existence = presence)
+	if results[1].Identifier != "srv-02.local" || !results[1].Present {
+		t.Errorf("result[1] = %+v, want srv-02.local present", results[1])
 	}
 }
 
@@ -111,7 +112,8 @@ func TestLibreNMSCollectDeviceGroup(t *testing.T) {
 }
 
 func TestLibreNMSCollectBoolStatus(t *testing.T) {
-	// LibreNMS sometimes returns status as bool instead of int
+	// LibreNMS sometimes returns status as bool instead of int.
+	// Both should parse without error; all devices are present.
 	devices := map[string]any{
 		"devices": []map[string]any{
 			{"hostname": "sw-01", "sysName": "sw-01.local", "status": true, "os": "linux", "ip": "10.0.0.1"},
@@ -133,11 +135,8 @@ func TestLibreNMSCollectBoolStatus(t *testing.T) {
 	if len(results) != 2 {
 		t.Fatalf("got %d results, want 2", len(results))
 	}
-	if !results[0].Present {
-		t.Error("sw-01 with status=true should be present")
-	}
-	if results[1].Present {
-		t.Error("sw-02 with status=false should not be present")
+	if !results[0].Present || !results[1].Present {
+		t.Error("all devices returned by LibreNMS should be present")
 	}
 }
 

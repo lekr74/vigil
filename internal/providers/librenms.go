@@ -162,7 +162,7 @@ func devicesToResults(devices []librenmsDevice) []HostResult {
 		}
 		results = append(results, HostResult{
 			Identifier: identifier,
-			Present:    d.isUp(),
+			Present:    true, // device exists in LibreNMS = present
 			Metadata: map[string]any{
 				"ip":      d.IP,
 				"os":      d.OS,
