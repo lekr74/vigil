@@ -192,6 +192,8 @@ async function createHost(form) {
         description: form.description.value.trim(),
         tags: form.tags.value.trim() || '',
     };
+    const gid = form.group_id.value;
+    if (gid) body.group_id = parseInt(gid);
     if (body.tags && !body.tags.startsWith('[')) {
         const arr = body.tags.split(',').map(t => t.trim()).filter(Boolean);
         body.tags = JSON.stringify(arr);
@@ -215,6 +217,8 @@ async function updateHost(id, form) {
         description: form.description.value.trim(),
         tags: form.tags.value.trim() || '',
     };
+    const gid = form.group_id.value;
+    if (gid) body.group_id = parseInt(gid);
     if (body.tags && !body.tags.startsWith('[')) {
         const arr = body.tags.split(',').map(t => t.trim()).filter(Boolean);
         body.tags = JSON.stringify(arr);

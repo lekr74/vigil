@@ -3,13 +3,14 @@
 {{with .Data}}
 {{$expMap := .ExpMap}}
 {{$svcMap := .ServiceMap}}
+{{$groupMap := .GroupMap}}
 
 <div class="page-header">
     <hgroup>
         <h1>{{.Host.Hostname}}</h1>
         <p>{{.Host.DisplayName}} — {{.Host.Description}}</p>
     </hgroup>
-    <button class="secondary" onclick="openEditDialog('edit-host-dialog', {hostname: '{{.Host.Hostname}}', display_name: '{{.Host.DisplayName}}', description: '{{.Host.Description}}', tags: '{{.Host.Tags}}'})">Edit Host</button>
+    <button class="secondary" onclick="openEditDialog('edit-host-dialog', {hostname: '{{.Host.Hostname}}', display_name: '{{.Host.DisplayName}}', description: '{{.Host.Description}}', tags: '{{.Host.Tags}}', group_id: '{{if .Host.GroupID}}{{deref .Host.GroupID}}{{end}}'})">Edit Host</button>
 </div>
 
 <!-- Tabs -->
@@ -26,6 +27,8 @@
             <header>Info</header>
             <div style="padding:0.5rem 0">
                 <dl class="info-grid">
+                    <dt>Group</dt>
+                    <dd>{{if .Host.GroupID}}<span class="badge badge-info">{{index $groupMap (deref .Host.GroupID)}}</span>{{else}}<span class="badge badge-muted">none</span>{{end}}</dd>
                     <dt>Tags</dt>
                     <dd>
                         {{if .Host.Tags}}<div class="tag-list">{{range $i, $t := split .Host.Tags ", "}}<span class="tag">{{$t}}</span>{{end}}</div>{{else}}<span class="badge badge-muted">none</span>{{end}}
@@ -177,6 +180,14 @@
             <label>Hostname <input type="text" name="hostname" required></label>
             <label>Display Name <input type="text" name="display_name"></label>
             <label>Description <textarea name="description"></textarea></label>
+            <label>Group
+                <select name="group_id">
+                    <option value="">No group</option>
+                    {{with .Data}}{{range .Groups}}
+                    <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
+                    {{end}}{{end}}
+                </select>
+            </label>
             <label>Tags <small>comma-separated</small> <input type="text" name="tags"></label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('edit-host-dialog')">Cancel</button>

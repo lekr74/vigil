@@ -28,6 +28,7 @@ var funcMap = template.FuncMap{
 	"sub":       func(a, b int) int { return a - b },
 	"hasPrefix": strings.HasPrefix,
 	"split":     strings.Split,
+	"deref":     func(p *int64) int64 { if p != nil { return *p }; return 0 },
 }
 
 func init() {
@@ -133,10 +134,21 @@ func (s *Server) webHosts(w http.ResponseWriter, r *http.Request) {
 	groups, _ := db.ListServiceGroups(s.DB)
 	checkSummaries, _ := db.GetHostCheckSummaries(s.DB)
 
+	// Build groupID → display name map for the template
+	groupMap := make(map[int64]string)
+	for _, g := range groups {
+		name := g.DisplayName
+		if name == "" {
+			name = g.Name
+		}
+		groupMap[g.ID] = name
+	}
+
 	data := map[string]any{
 		"Hosts":          hosts,
 		"Services":       services,
 		"Groups":         groups,
+		"GroupMap":        groupMap,
 		"CheckSummaries": checkSummaries,
 		"Filter": map[string]string{
 			"tag":    tag,
@@ -166,6 +178,7 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 	aliases, _ := db.ListHostAliases(s.DB, id)
 	expectations, _ := db.GetHostExpectations(s.DB, id)
 	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
+	groups, _ := db.ListServiceGroups(s.DB)
 
 	// Build a map of serviceID → true for checked expectations
 	expMap := make(map[int64]bool)
@@ -183,6 +196,16 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 			name = svc.Name
 		}
 		svcMap[svc.ID] = name
+	}
+
+	// Build groupID → name map
+	groupMap := make(map[int64]string)
+	for _, g := range groups {
+		name := g.DisplayName
+		if name == "" {
+			name = g.Name
+		}
+		groupMap[g.ID] = name
 	}
 
 	type ProviderLink struct {
@@ -213,8 +236,10 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"Aliases":       aliases,
 		"Expectations":  expectations,
 		"Services":      services,
+		"Groups":        groups,
 		"ExpMap":        expMap,
 		"ServiceMap":    svcMap,
+		"GroupMap":       groupMap,
 		"ProviderLinks": providerLinks,
 	}
 

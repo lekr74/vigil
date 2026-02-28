@@ -3,6 +3,7 @@
 
 {{with .Data}}
 {{$cs := .CheckSummaries}}
+{{$gm := .GroupMap}}
 {{$filter := .Filter}}
 <div class="page-header">
     <h1>Hosts</h1>
@@ -33,6 +34,7 @@
         <tr>
             <th class="sortable" data-sort="text">Hostname</th>
             <th class="sortable" data-sort="text">Display Name</th>
+            <th class="sortable" data-sort="text">Group</th>
             <th class="sortable" data-sort="status">Status</th>
             <th>Tags</th>
             <th class="sortable" data-sort="text">Created</th>
@@ -44,6 +46,7 @@
         <tr>
             <td><a href="/hosts/{{.ID}}"><strong>{{.Hostname}}</strong></a></td>
             <td>{{.DisplayName}}</td>
+            <td>{{if .GroupID}}<span class="badge badge-info">{{index $gm (deref .GroupID)}}</span>{{else}}<span class="badge badge-muted">-</span>{{end}}</td>
             <td>{{with index $cs .ID}}{{if eq .Present .Expected}}<span class="badge badge-ok">&#x2713; {{.Present}}/{{.Expected}}</span>{{else}}<span class="badge badge-warn">&#x26a0; {{.Present}}/{{.Expected}}</span>{{end}}{{else}}<span class="badge badge-muted">-</span>{{end}}</td>
             <td>
                 {{if .Tags}}<div class="tag-list">{{range $i, $t := split .Tags ", "}}<span class="tag">{{$t}}</span>{{end}}</div>{{end}}
@@ -51,13 +54,13 @@
             <td><small>{{.CreatedAt.Format "2006-01-02"}}</small></td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-host-dialog', {id: {{.ID}}, hostname: '{{.Hostname}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', tags: '{{.Tags}}'})">&#x270e;</button>
+                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-host-dialog', {id: {{.ID}}, hostname: '{{.Hostname}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', tags: '{{.Tags}}', group_id: '{{if .GroupID}}{{deref .GroupID}}{{end}}'})">&#x270e;</button>
                     <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this host? This cannot be undone.', () => deleteHost({{.ID}}))">&#x2715;</button>
                 </div>
             </td>
         </tr>
         {{else}}
-        <tr><td colspan="6">
+        <tr><td colspan="7">
             <div class="empty-state">
                 <div class="empty-icon">&#x1f5a5;</div>
                 <p>No hosts found</p>
@@ -81,6 +84,14 @@
             <label>Hostname <input type="text" name="hostname" required placeholder="e.g. web-01.example.com"></label>
             <label>Display Name <input type="text" name="display_name" placeholder="Web Server 01"></label>
             <label>Description <textarea name="description" placeholder="Optional description"></textarea></label>
+            <label>Group
+                <select name="group_id">
+                    <option value="">No group</option>
+                    {{with .Data}}{{range .Groups}}
+                    <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
+                    {{end}}{{end}}
+                </select>
+            </label>
             <label>Tags <small>comma-separated</small> <input type="text" name="tags" placeholder="production, web, paris"></label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('add-host-dialog')">Cancel</button>
@@ -102,6 +113,14 @@
             <label>Hostname <input type="text" name="hostname" required></label>
             <label>Display Name <input type="text" name="display_name"></label>
             <label>Description <textarea name="description"></textarea></label>
+            <label>Group
+                <select name="group_id">
+                    <option value="">No group</option>
+                    {{with .Data}}{{range .Groups}}
+                    <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
+                    {{end}}{{end}}
+                </select>
+            </label>
             <label>Tags <small>comma-separated</small> <input type="text" name="tags"></label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('edit-host-dialog')">Cancel</button>

@@ -175,8 +175,22 @@ func Open(dbPath string) (*sql.DB, error) {
 		return nil, fmt.Errorf("db: failed to run migrations: %w", err)
 	}
 
+	// Apply incremental migrations
+	applyMigrations(db)
+
 	slog.Info("database migrations applied")
 	return db, nil
+}
+
+func applyMigrations(db *sql.DB) {
+	// Add group_id column to hosts if it doesn't exist
+	var count int
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('hosts') WHERE name = 'group_id'`).Scan(&count)
+	if count == 0 {
+		db.Exec(`ALTER TABLE hosts ADD COLUMN group_id INTEGER REFERENCES service_groups(id) ON DELETE SET NULL`)
+		db.Exec(`CREATE INDEX IF NOT EXISTS idx_hosts_group ON hosts(group_id)`)
+		slog.Info("migration: added group_id to hosts")
+	}
 }
 
 // OpenMemoryForTest opens an in-memory SQLite database and registers cleanup.
@@ -218,6 +232,8 @@ func OpenMemory() (*sql.DB, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, fmt.Errorf("db: failed to run migrations: %w", err)
 	}
+
+	applyMigrations(db)
 
 	return db, nil
 }

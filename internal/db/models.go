@@ -8,6 +8,7 @@ type Host struct {
 	DisplayName string    `json:"display_name,omitempty"`
 	Description string    `json:"description,omitempty"`
 	Tags        string    `json:"tags,omitempty"`
+	GroupID     *int64    `json:"group_id,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }

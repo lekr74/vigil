@@ -53,8 +53,8 @@ func ValidateTextField(s string, maxLen int) error {
 
 func CreateHost(db *sql.DB, h *Host) error {
 	result, err := db.Exec(
-		"INSERT INTO hosts (hostname, display_name, description, tags) VALUES (?, ?, ?, ?)",
-		h.Hostname, h.DisplayName, h.Description, h.Tags,
+		"INSERT INTO hosts (hostname, display_name, description, tags, group_id) VALUES (?, ?, ?, ?, ?)",
+		h.Hostname, h.DisplayName, h.Description, h.Tags, h.GroupID,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
@@ -69,8 +69,8 @@ func CreateHost(db *sql.DB, h *Host) error {
 func GetHost(db *sql.DB, id int64) (*Host, error) {
 	h := &Host{}
 	err := db.QueryRow(
-		"SELECT id, hostname, display_name, description, tags, created_at, updated_at FROM hosts WHERE id = ?", id,
-	).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.CreatedAt, &h.UpdatedAt)
+		"SELECT id, hostname, display_name, description, tags, group_id, created_at, updated_at FROM hosts WHERE id = ?", id,
+	).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.GroupID, &h.CreatedAt, &h.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -81,14 +81,12 @@ func GetHost(db *sql.DB, id int64) (*Host, error) {
 }
 
 func ListHosts(db *sql.DB, tag, search, groupName string) ([]Host, error) {
-	query := `SELECT DISTINCT h.id, h.hostname, h.display_name, h.description, h.tags, h.created_at, h.updated_at FROM hosts h`
+	query := `SELECT DISTINCT h.id, h.hostname, h.display_name, h.description, h.tags, h.group_id, h.created_at, h.updated_at FROM hosts h`
 	var conditions []string
 	var args []any
 
 	if groupName != "" {
-		query += ` JOIN host_expectations he ON he.host_id = h.id
-			JOIN service_definitions sd ON sd.id = he.service_id
-			JOIN service_groups sg ON sg.id = sd.group_id`
+		query += ` JOIN service_groups sg ON sg.id = h.group_id`
 		conditions = append(conditions, "sg.name = ?")
 		args = append(args, groupName)
 	}
@@ -116,7 +114,7 @@ func ListHosts(db *sql.DB, tag, search, groupName string) ([]Host, error) {
 	var hosts []Host
 	for rows.Next() {
 		var h Host
-		if err := rows.Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.CreatedAt, &h.UpdatedAt); err != nil {
+		if err := rows.Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.GroupID, &h.CreatedAt, &h.UpdatedAt); err != nil {
 			return nil, fmt.Errorf("db: scan host: %w", err)
 		}
 		hosts = append(hosts, h)
@@ -126,8 +124,8 @@ func ListHosts(db *sql.DB, tag, search, groupName string) ([]Host, error) {
 
 func UpdateHost(db *sql.DB, h *Host) error {
 	result, err := db.Exec(
-		"UPDATE hosts SET hostname = ?, display_name = ?, description = ?, tags = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-		h.Hostname, h.DisplayName, h.Description, h.Tags, h.ID,
+		"UPDATE hosts SET hostname = ?, display_name = ?, description = ?, tags = ?, group_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+		h.Hostname, h.DisplayName, h.Description, h.Tags, h.GroupID, h.ID,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
@@ -852,8 +850,8 @@ func FindHostByIdentifier(db *sql.DB, identifier string) (*Host, error) {
 	// Try exact hostname match first
 	h := &Host{}
 	err := db.QueryRow(
-		"SELECT id, hostname, display_name, description, tags, created_at, updated_at FROM hosts WHERE hostname = ?", identifier,
-	).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.CreatedAt, &h.UpdatedAt)
+		"SELECT id, hostname, display_name, description, tags, group_id, created_at, updated_at FROM hosts WHERE hostname = ?", identifier,
+	).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.GroupID, &h.CreatedAt, &h.UpdatedAt)
 	if err == nil {
 		return h, nil
 	}
@@ -863,12 +861,12 @@ func FindHostByIdentifier(db *sql.DB, identifier string) (*Host, error) {
 
 	// Try alias match
 	err = db.QueryRow(`
-		SELECT h.id, h.hostname, h.display_name, h.description, h.tags, h.created_at, h.updated_at
+		SELECT h.id, h.hostname, h.display_name, h.description, h.tags, h.group_id, h.created_at, h.updated_at
 		FROM hosts h
 		JOIN host_aliases ha ON ha.host_id = h.id
 		WHERE ha.alias = ?
 		LIMIT 1
-	`, identifier).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.CreatedAt, &h.UpdatedAt)
+	`, identifier).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.GroupID, &h.CreatedAt, &h.UpdatedAt)
 	if err == nil {
 		return h, nil
 	}
@@ -1018,7 +1016,7 @@ func GetDashboardSummary(db *sql.DB) (*DashboardSummary, error) {
 
 	rows, err := db.Query(`
 		SELECT sg.id, sg.name, sg.display_name, sg.icon,
-			COUNT(DISTINCT he.host_id) as host_count,
+			(SELECT COUNT(*) FROM hosts h WHERE h.group_id = sg.id) as host_count,
 			COUNT(DISTINCT sd.id) as service_count,
 			(SELECT COUNT(*) FROM host_expectations he2
 			 JOIN service_definitions sd2 ON sd2.id = he2.service_id
@@ -1029,7 +1027,6 @@ func GetDashboardSummary(db *sql.DB) (*DashboardSummary, error) {
 			 )) as gap_count
 		FROM service_groups sg
 		LEFT JOIN service_definitions sd ON sd.group_id = sg.id
-		LEFT JOIN host_expectations he ON he.service_id = sd.id
 		GROUP BY sg.id
 		ORDER BY sg.sort_order, sg.name
 	`)
