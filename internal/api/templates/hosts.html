@@ -3,6 +3,7 @@
 
 {{with .Data}}
 {{$cs := .CheckSummaries}}
+{{$filter := .Filter}}
 <div class="page-header">
     <h1>Hosts</h1>
     <div class="header-actions">
@@ -11,18 +12,18 @@
     </div>
 </div>
 
-<form method="get" action="/hosts" id="filter-panel" class="filter-panel" {{if not (or .Filter.search .Filter.tag .Filter.group)}}hidden{{end}}>
+<form method="get" action="/hosts" id="filter-panel" class="filter-panel" {{if not (or $filter.search $filter.tag $filter.group)}}hidden{{end}}>
     <div class="filter-row">
-        <input type="text" name="search" placeholder="Search hostname..." value="{{.Filter.search}}">
-        <input type="text" name="tag" placeholder="Tag..." value="{{.Filter.tag}}">
+        <input type="text" name="search" placeholder="Search hostname..." value="{{$filter.search}}">
+        <input type="text" name="tag" placeholder="Tag..." value="{{$filter.tag}}">
         <select name="group">
             <option value="">All groups</option>
             {{range .Groups}}
-            <option value="{{.Name}}" {{if eq $.Filter.group .Name}}selected{{end}}>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
+            <option value="{{.Name}}" {{if eq $filter.group .Name}}selected{{end}}>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
             {{end}}
         </select>
         <button type="submit" class="btn-sm">Apply</button>
-        {{if or .Filter.search .Filter.tag .Filter.group}}<a href="/hosts" class="btn-clear">Clear</a>{{end}}
+        {{if or $filter.search $filter.tag $filter.group}}<a href="/hosts" class="btn-clear">Clear</a>{{end}}
     </div>
 </form>
 

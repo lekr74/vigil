@@ -2,6 +2,7 @@
 {{define "content"}}
 
 {{with .Data}}
+{{$filter := .Filter}}
 <div class="page-header">
     <h1>Services</h1>
     <div class="header-actions">
@@ -10,22 +11,22 @@
     </div>
 </div>
 
-<form method="get" action="/services" id="filter-panel" class="filter-panel" {{if not (or .Filter.category .Filter.group_id)}}hidden{{end}}>
+<form method="get" action="/services" id="filter-panel" class="filter-panel" {{if not (or $filter.category $filter.group_id)}}hidden{{end}}>
     <div class="filter-row">
         <select name="category">
             <option value="">All categories</option>
-            <option value="passive" {{if eq .Filter.category "passive"}}selected{{end}}>Passive</option>
-            <option value="active" {{if eq .Filter.category "active"}}selected{{end}}>Active</option>
-            <option value="provider" {{if eq .Filter.category "provider"}}selected{{end}}>Provider</option>
+            <option value="passive" {{if eq $filter.category "passive"}}selected{{end}}>Passive</option>
+            <option value="active" {{if eq $filter.category "active"}}selected{{end}}>Active</option>
+            <option value="provider" {{if eq $filter.category "provider"}}selected{{end}}>Provider</option>
         </select>
         <select name="group_id">
             <option value="">All groups</option>
             {{range .Groups}}
-            <option value="{{.ID}}" {{if eq $.Filter.group_id (printf "%d" .ID)}}selected{{end}}>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
+            <option value="{{.ID}}" {{if eq $filter.group_id (printf "%d" .ID)}}selected{{end}}>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
             {{end}}
         </select>
         <button type="submit" class="btn-sm">Apply</button>
-        {{if or .Filter.category .Filter.group_id}}<a href="/services" class="btn-clear">Clear</a>{{end}}
+        {{if or $filter.category $filter.group_id}}<a href="/services" class="btn-clear">Clear</a>{{end}}
     </div>
 </form>
 
