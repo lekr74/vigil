@@ -30,7 +30,8 @@ func NewRouter(s *Server) http.Handler {
 
 	if s.OIDCAuth != nil {
 		// OIDC public routes
-		r.Get("/auth/login", s.OIDCAuth.HandleLogin)
+		r.Get("/auth/login", s.webLogin)
+		r.Get("/auth/start", s.OIDCAuth.HandleStart)
 		r.Get("/auth/callback", s.OIDCAuth.HandleCallback)
 		r.Get("/auth/logout", s.OIDCAuth.HandleLogout)
 

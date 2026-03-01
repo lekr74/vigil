@@ -86,8 +86,8 @@ func NewOIDCAuth(ctx context.Context, cfg config.OIDCConfig) (*OIDCAuth, error) 
 	}, nil
 }
 
-// HandleLogin redirects the user to the OIDC provider's authorization page.
-func (a *OIDCAuth) HandleLogin(w http.ResponseWriter, r *http.Request) {
+// HandleStart redirects the user to the OIDC provider's authorization page.
+func (a *OIDCAuth) HandleStart(w http.ResponseWriter, r *http.Request) {
 	state, err := randomHex(16)
 	if err != nil {
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)

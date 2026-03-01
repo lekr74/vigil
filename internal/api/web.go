@@ -55,6 +55,11 @@ func init() {
 			),
 		)
 	}
+
+	// Standalone pages (no layout)
+	tmplMap["login.html"] = template.Must(
+		template.New("").ParseFS(templatesFS, "templates/login.html"),
+	)
 }
 
 func renderTemplate(w http.ResponseWriter, name string, data any) {
@@ -101,6 +106,20 @@ func (s *Server) newPageData(r *http.Request, title string, data interface{}) pa
 		CurrentPath: r.URL.Path,
 		Config:      s.Config,
 		Data:        data,
+	}
+}
+
+func (s *Server) webLogin(w http.ResponseWriter, r *http.Request) {
+	data := struct {
+		Version string
+	}{
+		Version: version.Version,
+	}
+
+	t := tmplMap["login.html"]
+	if err := t.ExecuteTemplate(w, "login.html", data); err != nil {
+		slog.Error("web: login template error", "error", err)
+		http.Error(w, "Internal Server Error", 500)
 	}
 }
 

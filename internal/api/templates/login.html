@@ -1,0 +1,123 @@
+{{define "login.html"}}
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vigil — Login</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <link rel="stylesheet" href="/static/style.css">
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background: #11151c;
+        }
+
+        .login-card {
+            width: 100%;
+            max-width: 380px;
+            padding: 2.5rem 2rem 2rem;
+            text-align: center;
+        }
+
+        .login-logo {
+            font-size: 1.8rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            color: var(--pico-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .login-subtitle {
+            color: var(--v-muted);
+            font-size: 0.88rem;
+            margin-bottom: 2rem;
+        }
+
+        .login-divider {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin: 1.5rem 0;
+            color: var(--v-muted);
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        .login-divider::before,
+        .login-divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: var(--v-border);
+        }
+
+        .btn-oidc {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            width: 100%;
+            padding: 0.7rem 1rem;
+            font-size: 0.92rem;
+            font-weight: 600;
+            border-radius: var(--v-radius);
+            border: 1px solid var(--v-border);
+            background: var(--v-surface);
+            color: var(--pico-color);
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.2s, transform 0.1s;
+            text-decoration: none;
+        }
+
+        .btn-oidc:hover {
+            background: var(--v-surface-hover);
+            border-color: rgba(255, 255, 255, 0.2);
+            transform: translateY(-1px);
+        }
+
+        .btn-oidc:active {
+            transform: translateY(0);
+        }
+
+        .btn-oidc .provider-icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.82rem;
+            font-weight: 700;
+            background: var(--pico-primary);
+            color: var(--pico-primary-inverse);
+            flex-shrink: 0;
+        }
+
+        .login-footer {
+            margin-top: 2.5rem;
+            color: var(--v-muted);
+            font-size: 0.72rem;
+        }
+    </style>
+</head>
+<body>
+    <article class="login-card">
+        <div class="login-logo">Vigil</div>
+        <p class="login-subtitle">Infrastructure Service Tracker</p>
+
+        <a href="/auth/start?provider=authentik" class="btn-oidc">
+            <span class="provider-icon">A</span>
+            Se connecter avec Authentik
+        </a>
+
+        <p class="login-footer">Vigil {{.Version}}</p>
+    </article>
+</body>
+</html>
+{{end}}
