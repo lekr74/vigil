@@ -4,6 +4,7 @@
 {{with .Data}}
 {{$filter := .Filter}}
 {{$hostMap := .HostMap}}
+{{$lastResults := .LastResults}}
 <div class="page-header">
     <h1>Active Checks</h1>
     <div class="header-actions">
@@ -55,7 +56,7 @@
             <td><span class="badge badge-muted">{{.PluginType}}</span></td>
             <td class="mono">{{.Target}}</td>
             <td>
-                {{with (index $.LastResults .ID)}}
+                {{with (index $lastResults .ID)}}
                     {{if eq .Status "up"}}<span class="badge badge-ok">&#x2713; up</span>
                     {{else if eq .Status "down"}}<span class="badge badge-danger">&#x2717; down</span>
                     {{else if eq .Status "degraded"}}<span class="badge badge-warn">&#x26a0; degraded</span>
@@ -64,10 +65,10 @@
                 {{end}}
             </td>
             <td>
-                {{with (index $.LastResults .ID)}}{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}{{else}}-{{end}}
+                {{with (index $lastResults .ID)}}{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}{{else}}-{{end}}
             </td>
             <td>
-                {{with (index $.LastResults .ID)}}{{.Timestamp.Format "15:04:05"}}{{else}}-{{end}}
+                {{with (index $lastResults .ID)}}{{.Timestamp.Format "15:04:05"}}{{else}}-{{end}}
             </td>
             <td>{{.CheckInterval}}s</td>
             <td>

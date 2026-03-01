@@ -228,6 +228,8 @@ func applyMigrations(db *sql.DB) {
 	db.QueryRow(`SELECT "notnull" FROM pragma_table_info('active_checks') WHERE name = 'service_id'`).Scan(&notNull)
 	if notNull == 1 {
 		slog.Info("migration: migrating active_checks to nullable service_id")
+		// Must drop active_check_results first (FK references active_checks)
+		db.Exec(`DROP TABLE IF EXISTS active_check_results`)
 		db.Exec(`ALTER TABLE active_checks RENAME TO active_checks_old`)
 		db.Exec(`CREATE TABLE active_checks (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -254,6 +256,29 @@ func applyMigrations(db *sql.DB) {
 		slog.Info("migration: active_checks migrated successfully")
 	}
 
+	// Fix active_check_results FK referencing old table name (from botched migration)
+	var acrFKTable string
+	db.QueryRow(`SELECT "table" FROM pragma_foreign_key_list('active_check_results') WHERE "from" = 'check_id' LIMIT 1`).Scan(&acrFKTable)
+	if acrFKTable == "active_checks_old" {
+		slog.Info("migration: rebuilding active_check_results with correct FK")
+		db.Exec(`ALTER TABLE active_check_results RENAME TO active_check_results_bad`)
+		db.Exec(`CREATE TABLE active_check_results (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			check_id INTEGER NOT NULL REFERENCES active_checks(id) ON DELETE CASCADE,
+			timestamp DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			status TEXT NOT NULL,
+			latency_ms INTEGER,
+			message TEXT,
+			details TEXT,
+			conditions_met BOOLEAN
+		)`)
+		db.Exec(`INSERT INTO active_check_results SELECT * FROM active_check_results_bad`)
+		db.Exec(`DROP TABLE active_check_results_bad`)
+		db.Exec(`CREATE INDEX IF NOT EXISTS idx_acr_check_id ON active_check_results(check_id)`)
+		db.Exec(`CREATE INDEX IF NOT EXISTS idx_acr_timestamp ON active_check_results(timestamp)`)
+		slog.Info("migration: active_check_results rebuilt successfully")
+	}
+
 	// Create active_check_results table
 	db.Exec(`CREATE TABLE IF NOT EXISTS active_check_results (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -263,8 +288,7 @@ func applyMigrations(db *sql.DB) {
 		latency_ms INTEGER,
 		message TEXT,
 		details TEXT,
-		conditions_met BOOLEAN,
-		CONSTRAINT fk_acr_check FOREIGN KEY (check_id) REFERENCES active_checks(id) ON DELETE CASCADE
+		conditions_met BOOLEAN
 	)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_acr_check_id ON active_check_results(check_id)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_acr_timestamp ON active_check_results(timestamp)`)

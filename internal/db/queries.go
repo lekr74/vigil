@@ -994,13 +994,15 @@ type DashboardSummary struct {
 }
 
 type GroupSummary struct {
-	ID          int64  `json:"id"`
-	Name        string `json:"name"`
-	DisplayName string `json:"display_name"`
-	Icon        string `json:"icon"`
-	HostCount   int    `json:"host_count"`
-	GapCount    int    `json:"gap_count"`
-	ServiceCount int   `json:"service_count"`
+	ID           int64  `json:"id"`
+	Name         string `json:"name"`
+	DisplayName  string `json:"display_name"`
+	Description  string `json:"description"`
+	Icon         string `json:"icon"`
+	SortOrder    int    `json:"sort_order"`
+	HostCount    int    `json:"host_count"`
+	GapCount     int    `json:"gap_count"`
+	ServiceCount int    `json:"service_count"`
 }
 
 func GetDashboardSummary(db *sql.DB) (*DashboardSummary, error) {
@@ -1024,7 +1026,7 @@ func GetDashboardSummary(db *sql.DB) (*DashboardSummary, error) {
 	`).Scan(&s.TotalGaps)
 
 	rows, err := db.Query(`
-		SELECT sg.id, sg.name, sg.display_name, sg.icon,
+		SELECT sg.id, sg.name, COALESCE(sg.display_name,''), COALESCE(sg.description,''), COALESCE(sg.icon,''), sg.sort_order,
 			(SELECT COUNT(*) FROM hosts h WHERE h.group_id = sg.id) as host_count,
 			COUNT(DISTINCT sd.id) as service_count,
 			(SELECT COUNT(*) FROM host_expectations he2
@@ -1046,7 +1048,7 @@ func GetDashboardSummary(db *sql.DB) (*DashboardSummary, error) {
 
 	for rows.Next() {
 		var g GroupSummary
-		if err := rows.Scan(&g.ID, &g.Name, &g.DisplayName, &g.Icon, &g.HostCount, &g.ServiceCount, &g.GapCount); err != nil {
+		if err := rows.Scan(&g.ID, &g.Name, &g.DisplayName, &g.Description, &g.Icon, &g.SortOrder, &g.HostCount, &g.ServiceCount, &g.GapCount); err != nil {
 			continue
 		}
 		s.Groups = append(s.Groups, g)
