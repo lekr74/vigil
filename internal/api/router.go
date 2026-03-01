@@ -40,6 +40,7 @@ func NewRouter(s *Server) http.Handler {
 
 		r.Get("/hosts/{id}/expectations", s.GetHostExpectations)
 		r.Put("/hosts/{id}/expectations", s.SetHostExpectations)
+		r.Get("/hosts/{id}/active-checks", s.ListActiveChecksByHostAPI)
 
 		// Service Groups
 		r.Get("/groups", s.ListGroups)
@@ -59,9 +60,19 @@ func NewRouter(s *Server) http.Handler {
 		r.Get("/checks/gaps", s.GetChecksGaps)
 		r.Post("/checks/trigger", s.TriggerChecks)
 
-		// Active checks
+		// Active checks (status)
 		r.Get("/active/latest", s.GetActiveLatest)
 		r.Get("/active/failing", s.GetActiveFailing)
+
+		// Active checks (CRUD - Phase 3)
+		r.Get("/active-checks", s.ListActiveChecks)
+		r.Post("/active-checks", s.CreateActiveCheck)
+		r.Get("/active-checks/plugins", s.ListPlugins)
+		r.Get("/active-checks/{id}", s.GetActiveCheckByID)
+		r.Put("/active-checks/{id}", s.UpdateActiveCheck)
+		r.Delete("/active-checks/{id}", s.DeleteActiveCheck)
+		r.Get("/active-checks/{id}/results", s.ListActiveCheckResults)
+		r.Post("/active-checks/{id}/trigger", s.TriggerActiveCheck)
 
 		// Sentinels
 		r.Get("/sentinels", s.ListSentinels)

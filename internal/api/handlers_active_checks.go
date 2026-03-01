@@ -1,0 +1,301 @@
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strconv"
+
+	"github.com/asrinfopro/vigil/internal/activechecks"
+	"github.com/asrinfopro/vigil/internal/activechecks/conditions"
+	"github.com/asrinfopro/vigil/internal/db"
+)
+
+func (s *Server) ListActiveChecks(w http.ResponseWriter, r *http.Request) {
+	checks, err := db.ListActiveChecks(s.DB)
+	if err != nil {
+		slog.Error("failed to list active checks", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if checks == nil {
+		checks = []db.ActiveCheck{}
+	}
+	writeJSON(w, http.StatusOK, checks)
+}
+
+func (s *Server) GetActiveCheckByID(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+
+	check, err := db.GetActiveCheck(s.DB, id)
+	if err != nil {
+		slog.Error("failed to get active check", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if check == nil {
+		writeError(w, http.StatusNotFound, "active check not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, check)
+}
+
+func (s *Server) CreateActiveCheck(w http.ResponseWriter, r *http.Request) {
+	var ac db.ActiveCheck
+	if err := json.NewDecoder(r.Body).Decode(&ac); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+
+	if ac.HostID == 0 {
+		writeError(w, http.StatusBadRequest, "host_id is required")
+		return
+	}
+	if ac.ServiceID == 0 {
+		writeError(w, http.StatusBadRequest, "service_id is required")
+		return
+	}
+	if ac.PluginType == "" {
+		writeError(w, http.StatusBadRequest, "plugin_type is required")
+		return
+	}
+	if ac.Target == "" {
+		writeError(w, http.StatusBadRequest, "target is required")
+		return
+	}
+
+	// Validate plugin type exists
+	if _, ok := activechecks.Get(ac.PluginType); !ok {
+		writeError(w, http.StatusBadRequest, "unknown plugin type: "+ac.PluginType)
+		return
+	}
+
+	// Validate plugin config
+	if plugin, ok := activechecks.Get(ac.PluginType); ok {
+		if err := plugin.Validate(ac.Config); err != nil {
+			writeError(w, http.StatusBadRequest, "config: "+err.Error())
+			return
+		}
+	}
+
+	// Validate conditions expression
+	if ac.Conditions != "" {
+		if err := conditions.Validate(ac.Conditions); err != nil {
+			writeError(w, http.StatusBadRequest, "conditions: "+err.Error())
+			return
+		}
+	}
+
+	if ac.CheckInterval <= 0 {
+		ac.CheckInterval = 300
+	}
+	if ac.Timeout <= 0 {
+		ac.Timeout = 10
+	}
+	if ac.Config == nil {
+		ac.Config = json.RawMessage("{}")
+	}
+
+	if err := db.CreateActiveCheck(s.DB, &ac); err != nil {
+		if err.Error() == "conflict: active check already exists for this host/service/plugin combination" {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
+		slog.Error("failed to create active check", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	s.audit(r, "create_active_check", ac.Target, fmt.Sprintf("id=%d plugin=%s host_id=%d service_id=%d", ac.ID, ac.PluginType, ac.HostID, ac.ServiceID))
+	s.refreshMetrics()
+	writeJSON(w, http.StatusCreated, ac)
+}
+
+func (s *Server) UpdateActiveCheck(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+
+	var ac db.ActiveCheck
+	if err := json.NewDecoder(r.Body).Decode(&ac); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	ac.ID = id
+
+	if ac.HostID == 0 {
+		writeError(w, http.StatusBadRequest, "host_id is required")
+		return
+	}
+	if ac.ServiceID == 0 {
+		writeError(w, http.StatusBadRequest, "service_id is required")
+		return
+	}
+	if ac.PluginType == "" {
+		writeError(w, http.StatusBadRequest, "plugin_type is required")
+		return
+	}
+	if ac.Target == "" {
+		writeError(w, http.StatusBadRequest, "target is required")
+		return
+	}
+
+	// Validate plugin type
+	if _, ok := activechecks.Get(ac.PluginType); !ok {
+		writeError(w, http.StatusBadRequest, "unknown plugin type: "+ac.PluginType)
+		return
+	}
+
+	// Validate config
+	if plugin, ok := activechecks.Get(ac.PluginType); ok {
+		if err := plugin.Validate(ac.Config); err != nil {
+			writeError(w, http.StatusBadRequest, "config: "+err.Error())
+			return
+		}
+	}
+
+	// Validate conditions
+	if ac.Conditions != "" {
+		if err := conditions.Validate(ac.Conditions); err != nil {
+			writeError(w, http.StatusBadRequest, "conditions: "+err.Error())
+			return
+		}
+	}
+
+	if ac.CheckInterval <= 0 {
+		ac.CheckInterval = 300
+	}
+	if ac.Timeout <= 0 {
+		ac.Timeout = 10
+	}
+
+	if err := db.UpdateActiveCheck(s.DB, &ac); err != nil {
+		if err.Error() == "not found" {
+			writeError(w, http.StatusNotFound, "active check not found")
+			return
+		}
+		slog.Error("failed to update active check", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	s.audit(r, "update_active_check", ac.Target, fmt.Sprintf("id=%d", id))
+	s.refreshMetrics()
+	writeJSON(w, http.StatusOK, ac)
+}
+
+func (s *Server) DeleteActiveCheck(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+
+	check, err := db.GetActiveCheck(s.DB, id)
+	if err != nil {
+		slog.Error("failed to get active check for delete", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if check == nil {
+		writeError(w, http.StatusNotFound, "active check not found")
+		return
+	}
+
+	if err := db.DeleteActiveCheck(s.DB, id); err != nil {
+		slog.Error("failed to delete active check", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	s.audit(r, "delete_active_check", check.Target, fmt.Sprintf("id=%d plugin=%s", id, check.PluginType))
+	s.refreshMetrics()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) ListActiveChecksByHostAPI(w http.ResponseWriter, r *http.Request) {
+	hostID, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+
+	checks, err := db.ListActiveChecksByHost(s.DB, hostID)
+	if err != nil {
+		slog.Error("failed to list active checks for host", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if checks == nil {
+		checks = []db.ActiveCheck{}
+	}
+	writeJSON(w, http.StatusOK, checks)
+}
+
+func (s *Server) ListActiveCheckResults(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+
+	limit := 50
+	if l := r.URL.Query().Get("limit"); l != "" {
+		if n, err := strconv.Atoi(l); err == nil && n > 0 && n <= 1000 {
+			limit = n
+		}
+	}
+
+	results, err := db.ListActiveCheckResults(s.DB, id, limit)
+	if err != nil {
+		slog.Error("failed to list active check results", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if results == nil {
+		results = []db.ActiveCheckResult{}
+	}
+	writeJSON(w, http.StatusOK, results)
+}
+
+func (s *Server) TriggerActiveCheck(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+
+	if s.Checker == nil {
+		writeError(w, http.StatusInternalServerError, "checker not available")
+		return
+	}
+
+	if err := s.Checker.RunActiveCheck(r.Context(), id); err != nil {
+		slog.Error("failed to trigger active check", "error", err)
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	s.audit(r, "trigger_active_check", "", fmt.Sprintf("id=%d", id))
+	writeJSON(w, http.StatusOK, map[string]string{"status": "triggered"})
+}
+
+func (s *Server) ListPlugins(w http.ResponseWriter, r *http.Request) {
+	pluginTypes := activechecks.List()
+	result := make([]map[string]any, 0, len(pluginTypes))
+	for _, pt := range pluginTypes {
+		p, _ := activechecks.Get(pt)
+		result = append(result, map[string]any{
+			"type":           pt,
+			"default_config": json.RawMessage(p.DefaultConfig()),
+		})
+	}
+	writeJSON(w, http.StatusOK, result)
+}

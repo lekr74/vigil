@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -31,9 +32,14 @@ type Metrics struct {
 
 	GroupGapsTotal *prometheus.GaugeVec
 
-	// Active check gauges
+	// Active check gauges (Phase 1 - sentinel-based)
 	ActiveCheckSuccess   *prometheus.GaugeVec
 	ActiveCheckLatencyMs *prometheus.GaugeVec
+
+	// Active check gauges (Phase 3 - plugin-based)
+	ActiveCheckStatus      *prometheus.GaugeVec
+	ActiveCheckPluginLatency *prometheus.GaugeVec
+	ActiveCheckLastRun     *prometheus.GaugeVec
 
 	// Check execution metrics
 	CheckDuration      *prometheus.GaugeVec
@@ -134,6 +140,20 @@ func New(db *sql.DB) *Metrics {
 			Name: "vigil_sentinel_checks_total",
 			Help: "Total checks performed by sentinel",
 		}, []string{"sentinel"}),
+
+		// Phase 3 active check metrics
+		ActiveCheckStatus: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "vigil_active_check_status",
+			Help: "Status of active check (0=down, 0.5=degraded, 1=up)",
+		}, []string{"host", "service", "plugin", "target"}),
+		ActiveCheckPluginLatency: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "vigil_active_check_plugin_latency_ms",
+			Help: "Latency of active check plugin in milliseconds",
+		}, []string{"host", "service", "plugin", "target"}),
+		ActiveCheckLastRun: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "vigil_active_check_last_run_timestamp",
+			Help: "Timestamp of last active check run",
+		}, []string{"host", "service", "plugin", "target"}),
 	}
 
 	reg.MustRegister(
@@ -156,6 +176,9 @@ func New(db *sql.DB) *Metrics {
 		m.CheckErrorsTotal,
 		m.SentinelLastSeen,
 		m.SentinelChecksTotal,
+		m.ActiveCheckStatus,
+		m.ActiveCheckPluginLatency,
+		m.ActiveCheckLastRun,
 	)
 
 	return m
@@ -171,6 +194,7 @@ func (m *Metrics) Refresh() {
 	m.refreshPerServiceCounts()
 	m.refreshPerGroupGaps()
 	m.refreshPerHostServiceStatus()
+	m.refreshActiveChecks()
 }
 
 func (m *Metrics) refreshGlobalCounts() {
@@ -344,5 +368,57 @@ func (m *Metrics) refreshPerHostServiceStatus() {
 			continue
 		}
 		m.HostServiceGap.WithLabelValues(hostname, service, group).Set(1)
+	}
+}
+
+func (m *Metrics) refreshActiveChecks() {
+	m.ActiveCheckStatus.Reset()
+	m.ActiveCheckPluginLatency.Reset()
+	m.ActiveCheckLastRun.Reset()
+
+	rows, err := m.db.Query(`
+		SELECT h.hostname, sd.name, ac.plugin_type, ac.target,
+			acr.status, acr.latency_ms, acr.timestamp
+		FROM active_checks ac
+		JOIN hosts h ON h.id = ac.host_id
+		JOIN service_definitions sd ON sd.id = ac.service_id
+		LEFT JOIN active_check_results acr ON acr.check_id = ac.id
+			AND acr.id = (SELECT MAX(id) FROM active_check_results WHERE check_id = ac.id)
+		WHERE ac.enabled = true
+	`)
+	if err != nil {
+		slog.Error("metrics: failed to query active checks", "error", err)
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var hostname, service, plugin, target string
+		var status *string
+		var latencyMs *int
+		var ts *time.Time
+		if err := rows.Scan(&hostname, &service, &plugin, &target, &status, &latencyMs, &ts); err != nil {
+			slog.Error("metrics: failed to scan active check row", "error", err)
+			continue
+		}
+
+		if status != nil {
+			var val float64
+			switch *status {
+			case "up":
+				val = 1.0
+			case "degraded":
+				val = 0.5
+			default:
+				val = 0.0
+			}
+			m.ActiveCheckStatus.WithLabelValues(hostname, service, plugin, target).Set(val)
+		}
+		if latencyMs != nil {
+			m.ActiveCheckPluginLatency.WithLabelValues(hostname, service, plugin, target).Set(float64(*latencyMs))
+		}
+		if ts != nil {
+			m.ActiveCheckLastRun.WithLabelValues(hostname, service, plugin, target).Set(float64(ts.Unix()))
+		}
 	}
 }

@@ -1054,3 +1054,253 @@ func GetDashboardSummary(db *sql.DB) (*DashboardSummary, error) {
 
 	return s, nil
 }
+
+// ============================================================
+// ACTIVE CHECKS
+// ============================================================
+
+func CreateActiveCheck(db *sql.DB, ac *ActiveCheck) error {
+	result, err := db.Exec(
+		`INSERT INTO active_checks (host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		ac.HostID, ac.ServiceID, ac.PluginType, ac.Target, string(ac.Config), ac.Conditions, ac.CheckInterval, ac.Timeout, ac.Enabled,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: active check already exists for this host/service/plugin combination")
+		}
+		return fmt.Errorf("db: create active check: %w", err)
+	}
+	ac.ID, _ = result.LastInsertId()
+	return nil
+}
+
+func GetActiveCheck(db *sql.DB, id int64) (*ActiveCheck, error) {
+	ac := &ActiveCheck{}
+	var configStr string
+	err := db.QueryRow(
+		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at
+		 FROM active_checks WHERE id = ?`, id,
+	).Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("db: get active check: %w", err)
+	}
+	ac.Config = json.RawMessage(configStr)
+	return ac, nil
+}
+
+func ListActiveChecks(db *sql.DB) ([]ActiveCheck, error) {
+	rows, err := db.Query(
+		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at
+		 FROM active_checks ORDER BY id`,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("db: list active checks: %w", err)
+	}
+	defer rows.Close()
+
+	var checks []ActiveCheck
+	for rows.Next() {
+		var ac ActiveCheck
+		var configStr string
+		if err := rows.Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan active check: %w", err)
+		}
+		ac.Config = json.RawMessage(configStr)
+		checks = append(checks, ac)
+	}
+	return checks, nil
+}
+
+func ListActiveChecksByHost(db *sql.DB, hostID int64) ([]ActiveCheck, error) {
+	rows, err := db.Query(
+		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at
+		 FROM active_checks WHERE host_id = ? ORDER BY id`, hostID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("db: list active checks by host: %w", err)
+	}
+	defer rows.Close()
+
+	var checks []ActiveCheck
+	for rows.Next() {
+		var ac ActiveCheck
+		var configStr string
+		if err := rows.Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan active check: %w", err)
+		}
+		ac.Config = json.RawMessage(configStr)
+		checks = append(checks, ac)
+	}
+	return checks, nil
+}
+
+func ListActiveChecksByService(db *sql.DB, serviceID int64) ([]ActiveCheck, error) {
+	rows, err := db.Query(
+		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at
+		 FROM active_checks WHERE service_id = ? ORDER BY id`, serviceID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("db: list active checks by service: %w", err)
+	}
+	defer rows.Close()
+
+	var checks []ActiveCheck
+	for rows.Next() {
+		var ac ActiveCheck
+		var configStr string
+		if err := rows.Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan active check: %w", err)
+		}
+		ac.Config = json.RawMessage(configStr)
+		checks = append(checks, ac)
+	}
+	return checks, nil
+}
+
+func ListDueActiveChecks(db *sql.DB) ([]ActiveCheck, error) {
+	rows, err := db.Query(
+		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at
+		 FROM active_checks WHERE enabled = true AND next_run_at <= datetime('now') ORDER BY next_run_at`,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("db: list due active checks: %w", err)
+	}
+	defer rows.Close()
+
+	var checks []ActiveCheck
+	for rows.Next() {
+		var ac ActiveCheck
+		var configStr string
+		if err := rows.Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan due active check: %w", err)
+		}
+		ac.Config = json.RawMessage(configStr)
+		checks = append(checks, ac)
+	}
+	return checks, nil
+}
+
+func UpdateActiveCheck(db *sql.DB, ac *ActiveCheck) error {
+	result, err := db.Exec(
+		`UPDATE active_checks SET host_id = ?, service_id = ?, plugin_type = ?, target = ?, config = ?, conditions = ?, check_interval = ?, timeout = ?, enabled = ?, updated_at = CURRENT_TIMESTAMP
+		 WHERE id = ?`,
+		ac.HostID, ac.ServiceID, ac.PluginType, ac.Target, string(ac.Config), ac.Conditions, ac.CheckInterval, ac.Timeout, ac.Enabled, ac.ID,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: active check already exists for this host/service/plugin combination")
+		}
+		return fmt.Errorf("db: update active check: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+func DeleteActiveCheck(db *sql.DB, id int64) error {
+	result, err := db.Exec("DELETE FROM active_checks WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("db: delete active check: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+func UpdateNextRunAt(db *sql.DB, id int64, intervalSec int) error {
+	_, err := db.Exec(
+		`UPDATE active_checks SET next_run_at = datetime('now', ? || ' seconds') WHERE id = ?`,
+		fmt.Sprintf("+%d", intervalSec), id,
+	)
+	if err != nil {
+		return fmt.Errorf("db: update next_run_at: %w", err)
+	}
+	return nil
+}
+
+// ============================================================
+// ACTIVE CHECK RESULTS
+// ============================================================
+
+func InsertActiveCheckResult(db *sql.DB, r *ActiveCheckResult) error {
+	result, err := db.Exec(
+		`INSERT INTO active_check_results (check_id, timestamp, status, latency_ms, message, details, conditions_met)
+		 VALUES (?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?)`,
+		r.CheckID, r.Status, r.LatencyMs, r.Message, string(r.Details), r.ConditionsMet,
+	)
+	if err != nil {
+		return fmt.Errorf("db: insert active check result: %w", err)
+	}
+	r.ID, _ = result.LastInsertId()
+	return nil
+}
+
+func GetLastActiveCheckResult(db *sql.DB, checkID int64) (*ActiveCheckResult, error) {
+	r := &ActiveCheckResult{}
+	var detailsStr *string
+	err := db.QueryRow(
+		`SELECT id, check_id, timestamp, status, latency_ms, message, details, conditions_met
+		 FROM active_check_results WHERE check_id = ? ORDER BY timestamp DESC LIMIT 1`, checkID,
+	).Scan(&r.ID, &r.CheckID, &r.Timestamp, &r.Status, &r.LatencyMs, &r.Message, &detailsStr, &r.ConditionsMet)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("db: get last active check result: %w", err)
+	}
+	if detailsStr != nil {
+		r.Details = json.RawMessage(*detailsStr)
+	}
+	return r, nil
+}
+
+func ListActiveCheckResults(db *sql.DB, checkID int64, limit int) ([]ActiveCheckResult, error) {
+	rows, err := db.Query(
+		`SELECT id, check_id, timestamp, status, latency_ms, message, details, conditions_met
+		 FROM active_check_results WHERE check_id = ? ORDER BY timestamp DESC LIMIT ?`, checkID, limit,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("db: list active check results: %w", err)
+	}
+	defer rows.Close()
+
+	var results []ActiveCheckResult
+	for rows.Next() {
+		var r ActiveCheckResult
+		var detailsStr *string
+		if err := rows.Scan(&r.ID, &r.CheckID, &r.Timestamp, &r.Status, &r.LatencyMs, &r.Message, &detailsStr, &r.ConditionsMet); err != nil {
+			return nil, fmt.Errorf("db: scan active check result: %w", err)
+		}
+		if detailsStr != nil {
+			r.Details = json.RawMessage(*detailsStr)
+		}
+		results = append(results, r)
+	}
+	return results, nil
+}
+
+func PurgeOldActiveCheckResults(db *sql.DB, days, batchSize int) (int64, error) {
+	var totalDeleted int64
+	for {
+		result, err := db.Exec(`DELETE FROM active_check_results WHERE id IN (
+			SELECT id FROM active_check_results WHERE timestamp < datetime('now', ? || ' days') LIMIT ?
+		)`, fmt.Sprintf("-%d", days), batchSize)
+		if err != nil {
+			return totalDeleted, fmt.Errorf("db: purge old active check results: %w", err)
+		}
+		rows, _ := result.RowsAffected()
+		totalDeleted += rows
+		if rows < int64(batchSize) {
+			break
+		}
+	}
+	return totalDeleted, nil
+}

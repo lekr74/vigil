@@ -117,13 +117,48 @@
     </div>
     {{end}}
 
-    {{if not .Checks}}{{if not .ActiveChecks}}
+    {{if .PluginChecks}}
+    <h2 class="section-heading">Active Checks (Plugins)</h2>
+    <div class="overflow-auto">
+    <table>
+        <thead>
+            <tr><th>Plugin</th><th>Target</th><th>Status</th><th>Latency</th><th>Last Check</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+            {{range .PluginChecks}}
+            <tr>
+                <td><span class="badge badge-muted">{{.Check.PluginType}}</span></td>
+                <td class="mono">{{.Check.Target}}</td>
+                <td>
+                    {{if .Result}}
+                        {{if eq .Result.Status "up"}}<span class="badge badge-ok">&#x2713; up</span>
+                        {{else if eq .Result.Status "down"}}<span class="badge badge-danger">&#x2717; down</span>
+                        {{else if eq .Result.Status "degraded"}}<span class="badge badge-warn">&#x26a0; degraded</span>
+                        {{else}}<span class="badge badge-muted">-</span>{{end}}
+                    {{else}}<span class="badge badge-muted">pending</span>{{end}}
+                </td>
+                <td>{{if .Result}}{{if .Result.LatencyMs}}{{deref_int .Result.LatencyMs}}ms{{else}}-{{end}}{{else}}-{{end}}</td>
+                <td>{{if .Result}}{{.Result.Timestamp.Format "15:04:05"}}{{else}}-{{end}}</td>
+                <td>
+                    <div class="actions">
+                        <button class="btn-icon-sm btn-icon-ok" title="Trigger" onclick="triggerActiveCheck({{.Check.ID}}, this)">&#x21bb;</button>
+                        <a href="/active-checks/{{.Check.ID}}" class="btn-icon-sm" title="Details">&#x1f50e;</a>
+                    </div>
+                </td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+    </div>
+    {{end}}
+
+    {{if not .Checks}}{{if not .ActiveChecks}}{{if not .PluginChecks}}
     <div class="empty-state">
         <div class="empty-icon">&#x1f50d;</div>
         <p>No check results yet</p>
         <p class="empty-hint">Checks will appear here once providers have run</p>
     </div>
-    {{end}}{{end}}
+    {{end}}{{end}}{{end}}
 </div>
 
 <!-- Tab: Expectations -->

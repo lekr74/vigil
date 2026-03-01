@@ -1,6 +1,9 @@
 package db
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 type Host struct {
 	ID          int64     `json:"id"`
@@ -101,4 +104,31 @@ type AuditLogEntry struct {
 	Target    string    `json:"target,omitempty"`
 	Details   string    `json:"details,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type ActiveCheck struct {
+	ID            int64           `json:"id"`
+	HostID        int64           `json:"host_id"`
+	ServiceID     int64           `json:"service_id"`
+	PluginType    string          `json:"plugin_type"`
+	Target        string          `json:"target"`
+	Config        json.RawMessage `json:"config"`
+	Conditions    string          `json:"conditions"`
+	CheckInterval int             `json:"check_interval"`
+	Timeout       int             `json:"timeout"`
+	Enabled       bool            `json:"enabled"`
+	NextRunAt     time.Time       `json:"next_run_at"`
+	CreatedAt     time.Time       `json:"created_at"`
+	UpdatedAt     time.Time       `json:"updated_at"`
+}
+
+type ActiveCheckResult struct {
+	ID            int64           `json:"id"`
+	CheckID       int64           `json:"check_id"`
+	Timestamp     time.Time       `json:"timestamp"`
+	Status        string          `json:"status"`
+	LatencyMs     *int            `json:"latency_ms"`
+	Message       string          `json:"message"`
+	Details       json.RawMessage `json:"details,omitempty"`
+	ConditionsMet *bool           `json:"conditions_met"`
 }

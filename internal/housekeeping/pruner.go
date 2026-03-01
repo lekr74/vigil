@@ -45,6 +45,7 @@ func (p *Pruner) Start(ctx context.Context) {
 func (p *Pruner) prune() {
 	p.pruneAuditLog()
 	p.pruneDiscoveredHosts()
+	p.pruneActiveCheckResults()
 }
 
 func (p *Pruner) pruneAuditLog() {
@@ -74,5 +75,26 @@ func (p *Pruner) pruneDiscoveredHosts() {
 	rows, _ := result.RowsAffected()
 	if rows > 0 {
 		slog.Info("housekeeping: pruned discovered_hosts", "rows_deleted", rows)
+	}
+}
+
+func (p *Pruner) pruneActiveCheckResults() {
+	var totalDeleted int64
+	for {
+		result, err := p.db.Exec(`DELETE FROM active_check_results WHERE id IN (
+			SELECT id FROM active_check_results WHERE timestamp < datetime('now', '-30 days') LIMIT 1000
+		)`)
+		if err != nil {
+			slog.Error("housekeeping: failed to prune active_check_results", "error", err)
+			return
+		}
+		rows, _ := result.RowsAffected()
+		totalDeleted += rows
+		if rows < 1000 {
+			break
+		}
+	}
+	if totalDeleted > 0 {
+		slog.Info("housekeeping: pruned active_check_results", "rows_deleted", totalDeleted)
 	}
 }

@@ -199,6 +199,44 @@ func applyMigrations(db *sql.DB) {
 		db.Exec(`ALTER TABLE service_definitions ADD COLUMN mandatory BOOLEAN DEFAULT true`)
 		slog.Info("migration: added mandatory to service_definitions")
 	}
+
+	// Create active_checks table
+	db.Exec(`CREATE TABLE IF NOT EXISTS active_checks (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		host_id INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+		service_id INTEGER NOT NULL REFERENCES service_definitions(id) ON DELETE CASCADE,
+		plugin_type TEXT NOT NULL,
+		target TEXT NOT NULL,
+		config TEXT NOT NULL DEFAULT '{}',
+		conditions TEXT NOT NULL DEFAULT '',
+		check_interval INTEGER NOT NULL DEFAULT 300,
+		timeout INTEGER NOT NULL DEFAULT 10,
+		enabled BOOLEAN NOT NULL DEFAULT true,
+		next_run_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(host_id, service_id, plugin_type)
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_ac_next_run ON active_checks(next_run_at)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_ac_host ON active_checks(host_id)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_ac_service ON active_checks(service_id)`)
+	slog.Info("migration: ensured active_checks table")
+
+	// Create active_check_results table
+	db.Exec(`CREATE TABLE IF NOT EXISTS active_check_results (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		check_id INTEGER NOT NULL REFERENCES active_checks(id) ON DELETE CASCADE,
+		timestamp DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		status TEXT NOT NULL,
+		latency_ms INTEGER,
+		message TEXT,
+		details TEXT,
+		conditions_met BOOLEAN,
+		CONSTRAINT fk_acr_check FOREIGN KEY (check_id) REFERENCES active_checks(id) ON DELETE CASCADE
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_acr_check_id ON active_check_results(check_id)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_acr_timestamp ON active_check_results(timestamp)`)
+	slog.Info("migration: ensured active_check_results table")
 }
 
 // OpenMemoryForTest opens an in-memory SQLite database and registers cleanup.

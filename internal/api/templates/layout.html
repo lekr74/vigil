@@ -19,6 +19,7 @@
                 <a href="/services" {{if eq .CurrentPath "/services"}}class="active"{{end}}>Services</a>
                 <a href="/sentinels" {{if eq .CurrentPath "/sentinels"}}class="active"{{end}}>Sentinels</a>
                 <a href="/discovered" {{if eq .CurrentPath "/discovered"}}class="active"{{end}}>Discovered</a>
+                <a href="/active-checks" {{if hasPrefix .CurrentPath "/active-checks"}}class="active"{{end}}>Active Checks</a>
             </div>
             <span class="nav-user">{{.Username}}</span>
         </div>

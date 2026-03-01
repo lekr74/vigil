@@ -25,10 +25,12 @@ var staticFS embed.FS
 var tmplMap map[string]*template.Template
 
 var funcMap = template.FuncMap{
-	"sub":       func(a, b int) int { return a - b },
-	"hasPrefix": strings.HasPrefix,
-	"split":     strings.Split,
-	"deref":     func(p *int64) int64 { if p != nil { return *p }; return 0 },
+	"sub":        func(a, b int) int { return a - b },
+	"hasPrefix":  strings.HasPrefix,
+	"split":      strings.Split,
+	"deref":      func(p *int64) int64 { if p != nil { return *p }; return 0 },
+	"deref_int":  func(p *int) int { if p != nil { return *p }; return 0 },
+	"deref_bool": func(p *bool) bool { if p != nil { return *p }; return false },
 }
 
 func init() {
@@ -42,6 +44,8 @@ func init() {
 		"services.html",
 		"sentinels.html",
 		"discovered.html",
+		"active_checks.html",
+		"active_check_detail.html",
 	}
 	for _, page := range pages {
 		tmplMap[page] = template.Must(
@@ -76,6 +80,8 @@ func RegisterWebRoutes(r chi.Router, s *Server) {
 	r.Get("/services", s.webServices)
 	r.Get("/sentinels", s.webSentinels)
 	r.Get("/discovered", s.webDiscovered)
+	r.Get("/active-checks", s.webActiveChecks)
+	r.Get("/active-checks/{id}", s.webActiveCheckDetail)
 }
 
 type pageData struct {
@@ -229,6 +235,18 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Phase 3: plugin-based active checks for this host
+	pluginChecksDefs, _ := db.ListActiveChecksByHost(s.DB, id)
+	type PluginCheckWithResult struct {
+		Check  db.ActiveCheck
+		Result *db.ActiveCheckResult
+	}
+	var pluginChecks []PluginCheckWithResult
+	for _, ac := range pluginChecksDefs {
+		result, _ := db.GetLastActiveCheckResult(s.DB, ac.ID)
+		pluginChecks = append(pluginChecks, PluginCheckWithResult{Check: ac, Result: result})
+	}
+
 	data := map[string]any{
 		"Host":          host,
 		"Checks":        checks,
@@ -241,6 +259,7 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"ServiceMap":    svcMap,
 		"GroupMap":       groupMap,
 		"ProviderLinks": providerLinks,
+		"PluginChecks":  pluginChecks,
 	}
 
 	renderTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data))
@@ -369,4 +388,130 @@ func (s *Server) webDiscovered(w http.ResponseWriter, r *http.Request) {
 	}
 
 	renderTemplate(w, "discovered.html", s.newPageData(r, "Discovered Hosts", data))
+}
+
+func (s *Server) webActiveChecks(w http.ResponseWriter, r *http.Request) {
+	pluginType := r.URL.Query().Get("plugin_type")
+	statusFilter := r.URL.Query().Get("status")
+
+	checks, err := db.ListActiveChecks(s.DB)
+	if err != nil {
+		slog.Error("web: failed to list active checks", "error", err)
+		http.Error(w, "Internal Server Error", 500)
+		return
+	}
+
+	// Filter by plugin type
+	if pluginType != "" {
+		var filtered []db.ActiveCheck
+		for _, c := range checks {
+			if c.PluginType == pluginType {
+				filtered = append(filtered, c)
+			}
+		}
+		checks = filtered
+	}
+
+	// Get last result for each check + filter by status
+	lastResults := make(map[int64]*db.ActiveCheckResult)
+	var filteredChecks []db.ActiveCheck
+	for _, c := range checks {
+		result, _ := db.GetLastActiveCheckResult(s.DB, c.ID)
+		if result != nil {
+			lastResults[c.ID] = result
+		}
+		if statusFilter != "" {
+			if result == nil || result.Status != statusFilter {
+				continue
+			}
+		}
+		filteredChecks = append(filteredChecks, c)
+	}
+	if statusFilter != "" {
+		checks = filteredChecks
+	}
+
+	hosts, _ := db.ListHosts(s.DB, "", "", "")
+	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
+
+	hostMap := make(map[int64]string)
+	for _, h := range hosts {
+		name := h.DisplayName
+		if name == "" {
+			name = h.Hostname
+		}
+		hostMap[h.ID] = name
+	}
+
+	svcMap := make(map[int64]string)
+	for _, svc := range services {
+		name := svc.DisplayName
+		if name == "" {
+			name = svc.Name
+		}
+		svcMap[svc.ID] = name
+	}
+
+	data := map[string]any{
+		"Checks":      checks,
+		"LastResults":  lastResults,
+		"Hosts":       hosts,
+		"Services":    services,
+		"HostMap":     hostMap,
+		"ServiceMap":  svcMap,
+		"Filter": map[string]string{
+			"plugin_type": pluginType,
+			"status":      statusFilter,
+		},
+	}
+
+	renderTemplate(w, "active_checks.html", s.newPageData(r, "Active Checks", data))
+}
+
+func (s *Server) webActiveCheckDetail(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		http.Error(w, "Invalid ID", 400)
+		return
+	}
+
+	check, err := db.GetActiveCheck(s.DB, id)
+	if err != nil || check == nil {
+		http.Error(w, "Active check not found", 404)
+		return
+	}
+
+	lastResult, _ := db.GetLastActiveCheckResult(s.DB, id)
+	results, _ := db.ListActiveCheckResults(s.DB, id, 100)
+
+	hosts, _ := db.ListHosts(s.DB, "", "", "")
+	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
+
+	hostMap := make(map[int64]string)
+	for _, h := range hosts {
+		name := h.DisplayName
+		if name == "" {
+			name = h.Hostname
+		}
+		hostMap[h.ID] = name
+	}
+
+	svcMap := make(map[int64]string)
+	for _, svc := range services {
+		name := svc.DisplayName
+		if name == "" {
+			name = svc.Name
+		}
+		svcMap[svc.ID] = name
+	}
+
+	data := map[string]any{
+		"Check":      check,
+		"LastResult": lastResult,
+		"Results":    results,
+		"HostMap":    hostMap,
+		"ServiceMap": svcMap,
+	}
+
+	renderTemplate(w, "active_check_detail.html", s.newPageData(r, "Active Check", data))
 }

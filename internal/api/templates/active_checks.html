@@ -1,0 +1,144 @@
+{{template "layout" .}}
+{{define "content"}}
+
+{{with .Data}}
+{{$filter := .Filter}}
+{{$hostMap := .HostMap}}
+{{$svcMap := .ServiceMap}}
+<div class="page-header">
+    <h1>Active Checks</h1>
+    <div class="header-actions">
+        <button class="icon-btn" onclick="toggleFilter()" title="Filter"><span class="icon">&#x1f50d;</span></button>
+        <button class="btn-add" onclick="openDialog('add-ac-dialog')"><span class="icon">+</span> Add</button>
+    </div>
+</div>
+
+<form method="get" action="/active-checks" id="filter-panel" class="filter-panel" {{if not (or $filter.plugin_type $filter.status)}}hidden{{end}}>
+    <div class="filter-row">
+        <select name="plugin_type">
+            <option value="">All plugins</option>
+            <option value="http" {{if eq $filter.plugin_type "http"}}selected{{end}}>HTTP</option>
+            <option value="tcp" {{if eq $filter.plugin_type "tcp"}}selected{{end}}>TCP</option>
+            <option value="ping" {{if eq $filter.plugin_type "ping"}}selected{{end}}>Ping</option>
+            <option value="dns" {{if eq $filter.plugin_type "dns"}}selected{{end}}>DNS</option>
+            <option value="tls" {{if eq $filter.plugin_type "tls"}}selected{{end}}>TLS</option>
+        </select>
+        <select name="status">
+            <option value="">All statuses</option>
+            <option value="up" {{if eq $filter.status "up"}}selected{{end}}>Up</option>
+            <option value="down" {{if eq $filter.status "down"}}selected{{end}}>Down</option>
+            <option value="degraded" {{if eq $filter.status "degraded"}}selected{{end}}>Degraded</option>
+        </select>
+        <button type="submit" class="btn-sm">Apply</button>
+        {{if or $filter.plugin_type $filter.status}}<a href="/active-checks" class="btn-clear">Clear</a>{{end}}
+    </div>
+</form>
+
+{{if .Checks}}
+<div class="overflow-auto">
+<table>
+    <thead>
+        <tr>
+            <th>Host</th>
+            <th>Service</th>
+            <th>Plugin</th>
+            <th>Target</th>
+            <th>Status</th>
+            <th>Latency</th>
+            <th>Last Check</th>
+            <th>Interval</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Checks}}
+        <tr>
+            <td><strong>{{index $hostMap .HostID}}</strong></td>
+            <td>{{index $svcMap .ServiceID}}</td>
+            <td><span class="badge badge-muted">{{.PluginType}}</span></td>
+            <td class="mono">{{.Target}}</td>
+            <td>
+                {{with (index $.LastResults .ID)}}
+                    {{if eq .Status "up"}}<span class="badge badge-ok">&#x2713; up</span>
+                    {{else if eq .Status "down"}}<span class="badge badge-danger">&#x2717; down</span>
+                    {{else if eq .Status "degraded"}}<span class="badge badge-warn">&#x26a0; degraded</span>
+                    {{else}}<span class="badge badge-muted">-</span>{{end}}
+                {{else}}<span class="badge badge-muted">pending</span>
+                {{end}}
+            </td>
+            <td>
+                {{with (index $.LastResults .ID)}}{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}{{else}}-{{end}}
+            </td>
+            <td>
+                {{with (index $.LastResults .ID)}}{{.Timestamp.Format "15:04:05"}}{{else}}-{{end}}
+            </td>
+            <td>{{.CheckInterval}}s</td>
+            <td>
+                <div class="actions">
+                    <button class="btn-icon-sm btn-icon-ok" title="Trigger" onclick="triggerActiveCheck({{.ID}}, this)">&#x21bb;</button>
+                    <a href="/active-checks/{{.ID}}" class="btn-icon-sm" title="Details">&#x1f50e;</a>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this active check?', () => deleteActiveCheck({{.ID}}))">&#x2715;</button>
+                </div>
+            </td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{else}}
+<div class="empty-state">
+    <div class="empty-icon">&#x26a1;</div>
+    <p>No active checks defined yet</p>
+    <p class="empty-hint">Add a check to actively monitor your services</p>
+</div>
+{{end}}
+{{end}}
+
+<!-- Add Active Check Dialog -->
+<dialog id="add-ac-dialog">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="closeDialog('add-ac-dialog')"></button>
+            <h3>Add Active Check</h3>
+        </header>
+        <form onsubmit="event.preventDefault(); createActiveCheck(this)">
+            <label>Host
+                <select name="host_id" required>
+                    <option value="">Select host...</option>
+                    {{with .Data}}{{range .Hosts}}
+                    <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Hostname}}{{end}}</option>
+                    {{end}}{{end}}
+                </select>
+            </label>
+            <label>Service
+                <select name="service_id" required>
+                    <option value="">Select service...</option>
+                    {{with .Data}}{{range .Services}}
+                    <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
+                    {{end}}{{end}}
+                </select>
+            </label>
+            <label>Plugin Type
+                <select name="plugin_type" required>
+                    <option value="http">HTTP</option>
+                    <option value="tcp">TCP</option>
+                    <option value="ping">Ping</option>
+                    <option value="dns">DNS</option>
+                    <option value="tls">TLS</option>
+                </select>
+            </label>
+            <label>Target <input type="text" name="target" required placeholder="e.g. https://api.example.com/health"></label>
+            <label>Check Interval <small>seconds</small> <input type="number" name="check_interval" value="300" min="10"></label>
+            <label>Timeout <small>seconds</small> <input type="number" name="timeout" value="10" min="1" max="120"></label>
+            <label>Conditions <small>expr syntax</small> <input type="text" name="conditions" placeholder='e.g. Status == 200 && ResponseTime < 500'></label>
+            <label>Config <small>JSON</small> <textarea name="config" placeholder='{"method":"GET"}'></textarea></label>
+            <label><input type="checkbox" name="enabled" checked> Enabled</label>
+            <footer>
+                <button type="button" class="secondary" onclick="closeDialog('add-ac-dialog')">Cancel</button>
+                <button type="submit">Create</button>
+            </footer>
+        </form>
+    </article>
+</dialog>
+
+{{end}}

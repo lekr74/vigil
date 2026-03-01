@@ -507,3 +507,61 @@ async function dismissHost(id) {
         showToast(e.message, 'error');
     }
 }
+
+// ============================================================
+// Active Checks
+// ============================================================
+
+async function createActiveCheck(form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
+    const body = {
+        host_id: parseInt(form.host_id.value),
+        service_id: parseInt(form.service_id.value),
+        plugin_type: form.plugin_type.value,
+        target: form.target.value,
+        check_interval: parseInt(form.check_interval.value) || 300,
+        timeout: parseInt(form.timeout.value) || 10,
+        conditions: form.conditions.value,
+        enabled: form.enabled.checked
+    };
+    const config = form.config.value.trim();
+    if (config) {
+        try { body.config = JSON.parse(config); }
+        catch(e) { showToast('Invalid JSON config', 'error'); setLoading(btn, false); return; }
+    } else {
+        body.config = {};
+    }
+    try {
+        await apiCall('POST', '/api/v1/active-checks', body);
+        showToast('Active check created');
+        setTimeout(() => location.reload(), 500);
+    } catch (e) {
+        showToast(e.message, 'error');
+        setLoading(btn, false);
+    }
+}
+
+async function deleteActiveCheck(id) {
+    try {
+        await apiCall('DELETE', `/api/v1/active-checks/${id}`);
+        showToast('Active check deleted');
+        setTimeout(() => location.href = '/active-checks', 500);
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function triggerActiveCheck(id, btn) {
+    btn.classList.add('spin');
+    btn.disabled = true;
+    try {
+        await apiCall('POST', `/api/v1/active-checks/${id}/trigger`);
+        showToast('Check triggered');
+        setTimeout(() => location.reload(), 1000);
+    } catch (e) {
+        showToast(e.message, 'error');
+        btn.classList.remove('spin');
+        btn.disabled = false;
+    }
+}

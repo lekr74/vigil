@@ -17,7 +17,8 @@ import (
 	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/asrinfopro/vigil/internal/housekeeping"
 	"github.com/asrinfopro/vigil/internal/metrics"
-	_ "github.com/asrinfopro/vigil/internal/providers" // register provider factories
+	_ "github.com/asrinfopro/vigil/internal/activechecks/plugins" // register active check plugins
+	_ "github.com/asrinfopro/vigil/internal/providers"          // register provider factories
 	"github.com/asrinfopro/vigil/internal/version"
 )
 

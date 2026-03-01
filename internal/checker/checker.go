@@ -4,10 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
 
+	"github.com/asrinfopro/vigil/internal/activechecks"
+	"github.com/asrinfopro/vigil/internal/activechecks/conditions"
 	"github.com/asrinfopro/vigil/internal/crypto"
 	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/asrinfopro/vigil/internal/metrics"
@@ -75,9 +78,12 @@ func (c *Checker) tick(ctx context.Context) {
 			c.runProvider(ctx, svc)
 		}
 	}
+
+	// Run due active checks
+	c.runActiveChecks(ctx)
 }
 
-// RunAll triggers all enabled provider services immediately.
+// RunAll triggers all enabled provider services and active checks immediately.
 func (c *Checker) RunAll(ctx context.Context) {
 	services, err := db.ListEnabledProviderServices(c.db)
 	if err != nil {
@@ -87,6 +93,8 @@ func (c *Checker) RunAll(ctx context.Context) {
 	for _, svc := range services {
 		c.runProvider(ctx, svc)
 	}
+	// Also run all due active checks
+	c.runActiveChecks(ctx)
 }
 
 // RunService triggers a single provider service by ID.
@@ -179,4 +187,160 @@ func (c *Checker) runProvider(ctx context.Context, svc db.ServiceDefinition) {
 		Target:   svc.Name,
 		Details:  string(details),
 	})
+}
+
+// ---------------------------------------------------------------------------
+// Active checks
+// ---------------------------------------------------------------------------
+
+func (c *Checker) runActiveChecks(ctx context.Context) {
+	checks, err := db.ListDueActiveChecks(c.db)
+	if err != nil {
+		slog.Error("checker: list due active checks failed", "error", err)
+		return
+	}
+
+	for _, check := range checks {
+		go c.executeActiveCheck(ctx, check)
+	}
+}
+
+func (c *Checker) executeActiveCheck(ctx context.Context, check db.ActiveCheck) {
+	logger := slog.With("check_id", check.ID, "plugin", check.PluginType, "target", check.Target)
+
+	plugin, ok := activechecks.Get(check.PluginType)
+	if !ok {
+		logger.Error("checker: unknown plugin type")
+		return
+	}
+
+	checkCtx, cancel := context.WithTimeout(ctx, time.Duration(check.Timeout)*time.Second)
+	defer cancel()
+
+	result, err := plugin.Execute(checkCtx, check.Target, check.Config)
+	if err != nil {
+		result = &activechecks.CheckResult{
+			Status:    activechecks.StatusDown,
+			Message:   err.Error(),
+			Timestamp: time.Now(),
+			Details:   make(map[string]any),
+		}
+	}
+
+	// Evaluate conditions
+	conditionsMet := true
+	if check.Conditions != "" {
+		evalCtx := buildEvalContext(result)
+		conditionsMet, err = conditions.Evaluate(check.Conditions, evalCtx)
+		if err != nil {
+			logger.Warn("checker: condition evaluation failed", "error", err)
+			conditionsMet = false
+		}
+		if !conditionsMet {
+			result.Status = activechecks.StatusDown
+		}
+	}
+
+	// Build details JSON
+	detailsJSON, _ := json.Marshal(result.Details)
+
+	// Store result
+	latencyMs := int(result.Latency.Milliseconds())
+	acResult := &db.ActiveCheckResult{
+		CheckID:       check.ID,
+		Status:        string(result.Status),
+		LatencyMs:     &latencyMs,
+		Message:       result.Message,
+		Details:       detailsJSON,
+		ConditionsMet: &conditionsMet,
+	}
+	if err := db.InsertActiveCheckResult(c.db, acResult); err != nil {
+		logger.Error("checker: insert active check result failed", "error", err)
+	}
+
+	// Update next_run_at
+	if err := db.UpdateNextRunAt(c.db, check.ID, check.CheckInterval); err != nil {
+		logger.Error("checker: update next_run_at failed", "error", err)
+	}
+
+	// Update check_latest for host/service pair
+	present := result.Status == activechecks.StatusUp
+	if err := db.UpsertCheckLatest(c.db, check.HostID, check.ServiceID, present, result.Message); err != nil {
+		logger.Error("checker: upsert check_latest failed", "error", err)
+	}
+
+	// Refresh metrics
+	c.metrics.Refresh()
+
+	logger.Info("checker: active check complete",
+		"status", result.Status,
+		"latency_ms", latencyMs,
+	)
+}
+
+func buildEvalContext(result *activechecks.CheckResult) *conditions.EvalContext {
+	ctx := &conditions.EvalContext{
+		ResponseTime: int(result.Latency.Milliseconds()),
+	}
+
+	if v, ok := result.Details["Status"]; ok {
+		if n, ok := v.(int); ok {
+			ctx.Status = n
+		}
+	}
+	if v, ok := result.Details["Body"]; ok {
+		if s, ok := v.(string); ok {
+			ctx.Body = s
+		}
+	}
+	if v, ok := result.Details["Connected"]; ok {
+		if b, ok := v.(bool); ok {
+			ctx.Connected = b
+		}
+	}
+	if v, ok := result.Details["CertificateExpirationHours"]; ok {
+		if f, ok := v.(float64); ok {
+			ctx.CertificateExpirationHours = f
+		}
+	}
+	if v, ok := result.Details["CertificateIssuer"]; ok {
+		if s, ok := v.(string); ok {
+			ctx.CertificateIssuer = s
+		}
+	}
+	if v, ok := result.Details["PacketLoss"]; ok {
+		if f, ok := v.(float64); ok {
+			ctx.PacketLoss = f
+		}
+	}
+	if v, ok := result.Details["Latency"]; ok {
+		if n, ok := v.(int); ok {
+			ctx.Latency = n
+		}
+	}
+	if v, ok := result.Details["DNSRCode"]; ok {
+		if s, ok := v.(string); ok {
+			ctx.DNSRCode = s
+		}
+	}
+	if v, ok := result.Details["DNSAnswer"]; ok {
+		if s, ok := v.(string); ok {
+			ctx.DNSAnswer = s
+		}
+	}
+
+	return ctx
+}
+
+// RunActiveCheck triggers a single active check by ID immediately.
+func (c *Checker) RunActiveCheck(ctx context.Context, checkID int64) error {
+	check, err := db.GetActiveCheck(c.db, checkID)
+	if err != nil {
+		return err
+	}
+	if check == nil {
+		return fmt.Errorf("active check not found")
+	}
+	c.executeActiveCheck(ctx, *check)
+	return nil
 }

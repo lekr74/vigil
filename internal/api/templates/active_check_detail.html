@@ -1,0 +1,93 @@
+{{template "layout" .}}
+{{define "content"}}
+
+{{with .Data}}
+{{$hostMap := .HostMap}}
+{{$svcMap := .ServiceMap}}
+<div class="page-header">
+    <h1>Active Check #{{.Check.ID}}</h1>
+    <div class="header-actions">
+        <button class="btn-icon-sm btn-icon-ok" title="Trigger now" onclick="triggerActiveCheck({{.Check.ID}}, this)">&#x21bb;</button>
+        <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this active check?', () => deleteActiveCheck({{.Check.ID}}))">&#x2715;</button>
+    </div>
+</div>
+
+<div class="detail-grid">
+    <div class="detail-card">
+        <h3>Configuration</h3>
+        <dl>
+            <dt>Host</dt><dd>{{index $hostMap .Check.HostID}}</dd>
+            <dt>Service</dt><dd>{{index $svcMap .Check.ServiceID}}</dd>
+            <dt>Plugin</dt><dd><span class="badge badge-muted">{{.Check.PluginType}}</span></dd>
+            <dt>Target</dt><dd class="mono">{{.Check.Target}}</dd>
+            <dt>Interval</dt><dd>{{.Check.CheckInterval}}s</dd>
+            <dt>Timeout</dt><dd>{{.Check.Timeout}}s</dd>
+            <dt>Conditions</dt><dd>{{if .Check.Conditions}}<code>{{.Check.Conditions}}</code>{{else}}<em>none</em>{{end}}</dd>
+            <dt>Enabled</dt><dd>{{if .Check.Enabled}}<span class="badge badge-ok">&#x2713; On</span>{{else}}<span class="badge badge-muted">Off</span>{{end}}</dd>
+        </dl>
+    </div>
+
+    {{with .LastResult}}
+    <div class="detail-card">
+        <h3>Last Result</h3>
+        <dl>
+            <dt>Status</dt>
+            <dd>
+                {{if eq .Status "up"}}<span class="badge badge-ok">&#x2713; up</span>
+                {{else if eq .Status "down"}}<span class="badge badge-danger">&#x2717; down</span>
+                {{else if eq .Status "degraded"}}<span class="badge badge-warn">&#x26a0; degraded</span>
+                {{else}}<span class="badge badge-muted">{{.Status}}</span>{{end}}
+            </dd>
+            <dt>Latency</dt><dd>{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}</dd>
+            <dt>Message</dt><dd>{{.Message}}</dd>
+            <dt>Time</dt><dd>{{.Timestamp.Format "2006-01-02 15:04:05"}}</dd>
+        </dl>
+    </div>
+    {{end}}
+</div>
+
+<h3>Result History</h3>
+{{if .Results}}
+<div class="overflow-auto">
+<table>
+    <thead>
+        <tr>
+            <th>Time</th>
+            <th>Status</th>
+            <th>Latency</th>
+            <th>Message</th>
+            <th>Conditions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Results}}
+        <tr>
+            <td>{{.Timestamp.Format "2006-01-02 15:04:05"}}</td>
+            <td>
+                {{if eq .Status "up"}}<span class="badge badge-ok">&#x2713; up</span>
+                {{else if eq .Status "down"}}<span class="badge badge-danger">&#x2717; down</span>
+                {{else if eq .Status "degraded"}}<span class="badge badge-warn">&#x26a0; degraded</span>
+                {{else}}<span class="badge badge-muted">{{.Status}}</span>{{end}}
+            </td>
+            <td>{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}</td>
+            <td>{{.Message}}</td>
+            <td>
+                {{if .ConditionsMet}}
+                    {{if deref_bool .ConditionsMet}}<span class="badge badge-ok">&#x2713;</span>
+                    {{else}}<span class="badge badge-danger">&#x2717;</span>{{end}}
+                {{else}}<span class="badge badge-muted">-</span>{{end}}
+            </td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{else}}
+<div class="empty-state">
+    <p>No results yet</p>
+    <p class="empty-hint">Run the check to see results</p>
+</div>
+{{end}}
+{{end}}
+
+{{end}}
