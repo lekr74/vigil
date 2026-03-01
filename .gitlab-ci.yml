@@ -36,7 +36,8 @@ build:
     - if: $CI_COMMIT_BRANCH
 
 # ── Deploy (main only) ────────────────────────────────
-# Requires CI/CD variables: SSH_PRIVATE_KEY, DEPLOY_HOST, DEPLOY_USER
+# Requires CI/CD variables:
+#   SSH_PRIVATE_KEY, DEPLOY_HOST, DEPLOY_USER, CLOUDFLARE_API_TOKEN
 deploy:
   stage: deploy
   image: alpine:latest
@@ -47,6 +48,7 @@ deploy:
     - chmod 600 ~/.ssh/id_ed25519
     - ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
   script:
+    - export CLOUDFLARE_API_TOKEN="$CLOUDFLARE_API_TOKEN"
     - ansible-playbook -i deploy/inventory.yml deploy/playbook.yml
   needs:
     - build

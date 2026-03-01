@@ -1,7 +1,27 @@
-vigil.example.com {
-    forward_auth /* {
-        uri https://authentik.example.com/outpost.goauthentik.io/auth/caddy
-        copy_headers X-authentik-username X-authentik-groups X-authentik-email X-authentik-name X-authentik-uid
+vigil.support123.fr {
+    tls {
+        dns cloudflare {env.CLOUDFLARE_API_TOKEN}
     }
+
+    # Authentik forward auth
+    forward_auth /* {
+        uri https://authentik.support123.fr/outpost.goauthentik.io/auth/caddy
+        copy_headers X-authentik-username X-authentik-groups X-authentik-email X-authentik-name X-authentik-uid
+        trusted_proxies private_ranges
+    }
+
+    # Vigil app
     reverse_proxy 127.0.0.1:8080
+
+    # Prometheus metrics (authenticated via forward_auth above)
+    handle /metrics* {
+        reverse_proxy 127.0.0.1:9101
+    }
+
+    log {
+        output file /var/log/caddy/vigil.log {
+            roll_size 10mb
+            roll_keep 5
+        }
+    }
 }

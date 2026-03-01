@@ -3,7 +3,11 @@
   hosts: vigil
   become: true
 
+  vars:
+    cloudflare_api_token: "{{ lookup('env', 'CLOUDFLARE_API_TOKEN') }}"
+
   tasks:
+    # ── System users ─────────────────────────────────────
     - name: Create vigil system user
       user:
         name: vigil
@@ -11,7 +15,16 @@
         shell: /usr/sbin/nologin
         create_home: false
 
-    - name: Create data and config directories
+    - name: Create caddy system user
+      user:
+        name: caddy
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: true
+        home: /var/lib/caddy
+
+    # ── Directories ──────────────────────────────────────
+    - name: Create vigil directories
       file:
         path: "{{ item }}"
         state: directory
@@ -22,15 +35,109 @@
         - /var/lib/vigil
         - /etc/vigil
 
-    - name: Install default config (will not overwrite existing)
-      copy:
-        src: ../config.example.yaml
-        dest: /etc/vigil/config.yaml
-        owner: vigil
-        group: vigil
-        mode: "0640"
-        force: false
+    - name: Create caddy directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: caddy
+        group: caddy
+        mode: "0755"
+      loop:
+        - /etc/caddy
+        - /var/log/caddy
+        - /var/lib/caddy/.local
+        - /var/lib/caddy/.config
 
+    # ── Caddy (install first so it's ready before Vigil rebinds) ──
+    - name: Install packages for xcaddy build
+      apt:
+        name:
+          - curl
+          - golang-go
+        state: present
+        update_cache: true
+
+    - name: Check if xcaddy is installed
+      stat:
+        path: /usr/local/bin/xcaddy
+      register: xcaddy_bin
+
+    - name: Install xcaddy
+      shell: GOBIN=/usr/local/bin go install github.com/caddyserver/xcaddy/cmd/xcaddy@latest
+      environment:
+        HOME: /root
+      when: not xcaddy_bin.stat.exists
+
+    - name: Check if custom caddy binary exists
+      stat:
+        path: /usr/local/bin/caddy
+      register: caddy_bin
+
+    - name: Build caddy with cloudflare DNS module
+      shell: xcaddy build --with github.com/caddy-dns/cloudflare --output /usr/local/bin/caddy
+      environment:
+        HOME: /root
+      when: not caddy_bin.stat.exists
+      notify: Restart caddy
+
+    - name: Install Caddyfile
+      copy:
+        src: Caddyfile
+        dest: /etc/caddy/Caddyfile
+        owner: caddy
+        group: caddy
+        mode: "0644"
+      notify: Reload caddy
+
+    - name: Install Caddy environment file
+      template:
+        src: caddy.env.j2
+        dest: /etc/caddy/caddy.env
+        owner: caddy
+        group: caddy
+        mode: "0600"
+      notify: Restart caddy
+
+    - name: Install caddy systemd service
+      copy:
+        content: |
+          [Unit]
+          Description=Caddy reverse proxy
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          Type=notify
+          User=caddy
+          Group=caddy
+          EnvironmentFile=/etc/caddy/caddy.env
+          ExecStart=/usr/local/bin/caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+          ExecReload=/usr/local/bin/caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile --force
+          TimeoutStopSec=5s
+          LimitNOFILE=1048576
+          AmbientCapabilities=CAP_NET_BIND_SERVICE
+          Restart=always
+          RestartSec=5
+
+          [Install]
+          WantedBy=multi-user.target
+        dest: /etc/systemd/system/caddy.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart caddy
+
+    - name: Enable caddy service
+      systemd:
+        name: caddy
+        enabled: true
+        daemon_reload: true
+
+    # Flush handlers now so Caddy is running before Vigil rebinds
+    - name: Ensure Caddy is running before rebinding Vigil
+      meta: flush_handlers
+
+    # ── Vigil ────────────────────────────────────────────
     - name: Install vigil binary
       copy:
         src: ../bin/vigil
@@ -40,7 +147,37 @@
         mode: "0755"
       notify: Restart vigil
 
-    - name: Install systemd service
+    - name: Install default config (will not overwrite existing)
+      copy:
+        src: ../config.example.yaml
+        dest: /etc/vigil/config.yaml
+        owner: vigil
+        group: vigil
+        mode: "0640"
+        force: false
+
+    - name: Bind vigil to localhost (Caddy is the public frontend)
+      lineinfile:
+        path: /etc/vigil/config.yaml
+        regexp: '^\s*listen:\s*"0\.0\.0\.0:'
+        line: '  listen: "127.0.0.1:8080"'
+      notify: Restart vigil
+
+    - name: Bind metrics to localhost
+      lineinfile:
+        path: /etc/vigil/config.yaml
+        regexp: '^\s*metrics_listen:\s*"0\.0\.0\.0:'
+        line: '  metrics_listen: "127.0.0.1:9101"'
+      notify: Restart vigil
+
+    - name: Disable auth dev_mode
+      lineinfile:
+        path: /etc/vigil/config.yaml
+        regexp: '^\s*dev_mode:\s*true'
+        line: '  dev_mode: false'
+      notify: Restart vigil
+
+    - name: Install vigil systemd service
       copy:
         src: vigil.service
         dest: /etc/systemd/system/vigil.service
@@ -56,6 +193,17 @@
         daemon_reload: true
 
   handlers:
+    - name: Restart caddy
+      systemd:
+        name: caddy
+        state: restarted
+        daemon_reload: true
+
+    - name: Reload caddy
+      systemd:
+        name: caddy
+        state: reloaded
+
     - name: Restart vigil
       systemd:
         name: vigil
