@@ -377,11 +377,11 @@ func (m *Metrics) refreshActiveChecks() {
 	m.ActiveCheckLastRun.Reset()
 
 	rows, err := m.db.Query(`
-		SELECT h.hostname, sd.name, ac.plugin_type, ac.target,
+		SELECT h.hostname, COALESCE(sd.name, ''), ac.plugin_type, ac.target,
 			acr.status, acr.latency_ms, acr.timestamp
 		FROM active_checks ac
 		JOIN hosts h ON h.id = ac.host_id
-		JOIN service_definitions sd ON sd.id = ac.service_id
+		LEFT JOIN service_definitions sd ON sd.id = ac.service_id
 		LEFT JOIN active_check_results acr ON acr.check_id = ac.id
 			AND acr.id = (SELECT MAX(id) FROM active_check_results WHERE check_id = ac.id)
 		WHERE ac.enabled = true

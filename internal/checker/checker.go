@@ -263,10 +263,12 @@ func (c *Checker) executeActiveCheck(ctx context.Context, check db.ActiveCheck) 
 		logger.Error("checker: update next_run_at failed", "error", err)
 	}
 
-	// Update check_latest for host/service pair
-	present := result.Status == activechecks.StatusUp
-	if err := db.UpsertCheckLatest(c.db, check.HostID, check.ServiceID, present, result.Message); err != nil {
-		logger.Error("checker: upsert check_latest failed", "error", err)
+	// Update check_latest for host/service pair (only if service is set)
+	if check.ServiceID != nil {
+		present := result.Status == activechecks.StatusUp
+		if err := db.UpsertCheckLatest(c.db, check.HostID, *check.ServiceID, present, result.Message); err != nil {
+			logger.Error("checker: upsert check_latest failed", "error", err)
+		}
 	}
 
 	// Refresh metrics

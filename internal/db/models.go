@@ -109,7 +109,7 @@ type AuditLogEntry struct {
 type ActiveCheck struct {
 	ID            int64           `json:"id"`
 	HostID        int64           `json:"host_id"`
-	ServiceID     int64           `json:"service_id"`
+	ServiceID     *int64          `json:"service_id,omitempty"`
 	PluginType    string          `json:"plugin_type"`
 	Target        string          `json:"target"`
 	Config        json.RawMessage `json:"config"`

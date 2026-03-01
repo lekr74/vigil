@@ -432,7 +432,6 @@ func (s *Server) webActiveChecks(w http.ResponseWriter, r *http.Request) {
 	}
 
 	hosts, _ := db.ListHosts(s.DB, "", "", "")
-	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
 
 	hostMap := make(map[int64]string)
 	for _, h := range hosts {
@@ -443,22 +442,11 @@ func (s *Server) webActiveChecks(w http.ResponseWriter, r *http.Request) {
 		hostMap[h.ID] = name
 	}
 
-	svcMap := make(map[int64]string)
-	for _, svc := range services {
-		name := svc.DisplayName
-		if name == "" {
-			name = svc.Name
-		}
-		svcMap[svc.ID] = name
-	}
-
 	data := map[string]any{
 		"Checks":      checks,
 		"LastResults":  lastResults,
 		"Hosts":       hosts,
-		"Services":    services,
 		"HostMap":     hostMap,
-		"ServiceMap":  svcMap,
 		"Filter": map[string]string{
 			"plugin_type": pluginType,
 			"status":      statusFilter,
@@ -485,7 +473,6 @@ func (s *Server) webActiveCheckDetail(w http.ResponseWriter, r *http.Request) {
 	results, _ := db.ListActiveCheckResults(s.DB, id, 100)
 
 	hosts, _ := db.ListHosts(s.DB, "", "", "")
-	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
 
 	hostMap := make(map[int64]string)
 	for _, h := range hosts {
@@ -496,21 +483,11 @@ func (s *Server) webActiveCheckDetail(w http.ResponseWriter, r *http.Request) {
 		hostMap[h.ID] = name
 	}
 
-	svcMap := make(map[int64]string)
-	for _, svc := range services {
-		name := svc.DisplayName
-		if name == "" {
-			name = svc.Name
-		}
-		svcMap[svc.ID] = name
-	}
-
 	data := map[string]any{
 		"Check":      check,
 		"LastResult": lastResult,
 		"Results":    results,
 		"HostMap":    hostMap,
-		"ServiceMap": svcMap,
 	}
 
 	renderTemplate(w, "active_check_detail.html", s.newPageData(r, "Active Check", data))

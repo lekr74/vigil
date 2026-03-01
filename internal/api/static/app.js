@@ -580,7 +580,6 @@ async function createActiveCheck(form) {
     setLoading(btn, true);
     const body = {
         host_id: parseInt(form.host_id.value),
-        service_id: parseInt(form.service_id.value),
         plugin_type: form.plugin_type.value,
         target: form.target.value.trim(),
         check_interval: parseInt(form.check_interval.value) || 300,

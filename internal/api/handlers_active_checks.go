@@ -56,10 +56,6 @@ func (s *Server) CreateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "host_id is required")
 		return
 	}
-	if ac.ServiceID == 0 {
-		writeError(w, http.StatusBadRequest, "service_id is required")
-		return
-	}
 	if ac.PluginType == "" {
 		writeError(w, http.StatusBadRequest, "plugin_type is required")
 		return
@@ -102,7 +98,7 @@ func (s *Server) CreateActiveCheck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := db.CreateActiveCheck(s.DB, &ac); err != nil {
-		if err.Error() == "conflict: active check already exists for this host/service/plugin combination" {
+		if err.Error() == "conflict: active check already exists for this host/plugin/target combination" {
 			writeError(w, http.StatusConflict, err.Error())
 			return
 		}
@@ -132,10 +128,6 @@ func (s *Server) UpdateActiveCheck(w http.ResponseWriter, r *http.Request) {
 
 	if ac.HostID == 0 {
 		writeError(w, http.StatusBadRequest, "host_id is required")
-		return
-	}
-	if ac.ServiceID == 0 {
-		writeError(w, http.StatusBadRequest, "service_id is required")
 		return
 	}
 	if ac.PluginType == "" {

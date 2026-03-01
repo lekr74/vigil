@@ -1067,7 +1067,7 @@ func CreateActiveCheck(db *sql.DB, ac *ActiveCheck) error {
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
-			return fmt.Errorf("conflict: active check already exists for this host/service/plugin combination")
+			return fmt.Errorf("conflict: active check already exists for this host/plugin/target combination")
 		}
 		return fmt.Errorf("db: create active check: %w", err)
 	}
@@ -1192,7 +1192,7 @@ func UpdateActiveCheck(db *sql.DB, ac *ActiveCheck) error {
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
-			return fmt.Errorf("conflict: active check already exists for this host/service/plugin combination")
+			return fmt.Errorf("conflict: active check already exists for this host/plugin/target combination")
 		}
 		return fmt.Errorf("db: update active check: %w", err)
 	}

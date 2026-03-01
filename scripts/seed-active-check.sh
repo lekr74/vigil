@@ -29,30 +29,11 @@ if [ -z "$HOST_ID" ] || [ "$HOST_ID" = "null" ]; then
 fi
 echo "    Host ID: $HOST_ID"
 
-# 2. Create service (or reuse if exists)
-echo "--- Creating service 'http-check'..."
-SVC_RESP=$(curl -sf "$API/services" -H 'Content-Type: application/json' \
-  -d '{"name":"http-check","type":"active","category":"monitoring","display_name":"HTTP Check","check_interval":300,"config":"{}","enabled":true}' 2>/dev/null) || true
-
-if [ -z "$SVC_RESP" ]; then
-  echo "    Service may already exist, fetching..."
-  SVC_ID=$(curl -sf "$API/services" | jq -r '.[] | select(.name=="http-check") | .id')
-else
-  SVC_ID=$(echo "$SVC_RESP" | jq -r '.id')
-fi
-
-if [ -z "$SVC_ID" ] || [ "$SVC_ID" = "null" ]; then
-  echo "ERROR: Could not create or find service. Aborting."
-  exit 1
-fi
-echo "    Service ID: $SVC_ID"
-
-# 3. Create active check
+# 2. Create active check
 echo "--- Creating active check: HTTP GET https://httpbin.org/get ..."
 AC_RESP=$(curl -sf "$API/active-checks" -H 'Content-Type: application/json' \
   -d "{
     \"host_id\": $HOST_ID,
-    \"service_id\": $SVC_ID,
     \"plugin_type\": \"http\",
     \"target\": \"https://httpbin.org/get\",
     \"check_interval\": 60,

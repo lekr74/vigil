@@ -204,7 +204,7 @@ func applyMigrations(db *sql.DB) {
 	db.Exec(`CREATE TABLE IF NOT EXISTS active_checks (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		host_id INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
-		service_id INTEGER NOT NULL REFERENCES service_definitions(id) ON DELETE CASCADE,
+		service_id INTEGER REFERENCES service_definitions(id) ON DELETE SET NULL,
 		plugin_type TEXT NOT NULL,
 		target TEXT NOT NULL,
 		config TEXT NOT NULL DEFAULT '{}',
@@ -215,7 +215,7 @@ func applyMigrations(db *sql.DB) {
 		next_run_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-		UNIQUE(host_id, service_id, plugin_type)
+		UNIQUE(host_id, plugin_type, target)
 	)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_ac_next_run ON active_checks(next_run_at)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_ac_host ON active_checks(host_id)`)

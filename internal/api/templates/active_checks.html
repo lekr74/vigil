@@ -4,7 +4,6 @@
 {{with .Data}}
 {{$filter := .Filter}}
 {{$hostMap := .HostMap}}
-{{$svcMap := .ServiceMap}}
 <div class="page-header">
     <h1>Active Checks</h1>
     <div class="header-actions">
@@ -40,7 +39,6 @@
     <thead>
         <tr>
             <th>Host</th>
-            <th>Service</th>
             <th>Plugin</th>
             <th>Target</th>
             <th>Status</th>
@@ -54,7 +52,6 @@
         {{range .Checks}}
         <tr>
             <td><strong>{{index $hostMap .HostID}}</strong></td>
-            <td>{{index $svcMap .ServiceID}}</td>
             <td><span class="badge badge-muted">{{.PluginType}}</span></td>
             <td class="mono">{{.Target}}</td>
             <td>
@@ -107,14 +104,6 @@
                     <option value="">Select host...</option>
                     {{with .Data}}{{range .Hosts}}
                     <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Hostname}}{{end}}</option>
-                    {{end}}{{end}}
-                </select>
-            </label>
-            <label>Service
-                <select name="service_id" required>
-                    <option value="">Select service...</option>
-                    {{with .Data}}{{range .Services}}
-                    <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
                     {{end}}{{end}}
                 </select>
             </label>

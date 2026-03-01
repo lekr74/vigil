@@ -3,7 +3,6 @@
 
 {{with .Data}}
 {{$hostMap := .HostMap}}
-{{$svcMap := .ServiceMap}}
 <div class="page-header">
     <h1>Active Check #{{.Check.ID}}</h1>
     <div class="header-actions">
@@ -17,7 +16,6 @@
         <h3>Configuration</h3>
         <dl>
             <dt>Host</dt><dd>{{index $hostMap .Check.HostID}}</dd>
-            <dt>Service</dt><dd>{{index $svcMap .Check.ServiceID}}</dd>
             <dt>Plugin</dt><dd><span class="badge badge-muted">{{.Check.PluginType}}</span></dd>
             <dt>Target</dt><dd class="mono">{{.Check.Target}}</dd>
             <dt>Interval</dt><dd>{{.Check.CheckInterval}}s</dd>
