@@ -1,6 +1,7 @@
 vigil.support123.fr {
     tls {
         dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        resolvers 1.1.1.1 8.8.8.8
     }
 
     # Authentik forward auth
