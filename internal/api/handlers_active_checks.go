@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -109,6 +110,12 @@ func (s *Server) CreateActiveCheck(w http.ResponseWriter, r *http.Request) {
 
 	s.audit(r, "create_active_check", ac.Target, fmt.Sprintf("id=%d plugin=%s host_id=%d", ac.ID, ac.PluginType, ac.HostID))
 	s.refreshMetrics()
+
+	// Trigger the check immediately in the background so the user sees a result right away
+	if s.Checker != nil {
+		go s.Checker.RunActiveCheck(context.Background(), ac.ID)
+	}
+
 	writeJSON(w, http.StatusCreated, ac)
 }
 

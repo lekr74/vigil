@@ -136,4 +136,11 @@
     </article>
 </dialog>
 
+<script>
+// Auto-refresh every 15s unless a dialog is open
+setInterval(() => {
+    if (!document.querySelector('dialog[open]')) location.reload();
+}, 15000);
+</script>
+
 {{end}}
