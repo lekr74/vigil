@@ -107,7 +107,7 @@ func (s *Server) CreateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.audit(r, "create_active_check", ac.Target, fmt.Sprintf("id=%d plugin=%s host_id=%d service_id=%d", ac.ID, ac.PluginType, ac.HostID, ac.ServiceID))
+	s.audit(r, "create_active_check", ac.Target, fmt.Sprintf("id=%d plugin=%s host_id=%d", ac.ID, ac.PluginType, ac.HostID))
 	s.refreshMetrics()
 	writeJSON(w, http.StatusCreated, ac)
 }

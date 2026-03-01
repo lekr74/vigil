@@ -222,6 +222,38 @@ func applyMigrations(db *sql.DB) {
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_ac_service ON active_checks(service_id)`)
 	slog.Info("migration: ensured active_checks table")
 
+	// Migrate active_checks: make service_id nullable and change UNIQUE constraint
+	// Check if the old NOT NULL constraint is still in place
+	var notNull int
+	db.QueryRow(`SELECT "notnull" FROM pragma_table_info('active_checks') WHERE name = 'service_id'`).Scan(&notNull)
+	if notNull == 1 {
+		slog.Info("migration: migrating active_checks to nullable service_id")
+		db.Exec(`ALTER TABLE active_checks RENAME TO active_checks_old`)
+		db.Exec(`CREATE TABLE active_checks (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			host_id INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+			service_id INTEGER REFERENCES service_definitions(id) ON DELETE SET NULL,
+			plugin_type TEXT NOT NULL,
+			target TEXT NOT NULL,
+			config TEXT NOT NULL DEFAULT '{}',
+			conditions TEXT NOT NULL DEFAULT '',
+			check_interval INTEGER NOT NULL DEFAULT 300,
+			timeout INTEGER NOT NULL DEFAULT 10,
+			enabled BOOLEAN NOT NULL DEFAULT true,
+			next_run_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			UNIQUE(host_id, plugin_type, target)
+		)`)
+		db.Exec(`INSERT INTO active_checks (id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at)
+			SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at FROM active_checks_old`)
+		db.Exec(`DROP TABLE active_checks_old`)
+		db.Exec(`CREATE INDEX IF NOT EXISTS idx_ac_next_run ON active_checks(next_run_at)`)
+		db.Exec(`CREATE INDEX IF NOT EXISTS idx_ac_host ON active_checks(host_id)`)
+		db.Exec(`CREATE INDEX IF NOT EXISTS idx_ac_service ON active_checks(service_id)`)
+		slog.Info("migration: active_checks migrated successfully")
+	}
+
 	// Create active_check_results table
 	db.Exec(`CREATE TABLE IF NOT EXISTS active_check_results (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
