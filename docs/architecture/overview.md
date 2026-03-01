@@ -12,15 +12,17 @@
                     ┌──────▼─────────────────────▼──────┐
                     │           SQLite (WAL)            │
                     │  hosts, services, expectations,   │
-                    │  checks, sentinels, audit_log     │
+                    │  checks, active_checks,           │
+                    │  sentinels, audit_log              │
                     └──────────────────────────────────┘
-                                    ▲
-                    ┌───────────────┘
-                    │
-            ┌───────┴───────┐
-            │   Sentinels   │  (remote agents)
-            │   POST /check │
-            └───────────────┘
+                          ▲               ▲
+          ┌───────────────┘               └───────────────┐
+          │                                               │
+  ┌───────┴───────┐                             ┌─────────┴─────────┐
+  │   Sentinels   │  (remote agents)            │  Plugin Scheduler │
+  │   POST /check │                             │  HTTP/TCP/Ping/   │
+  └───────────────┘                             │  DNS/TLS plugins  │
+                                                └───────────────────┘
 ```
 
 ## Tech Stack
@@ -48,6 +50,8 @@
 
 - **CheckLatest** — most recent passive check result per host+service
 - **ActiveCheckLatest** — most recent active check from a sentinel
+- **ActiveCheck** — plugin-based active check definition (HTTP, TCP, Ping, DNS, TLS)
+- **ActiveCheckResult** — historical result for a plugin check (status, latency, conditions)
 - **Gap** — computed view of expected services not yet confirmed present
 
 ### Infrastructure
@@ -64,3 +68,19 @@
 4. Handler interacts with SQLite via `internal/db` query functions
 5. Metrics are refreshed after mutations
 6. Audit log entry is created for write operations
+
+## Active Check Plugin System
+
+The checker scheduler (30-second tick) runs both provider checks and plugin-based active checks. Each active check is defined per host/service and uses one of five built-in plugins:
+
+- **HTTP** — HTTP request with status code and body validation
+- **TCP** — TCP connection test with optional banner check
+- **Ping** — ICMP ping with packet loss tracking
+- **DNS** — DNS record lookup and validation
+- **TLS** — TLS certificate expiry and chain validation
+
+Plugins are registered at startup via an `init()` function and looked up from a global registry. Each check has its own `check_interval` (default 300s) and `timeout` (default 10s). A `conditions` expression (powered by `expr-lang/expr`) can override the plugin's default status determination.
+
+Results are stored in `active_check_results` with status (`up`, `down`, `degraded`), latency, message, and a JSON `details` blob. The housekeeping pruner deletes results older than 30 days in batches of 1000.
+
+See [Active Checks](../active-checks/overview.md) for full documentation.

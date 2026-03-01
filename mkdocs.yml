@@ -51,6 +51,10 @@ nav:
   - Getting Started:
       - Installation: getting-started/installation.md
       - Configuration: getting-started/configuration.md
+  - Active Checks:
+      - Overview: active-checks/overview.md
+      - Plugin Reference: active-checks/plugins.md
+      - Conditions: active-checks/conditions.md
   - Architecture:
       - Overview: architecture/overview.md
   - API Reference:

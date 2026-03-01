@@ -465,6 +465,164 @@ Currently failing active checks only.
 
 ---
 
+## Active Checks (Plugin)
+
+Plugin-based active checks run HTTP, TCP, Ping, DNS, or TLS checks against a target on a schedule.
+
+### `GET /active-checks`
+
+List all active checks.
+
+**Response** `200 OK`
+
+```json
+[
+  {
+    "id": 1,
+    "host_id": 1,
+    "service_id": 2,
+    "plugin_type": "http",
+    "target": "https://example.com/health",
+    "config": {"method": "GET", "headers": {}, "follow_redirects": true, "insecure_skip_verify": false},
+    "conditions": "Status == 200 && ResponseTime < 500",
+    "check_interval": 300,
+    "timeout": 10,
+    "enabled": true,
+    "next_run_at": "2026-03-01T12:05:00Z",
+    "created_at": "2026-02-28T10:00:00Z",
+    "updated_at": "2026-02-28T10:00:00Z"
+  }
+]
+```
+
+### `POST /active-checks`
+
+Create an active check.
+
+**Request**
+
+```json
+{
+  "host_id": 1,
+  "service_id": 2,
+  "plugin_type": "http",
+  "target": "https://example.com/health",
+  "config": {"method": "GET"},
+  "conditions": "Status == 200",
+  "check_interval": 300,
+  "timeout": 10,
+  "enabled": true
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `host_id` | int64 | yes | Host to associate the check with |
+| `service_id` | int64 | yes | Service to associate the check with |
+| `plugin_type` | string | yes | Plugin type: `http`, `tcp`, `ping`, `dns`, `tls` |
+| `target` | string | yes | Target address (URL, host:port, hostname, etc.) |
+| `config` | object | no | Plugin-specific configuration (JSON). Defaults to plugin defaults. |
+| `conditions` | string | no | Expression evaluated against check results. See [Conditions](../active-checks/conditions.md). |
+| `check_interval` | int | no | Seconds between runs (default: 300) |
+| `timeout` | int | no | Seconds before check times out (default: 10) |
+| `enabled` | bool | no | Whether the check is active |
+
+**Response** `201 Created` — the created ActiveCheck object.
+
+**Errors**: `409 Conflict` if an active check already exists for this host/service/plugin combination.
+
+### `GET /active-checks/plugins`
+
+List available plugin types with their default configurations.
+
+**Response** `200 OK`
+
+```json
+[
+  {
+    "type": "dns",
+    "default_config": {"record_type": "A", "resolver": "", "expected_value": ""}
+  },
+  {
+    "type": "http",
+    "default_config": {"method": "GET", "headers": {}, "body": "", "follow_redirects": true, "insecure_skip_verify": false}
+  },
+  {
+    "type": "ping",
+    "default_config": {"count": 4, "interval_ms": 500, "privileged": false}
+  },
+  {
+    "type": "tcp",
+    "default_config": {"banner_check": "", "send_data": ""}
+  },
+  {
+    "type": "tls",
+    "default_config": {"warning_days": 30, "critical_days": 7, "check_chain": true, "expected_issuer": ""}
+  }
+]
+```
+
+### `GET /active-checks/{id}`
+
+Get a single active check by ID.
+
+**Response** `200 OK` — ActiveCheck object.
+
+### `PUT /active-checks/{id}`
+
+Update an active check. Same body as `POST /active-checks`.
+
+**Response** `200 OK` — the updated ActiveCheck object.
+
+### `DELETE /active-checks/{id}`
+
+Delete an active check and all its results.
+
+**Response** `204 No Content`
+
+### `GET /active-checks/{id}/results`
+
+List check results (most recent first).
+
+| Query Param | Description |
+|-------------|-------------|
+| `limit` | Max results to return (default: 50, max: 1000) |
+
+**Response** `200 OK`
+
+```json
+[
+  {
+    "id": 42,
+    "check_id": 1,
+    "timestamp": "2026-03-01T12:00:00Z",
+    "status": "up",
+    "latency_ms": 123,
+    "message": "HTTP 200 OK",
+    "details": {"Status": 200, "ResponseTime": 123, "Body": "..."},
+    "conditions_met": true
+  }
+]
+```
+
+### `POST /active-checks/{id}/trigger`
+
+Trigger an active check to run immediately (bypasses scheduler).
+
+**Response** `200 OK`
+
+```json
+{ "status": "triggered" }
+```
+
+### `GET /hosts/{id}/active-checks`
+
+List all active checks associated with a specific host.
+
+**Response** `200 OK` — array of ActiveCheck objects.
+
+---
+
 ## Discovered Hosts
 
 Hosts found by providers that don't match any known host or alias.

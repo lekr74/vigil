@@ -23,7 +23,8 @@ Key concepts:
 - Prometheus metrics endpoint on a separate port
 - Forward-auth integration (Authentik / Authelia)
 - Sentinel agents for distributed active checks
-- Automatic housekeeping (audit log pruning, stale discovery cleanup)
+- **Active check plugins** — built-in HTTP, TCP, Ping, DNS, and TLS checks with condition expressions
+- Automatic housekeeping (audit log pruning, stale discovery cleanup, result retention)
 
 ## Quick Start
 
