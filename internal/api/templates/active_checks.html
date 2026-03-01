@@ -119,7 +119,7 @@
                 </select>
             </label>
             <label>Plugin Type
-                <select name="plugin_type" required>
+                <select name="plugin_type" required onchange="onPluginTypeChange(this)">
                     <option value="http">HTTP</option>
                     <option value="tcp">TCP</option>
                     <option value="ping">Ping</option>
@@ -127,11 +127,17 @@
                     <option value="tls">TLS</option>
                 </select>
             </label>
-            <label>Target <input type="text" name="target" required placeholder="e.g. https://api.example.com/health"></label>
-            <label>Check Interval <small>seconds</small> <input type="number" name="check_interval" value="300" min="10"></label>
-            <label>Timeout <small>seconds</small> <input type="number" name="timeout" value="10" min="1" max="120"></label>
-            <label>Conditions <small>expr syntax</small> <input type="text" name="conditions" placeholder='e.g. Status == 200 && ResponseTime < 500'></label>
-            <label>Config <small>JSON</small> <textarea name="config" placeholder='{"method":"GET"}'></textarea></label>
+            <label>Target <input type="text" name="target" required placeholder="https://example.com/health"></label>
+            <div class="grid">
+                <label>Check Interval <small>seconds</small> <input type="number" name="check_interval" value="300" min="10"></label>
+                <label>Timeout <small>seconds</small> <input type="number" name="timeout" value="10" min="1" max="120"></label>
+            </div>
+            <label>Conditions <small>expr syntax</small>
+                <textarea name="conditions" rows="2" placeholder="Status == 200 && ResponseTime < 500"></textarea>
+            </label>
+            <label>Config <small>JSON — auto-filled per plugin</small>
+                <textarea name="config" rows="5" id="ac-config-textarea"></textarea>
+            </label>
             <label><input type="checkbox" name="enabled" checked> Enabled</label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('add-ac-dialog')">Cancel</button>

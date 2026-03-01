@@ -512,6 +512,69 @@ async function dismissHost(id) {
 // Active Checks
 // ============================================================
 
+const _pluginDefaults = {};
+const _pluginPlaceholders = {
+    http: 'https://example.com/health',
+    tcp:  'host:port',
+    tls:  'host:443',
+    ping: 'hostname or IP',
+    dns:  'example.com',
+};
+const _pluginConditionHints = {
+    http: 'Status == 200 && ResponseTime < 500',
+    tcp:  'Connected == true && ResponseTime < 100',
+    tls:  'CertificateExpirationHours > 168',
+    ping: 'PacketLoss == 0 && Latency < 50',
+    dns:  'DNSRCode == "NOERROR"',
+};
+
+// Fetch default configs from API on first use
+async function ensurePluginDefaults() {
+    if (Object.keys(_pluginDefaults).length > 0) return;
+    try {
+        const plugins = await apiCall('GET', '/api/v1/active-checks/plugins');
+        for (const p of plugins) {
+            _pluginDefaults[p.type] = JSON.stringify(p.default_config, null, 2);
+        }
+    } catch (e) {
+        // Fallback defaults
+        _pluginDefaults.http = '{\n  "method": "GET"\n}';
+        _pluginDefaults.tcp = '{}';
+        _pluginDefaults.ping = '{\n  "count": 3\n}';
+        _pluginDefaults.dns = '{\n  "record_type": "A",\n  "resolver": "8.8.8.8:53"\n}';
+        _pluginDefaults.tls = '{\n  "warning_days": 30,\n  "critical_days": 7\n}';
+    }
+}
+
+async function onPluginTypeChange(select) {
+    const form = select.closest('form');
+    const pluginType = select.value;
+    await ensurePluginDefaults();
+
+    // Update target placeholder
+    const targetInput = form.querySelector('[name="target"]');
+    if (targetInput) targetInput.placeholder = _pluginPlaceholders[pluginType] || '';
+
+    // Update config with default
+    const configArea = form.querySelector('[name="config"]');
+    if (configArea) configArea.value = _pluginDefaults[pluginType] || '{}';
+
+    // Update conditions placeholder
+    const condArea = form.querySelector('[name="conditions"]');
+    if (condArea) condArea.placeholder = _pluginConditionHints[pluginType] || '';
+}
+
+// Initialize form when dialog opens
+const _origOpenDialog = openDialog;
+openDialog = function(id) {
+    _origOpenDialog(id);
+    if (id === 'add-ac-dialog') {
+        const dlg = document.getElementById(id);
+        const select = dlg.querySelector('[name="plugin_type"]');
+        if (select) onPluginTypeChange(select);
+    }
+};
+
 async function createActiveCheck(form) {
     const btn = form.querySelector('[type="submit"]');
     setLoading(btn, true);
@@ -519,10 +582,10 @@ async function createActiveCheck(form) {
         host_id: parseInt(form.host_id.value),
         service_id: parseInt(form.service_id.value),
         plugin_type: form.plugin_type.value,
-        target: form.target.value,
+        target: form.target.value.trim(),
         check_interval: parseInt(form.check_interval.value) || 300,
         timeout: parseInt(form.timeout.value) || 10,
-        conditions: form.conditions.value,
+        conditions: form.conditions.value.trim(),
         enabled: form.enabled.checked
     };
     const config = form.config.value.trim();
@@ -535,7 +598,7 @@ async function createActiveCheck(form) {
     try {
         await apiCall('POST', '/api/v1/active-checks', body);
         showToast('Active check created');
-        setTimeout(() => location.reload(), 500);
+        setTimeout(() => location.href = '/active-checks', 500);
     } catch (e) {
         showToast(e.message, 'error');
         setLoading(btn, false);
@@ -558,7 +621,7 @@ async function triggerActiveCheck(id, btn) {
     try {
         await apiCall('POST', `/api/v1/active-checks/${id}/trigger`);
         showToast('Check triggered');
-        setTimeout(() => location.reload(), 1000);
+        setTimeout(() => location.reload(), 1500);
     } catch (e) {
         showToast(e.message, 'error');
         btn.classList.remove('spin');
