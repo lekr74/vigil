@@ -87,7 +87,7 @@ func (p *PingPlugin) Execute(ctx context.Context, target string, rawConfig json.
 
 	stats := pinger.Statistics()
 
-	result.Latency = latency
+	result.Latency = stats.AvgRtt
 
 	packetLoss := stats.PacketLoss
 	avgLatency := int(stats.AvgRtt.Milliseconds())
@@ -95,6 +95,7 @@ func (p *PingPlugin) Execute(ctx context.Context, target string, rawConfig json.
 	result.Details["PacketLoss"] = packetLoss
 	result.Details["Latency"] = avgLatency
 	result.Details["ResponseTime"] = avgLatency
+	result.Details["TotalDuration"] = int(latency.Milliseconds())
 	result.Details["PacketsSent"] = stats.PacketsSent
 	result.Details["PacketsRecv"] = stats.PacketsRecv
 
