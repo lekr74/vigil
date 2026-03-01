@@ -239,8 +239,8 @@ func DeleteServiceGroup(db *sql.DB, id int64) error {
 
 func CreateServiceDefinition(db *sql.DB, s *ServiceDefinition) error {
 	result, err := db.Exec(
-		"INSERT INTO service_definitions (name, type, category, group_id, display_name, config, enabled, check_interval) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		s.Name, s.Type, s.Category, s.GroupID, s.DisplayName, s.Config, s.Enabled, s.CheckInterval,
+		"INSERT INTO service_definitions (name, type, category, group_id, display_name, config, enabled, mandatory, check_interval) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		s.Name, s.Type, s.Category, s.GroupID, s.DisplayName, s.Config, s.Enabled, s.Mandatory, s.CheckInterval,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
@@ -255,8 +255,8 @@ func CreateServiceDefinition(db *sql.DB, s *ServiceDefinition) error {
 func GetServiceDefinition(db *sql.DB, id int64) (*ServiceDefinition, error) {
 	s := &ServiceDefinition{}
 	err := db.QueryRow(
-		"SELECT id, name, type, category, group_id, display_name, config, enabled, check_interval, created_at FROM service_definitions WHERE id = ?", id,
-	).Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.CheckInterval, &s.CreatedAt)
+		"SELECT id, name, type, category, group_id, display_name, config, enabled, mandatory, check_interval, created_at FROM service_definitions WHERE id = ?", id,
+	).Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.Mandatory, &s.CheckInterval, &s.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -267,7 +267,7 @@ func GetServiceDefinition(db *sql.DB, id int64) (*ServiceDefinition, error) {
 }
 
 func ListServiceDefinitions(db *sql.DB, category string, groupID *int64) ([]ServiceDefinition, error) {
-	query := "SELECT id, name, type, category, group_id, display_name, config, enabled, check_interval, created_at FROM service_definitions"
+	query := "SELECT id, name, type, category, group_id, display_name, config, enabled, mandatory, check_interval, created_at FROM service_definitions"
 	var conditions []string
 	var args []any
 
@@ -293,7 +293,7 @@ func ListServiceDefinitions(db *sql.DB, category string, groupID *int64) ([]Serv
 	var services []ServiceDefinition
 	for rows.Next() {
 		var s ServiceDefinition
-		if err := rows.Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.CheckInterval, &s.CreatedAt); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.Mandatory, &s.CheckInterval, &s.CreatedAt); err != nil {
 			return nil, fmt.Errorf("db: scan service: %w", err)
 		}
 		services = append(services, s)
@@ -303,8 +303,8 @@ func ListServiceDefinitions(db *sql.DB, category string, groupID *int64) ([]Serv
 
 func UpdateServiceDefinition(db *sql.DB, s *ServiceDefinition) error {
 	result, err := db.Exec(
-		"UPDATE service_definitions SET name = ?, type = ?, category = ?, group_id = ?, display_name = ?, config = ?, enabled = ?, check_interval = ? WHERE id = ?",
-		s.Name, s.Type, s.Category, s.GroupID, s.DisplayName, s.Config, s.Enabled, s.CheckInterval, s.ID,
+		"UPDATE service_definitions SET name = ?, type = ?, category = ?, group_id = ?, display_name = ?, config = ?, enabled = ?, mandatory = ?, check_interval = ? WHERE id = ?",
+		s.Name, s.Type, s.Category, s.GroupID, s.DisplayName, s.Config, s.Enabled, s.Mandatory, s.CheckInterval, s.ID,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
@@ -384,6 +384,7 @@ func EnsureDefaultExpectations(db *sql.DB, hostID int64) error {
 		SELECT ?, sd.id, true
 		FROM service_definitions sd
 		WHERE sd.category = 'provider'
+		AND sd.mandatory = true
 		AND NOT EXISTS (
 			SELECT 1 FROM host_expectations he
 			WHERE he.host_id = ? AND he.service_id = sd.id
@@ -397,16 +398,23 @@ func EnsureDefaultExpectations(db *sql.DB, hostID int64) error {
 
 // EnsureDefaultExpectationsForService creates expected=true entries for a
 // provider service on all hosts where no expectation row exists yet.
+// EnsureDefaultExpectationsForService creates expected=true entries for a
+// mandatory provider service on all hosts where no expectation row exists yet.
+// Only applies if the service is mandatory.
 func EnsureDefaultExpectationsForService(db *sql.DB, serviceID int64) error {
 	_, err := db.Exec(`
 		INSERT INTO host_expectations (host_id, service_id, expected)
 		SELECT h.id, ?, true
 		FROM hosts h
-		WHERE NOT EXISTS (
+		WHERE EXISTS (
+			SELECT 1 FROM service_definitions sd
+			WHERE sd.id = ? AND sd.mandatory = true
+		)
+		AND NOT EXISTS (
 			SELECT 1 FROM host_expectations he
 			WHERE he.host_id = h.id AND he.service_id = ?
 		)
-	`, serviceID, serviceID)
+	`, serviceID, serviceID, serviceID)
 	if err != nil {
 		return fmt.Errorf("db: ensure default expectations for service: %w", err)
 	}
@@ -423,6 +431,7 @@ func EnsureAllDefaultExpectations(db *sql.DB) (int64, error) {
 		FROM hosts h
 		CROSS JOIN service_definitions sd
 		WHERE sd.category = 'provider'
+		AND sd.mandatory = true
 		AND NOT EXISTS (
 			SELECT 1 FROM host_expectations he
 			WHERE he.host_id = h.id AND he.service_id = sd.id
@@ -879,7 +888,7 @@ func FindHostByIdentifier(db *sql.DB, identifier string) (*Host, error) {
 
 func ListEnabledProviderServices(db *sql.DB) ([]ServiceDefinition, error) {
 	rows, err := db.Query(
-		"SELECT id, name, type, category, group_id, display_name, config, enabled, check_interval, created_at FROM service_definitions WHERE category = 'provider' AND enabled = true ORDER BY name",
+		"SELECT id, name, type, category, group_id, display_name, config, enabled, mandatory, check_interval, created_at FROM service_definitions WHERE category = 'provider' AND enabled = true ORDER BY name",
 	)
 	if err != nil {
 		return nil, fmt.Errorf("db: list enabled provider services: %w", err)
@@ -889,7 +898,7 @@ func ListEnabledProviderServices(db *sql.DB) ([]ServiceDefinition, error) {
 	var services []ServiceDefinition
 	for rows.Next() {
 		var s ServiceDefinition
-		if err := rows.Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.CheckInterval, &s.CreatedAt); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.Mandatory, &s.CheckInterval, &s.CreatedAt); err != nil {
 			return nil, fmt.Errorf("db: scan provider service: %w", err)
 		}
 		services = append(services, s)

@@ -363,6 +363,7 @@ async function createService(form) {
         check_interval: parseInt(form.check_interval.value) || 300,
         config: form.config.value.trim() || '',
         enabled: true,
+        mandatory: form.mandatory.checked,
     };
     const gid = form.group_id.value;
     if (gid) body.group_id = parseInt(gid);
@@ -387,6 +388,7 @@ async function updateService(id, form) {
         check_interval: parseInt(form.check_interval.value) || 300,
         config: form.config.value.trim() || '',
         enabled: form.enabled.checked,
+        mandatory: form.mandatory.checked,
     };
     const gid = form.group_id.value;
     if (gid) body.group_id = parseInt(gid);

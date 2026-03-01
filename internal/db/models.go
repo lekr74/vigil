@@ -32,6 +32,7 @@ type ServiceDefinition struct {
 	DisplayName   string    `json:"display_name,omitempty"`
 	Config        string    `json:"config,omitempty"`
 	Enabled       bool      `json:"enabled"`
+	Mandatory     bool      `json:"mandatory"`
 	CheckInterval int       `json:"check_interval"`
 	CreatedAt     time.Time `json:"created_at"`
 }

@@ -191,6 +191,14 @@ func applyMigrations(db *sql.DB) {
 		db.Exec(`CREATE INDEX IF NOT EXISTS idx_hosts_group ON hosts(group_id)`)
 		slog.Info("migration: added group_id to hosts")
 	}
+
+	// Add mandatory column to service_definitions if it doesn't exist (default true for backcompat)
+	count = 0
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('service_definitions') WHERE name = 'mandatory'`).Scan(&count)
+	if count == 0 {
+		db.Exec(`ALTER TABLE service_definitions ADD COLUMN mandatory BOOLEAN DEFAULT true`)
+		slog.Info("migration: added mandatory to service_definitions")
+	}
 }
 
 // OpenMemoryForTest opens an in-memory SQLite database and registers cleanup.

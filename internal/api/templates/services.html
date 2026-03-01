@@ -40,6 +40,7 @@
             <th>Category</th>
             <th>Group</th>
             <th>Interval</th>
+            <th>Mandatory</th>
             <th>Status</th>
             <th>Actions</th>
         </tr>
@@ -52,11 +53,12 @@
             <td>{{if eq .Category "provider"}}<span class="badge badge-info">provider</span>{{else if eq .Category "active"}}<span class="badge badge-warn">active</span>{{else}}<span class="badge badge-muted">passive</span>{{end}}</td>
             <td>{{if .GroupID}}Group #{{.GroupID}}{{else}}<span class="badge badge-muted">-</span>{{end}}</td>
             <td>{{.CheckInterval}}s</td>
+            <td>{{if .Mandatory}}<span class="badge badge-ok">&#x2713;</span>{{else}}<span class="badge badge-muted">-</span>{{end}}</td>
             <td>{{if .Enabled}}<span class="badge badge-ok">&#x2713; On</span>{{else}}<span class="badge badge-muted">Off</span>{{end}}</td>
             <td>
                 <div class="actions">
                     {{if eq .Category "provider"}}<button class="btn-icon-sm btn-icon-ok" title="Trigger scan" onclick="triggerCheck({{.ID}}, this)">&#x21bb;</button>{{end}}
-                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-service-dialog', {id: {{.ID}}, name: '{{.Name}}', type: '{{.Type}}', category: '{{.Category}}', display_name: '{{.DisplayName}}', check_interval: {{.CheckInterval}}, enabled: {{.Enabled}}, group_id: '{{if .GroupID}}{{.GroupID}}{{end}}'})">&#x270e;</button>
+                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-service-dialog', {id: {{.ID}}, name: '{{.Name}}', type: '{{.Type}}', category: '{{.Category}}', display_name: '{{.DisplayName}}', check_interval: {{.CheckInterval}}, enabled: {{.Enabled}}, mandatory: {{.Mandatory}}, group_id: '{{if .GroupID}}{{.GroupID}}{{end}}'})">&#x270e;</button>
                     <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete service {{.Name}}?', () => deleteService({{.ID}}))">&#x2715;</button>
                 </div>
             </td>
@@ -102,6 +104,7 @@
             </label>
             <label>Check Interval <small>seconds</small> <input type="number" name="check_interval" value="300" min="10"></label>
             <label>Config <small>JSON</small> <textarea name="config" placeholder='{"url": "...", "api_token": "..."}'></textarea></label>
+            <label><input type="checkbox" name="mandatory" checked> Mandatory <small>auto-expected on all hosts</small></label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('add-service-dialog')">Cancel</button>
                 <button type="submit">Create</button>
@@ -139,6 +142,7 @@
             </label>
             <label>Check Interval <small>seconds</small> <input type="number" name="check_interval" value="300" min="10"></label>
             <label>Config <small>JSON — leave empty to keep current</small> <textarea name="config" placeholder="Enter new config to replace existing"></textarea></label>
+            <label><input type="checkbox" name="mandatory" checked> Mandatory <small>auto-expected on all hosts</small></label>
             <label><input type="checkbox" name="enabled" checked> Enabled</label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('edit-service-dialog')">Cancel</button>
