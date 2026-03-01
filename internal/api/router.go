@@ -13,18 +13,44 @@ import (
 )
 
 type Server struct {
-	DB      *sql.DB
-	Config  *config.Config
-	Metrics *metrics.Metrics
-	Checker *checker.Checker
+	DB       *sql.DB
+	Config   *config.Config
+	Metrics  *metrics.Metrics
+	Checker  *checker.Checker
+	OIDCAuth *auth.OIDCAuth
 }
 
 func NewRouter(s *Server) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
-	r.Use(auth.Middleware(s.Config.Auth.HeaderUsername, s.Config.Auth.DevMode))
 
+	// Static files: always public
+	r.Handle("/static/*", http.FileServer(http.FS(staticFS)))
+
+	if s.OIDCAuth != nil {
+		// OIDC public routes
+		r.Get("/auth/login", s.OIDCAuth.HandleLogin)
+		r.Get("/auth/callback", s.OIDCAuth.HandleCallback)
+		r.Get("/auth/logout", s.OIDCAuth.HandleLogout)
+
+		// Everything else requires authentication
+		r.Group(func(r chi.Router) {
+			r.Use(s.OIDCAuth.Middleware)
+			registerProtectedRoutes(r, s)
+		})
+	} else {
+		// Dev mode
+		r.Group(func(r chi.Router) {
+			r.Use(auth.DevMiddleware)
+			registerProtectedRoutes(r, s)
+		})
+	}
+
+	return r
+}
+
+func registerProtectedRoutes(r chi.Router, s *Server) {
 	// API v1
 	r.Route("/api/v1", func(r chi.Router) {
 		// Hosts
@@ -93,6 +119,4 @@ func NewRouter(s *Server) http.Handler {
 
 	// Web UI
 	RegisterWebRoutes(r, s)
-
-	return r
 }

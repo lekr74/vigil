@@ -2,14 +2,38 @@ package auth
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
+
+	"github.com/asrinfopro/vigil/internal/config"
+	"github.com/asrinfopro/vigil/internal/crypto"
+	"github.com/coreos/go-oidc/v3/oidc"
+	"golang.org/x/oauth2"
 )
 
 type contextKey string
 
 const UsernameKey contextKey = "username"
 
+const (
+	sessionCookieName = "vigil_session"
+	stateCookieName   = "vigil_state"
+	sessionMaxAge     = 28800 // 8 hours
+)
+
+// SessionData is stored encrypted in the session cookie.
+type SessionData struct {
+	Username string   `json:"username"`
+	Email    string   `json:"email"`
+	Groups   []string `json:"groups"`
+}
+
+// Username extracts the username from the request context.
 func Username(ctx context.Context) string {
 	if v, ok := ctx.Value(UsernameKey).(string); ok {
 		return v
@@ -17,23 +41,260 @@ func Username(ctx context.Context) string {
 	return ""
 }
 
-func Middleware(headerUsername string, devMode bool) func(http.Handler) http.Handler {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			username := r.Header.Get(headerUsername)
+// OIDCAuth handles OAuth2/OIDC authentication with Authentik.
+type OIDCAuth struct {
+	oauth2Config oauth2.Config
+	verifier     *oidc.IDTokenVerifier
+	cookieSecret string // hex key for crypto.Encrypt/Decrypt
+	secure       bool   // true if redirect_url is https
+}
 
-			if username == "" && devMode {
-				username = "dev"
-			}
-
-			if username == "" {
-				slog.Warn("auth: no username header", "header", headerUsername, "remote", r.RemoteAddr)
-				http.Error(w, `{"error": "unauthorized"}`, http.StatusUnauthorized)
-				return
-			}
-
-			ctx := context.WithValue(r.Context(), UsernameKey, username)
-			next.ServeHTTP(w, r.WithContext(ctx))
-		})
+// NewOIDCAuth creates an OIDCAuth using OIDC discovery.
+func NewOIDCAuth(ctx context.Context, cfg config.OIDCConfig) (*OIDCAuth, error) {
+	if cfg.IssuerURL == "" || cfg.ClientID == "" || cfg.ClientSecret == "" {
+		return nil, fmt.Errorf("auth: oidc issuer_url, client_id, and client_secret are required")
 	}
+	if cfg.CookieSecret == "" {
+		return nil, fmt.Errorf("auth: oidc cookie_secret is required (generate with: openssl rand -hex 32)")
+	}
+
+	// Validate cookie_secret is valid hex of correct length
+	if _, err := hex.DecodeString(cfg.CookieSecret); err != nil || len(cfg.CookieSecret) != 64 {
+		return nil, fmt.Errorf("auth: cookie_secret must be 64 hex chars (32 bytes)")
+	}
+
+	provider, err := oidc.NewProvider(ctx, cfg.IssuerURL)
+	if err != nil {
+		return nil, fmt.Errorf("auth: OIDC discovery failed: %w", err)
+	}
+
+	oauth2Config := oauth2.Config{
+		ClientID:     cfg.ClientID,
+		ClientSecret: cfg.ClientSecret,
+		RedirectURL:  cfg.RedirectURL,
+		Endpoint:     provider.Endpoint(),
+		Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},
+	}
+
+	verifier := provider.Verifier(&oidc.Config{ClientID: cfg.ClientID})
+
+	return &OIDCAuth{
+		oauth2Config: oauth2Config,
+		verifier:     verifier,
+		cookieSecret: cfg.CookieSecret,
+		secure:       strings.HasPrefix(cfg.RedirectURL, "https://"),
+	}, nil
+}
+
+// HandleLogin redirects the user to the OIDC provider's authorization page.
+func (a *OIDCAuth) HandleLogin(w http.ResponseWriter, r *http.Request) {
+	state, err := randomHex(16)
+	if err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     stateCookieName,
+		Value:    state,
+		Path:     "/",
+		MaxAge:   300, // 5 minutes
+		HttpOnly: true,
+		Secure:   a.secure,
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	http.Redirect(w, r, a.oauth2Config.AuthCodeURL(state), http.StatusFound)
+}
+
+// HandleCallback handles the OIDC callback after user authenticates.
+func (a *OIDCAuth) HandleCallback(w http.ResponseWriter, r *http.Request) {
+	// Verify state
+	stateCookie, err := r.Cookie(stateCookieName)
+	if err != nil || stateCookie.Value == "" {
+		slog.Warn("auth: missing state cookie")
+		http.Error(w, "Invalid state", http.StatusBadRequest)
+		return
+	}
+
+	if r.URL.Query().Get("state") != stateCookie.Value {
+		slog.Warn("auth: state mismatch")
+		http.Error(w, "Invalid state", http.StatusBadRequest)
+		return
+	}
+
+	// Clear state cookie
+	http.SetCookie(w, &http.Cookie{
+		Name:     stateCookieName,
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   a.secure,
+	})
+
+	// Check for error from provider
+	if errParam := r.URL.Query().Get("error"); errParam != "" {
+		desc := r.URL.Query().Get("error_description")
+		slog.Warn("auth: provider returned error", "error", errParam, "description", desc)
+		http.Error(w, fmt.Sprintf("Authentication error: %s", errParam), http.StatusForbidden)
+		return
+	}
+
+	// Exchange code for tokens
+	code := r.URL.Query().Get("code")
+	if code == "" {
+		http.Error(w, "Missing code", http.StatusBadRequest)
+		return
+	}
+
+	oauth2Token, err := a.oauth2Config.Exchange(r.Context(), code)
+	if err != nil {
+		slog.Error("auth: token exchange failed", "error", err)
+		http.Error(w, "Authentication failed", http.StatusInternalServerError)
+		return
+	}
+
+	// Extract and verify ID token
+	rawIDToken, ok := oauth2Token.Extra("id_token").(string)
+	if !ok {
+		slog.Error("auth: no id_token in response")
+		http.Error(w, "Authentication failed", http.StatusInternalServerError)
+		return
+	}
+
+	idToken, err := a.verifier.Verify(r.Context(), rawIDToken)
+	if err != nil {
+		slog.Error("auth: ID token verification failed", "error", err)
+		http.Error(w, "Authentication failed", http.StatusInternalServerError)
+		return
+	}
+
+	// Extract claims
+	var claims struct {
+		PreferredUsername string   `json:"preferred_username"`
+		Email            string   `json:"email"`
+		Groups           []string `json:"groups"`
+	}
+	if err := idToken.Claims(&claims); err != nil {
+		slog.Error("auth: failed to extract claims", "error", err)
+		http.Error(w, "Authentication failed", http.StatusInternalServerError)
+		return
+	}
+
+	username := claims.PreferredUsername
+	if username == "" {
+		username = claims.Email
+	}
+	if username == "" {
+		slog.Error("auth: no username or email in claims")
+		http.Error(w, "Authentication failed: no username", http.StatusForbidden)
+		return
+	}
+
+	// Create session
+	session := SessionData{
+		Username: username,
+		Email:    claims.Email,
+		Groups:   claims.Groups,
+	}
+
+	sessionJSON, err := json.Marshal(session)
+	if err != nil {
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	encrypted, err := crypto.Encrypt(string(sessionJSON), a.cookieSecret)
+	if err != nil {
+		slog.Error("auth: failed to encrypt session", "error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookieName,
+		Value:    encrypted,
+		Path:     "/",
+		MaxAge:   sessionMaxAge,
+		HttpOnly: true,
+		Secure:   a.secure,
+		SameSite: http.SameSiteLaxMode,
+	})
+
+	slog.Info("auth: user logged in", "username", username)
+	http.Redirect(w, r, "/", http.StatusFound)
+}
+
+// HandleLogout clears the session cookie.
+func (a *OIDCAuth) HandleLogout(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookieName,
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   a.secure,
+	})
+	http.Redirect(w, r, "/auth/login", http.StatusFound)
+}
+
+// Middleware checks for a valid session cookie and injects the username into context.
+func (a *OIDCAuth) Middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cookie, err := r.Cookie(sessionCookieName)
+		if err != nil || cookie.Value == "" {
+			a.handleUnauthorized(w, r)
+			return
+		}
+
+		sessionJSON, err := crypto.Decrypt(cookie.Value, a.cookieSecret)
+		if err != nil {
+			slog.Warn("auth: invalid session cookie", "error", err)
+			// Clear the bad cookie
+			http.SetCookie(w, &http.Cookie{
+				Name:   sessionCookieName,
+				Value:  "",
+				Path:   "/",
+				MaxAge: -1,
+			})
+			a.handleUnauthorized(w, r)
+			return
+		}
+
+		var session SessionData
+		if err := json.Unmarshal([]byte(sessionJSON), &session); err != nil {
+			slog.Warn("auth: corrupt session data", "error", err)
+			a.handleUnauthorized(w, r)
+			return
+		}
+
+		ctx := context.WithValue(r.Context(), UsernameKey, session.Username)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func (a *OIDCAuth) handleUnauthorized(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		w.Header().Set("Content-Type", "application/json")
+		http.Error(w, `{"error": "unauthorized"}`, http.StatusUnauthorized)
+		return
+	}
+	http.Redirect(w, r, "/auth/login", http.StatusFound)
+}
+
+// DevMiddleware injects a dev username without any authentication.
+func DevMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), UsernameKey, "dev")
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func randomHex(n int) (string, error) {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
 }

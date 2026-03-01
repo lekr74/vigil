@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/asrinfopro/vigil/internal/api"
+	"github.com/asrinfopro/vigil/internal/auth"
 	"github.com/asrinfopro/vigil/internal/checker"
 	"github.com/asrinfopro/vigil/internal/config"
 	"github.com/asrinfopro/vigil/internal/crypto"
@@ -18,7 +19,7 @@ import (
 	"github.com/asrinfopro/vigil/internal/housekeeping"
 	"github.com/asrinfopro/vigil/internal/metrics"
 	_ "github.com/asrinfopro/vigil/internal/activechecks/plugins" // register active check plugins
-	_ "github.com/asrinfopro/vigil/internal/providers"          // register provider factories
+	_ "github.com/asrinfopro/vigil/internal/providers"            // register provider factories
 	"github.com/asrinfopro/vigil/internal/version"
 )
 
@@ -59,11 +60,26 @@ func main() {
 	// Start checker (provider scheduler)
 	chk := checker.New(database, m, cfg.EncryptionKey)
 
+	// Initialize OIDC auth (unless dev_mode)
+	var oidcAuth *auth.OIDCAuth
+	if !cfg.Auth.DevMode && cfg.Auth.OIDC.IssuerURL != "" {
+		var err error
+		oidcAuth, err = auth.NewOIDCAuth(context.Background(), cfg.Auth.OIDC)
+		if err != nil {
+			slog.Error("failed to initialize OIDC auth", "error", err)
+			os.Exit(1)
+		}
+		slog.Info("OIDC auth initialized", "issuer", cfg.Auth.OIDC.IssuerURL)
+	} else {
+		slog.Info("running in dev mode (no authentication)")
+	}
+
 	srv := &api.Server{
-		DB:      database,
-		Config:  cfg,
-		Metrics: m,
-		Checker: chk,
+		DB:       database,
+		Config:   cfg,
+		Metrics:  m,
+		Checker:  chk,
+		OIDCAuth: oidcAuth,
 	}
 
 	router := api.NewRouter(srv)

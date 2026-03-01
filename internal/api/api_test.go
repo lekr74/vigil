@@ -22,8 +22,7 @@ func setupTestServer(t *testing.T) (*httptest.Server, *Server) {
 
 	cfg := &config.Config{
 		Auth: config.AuthConfig{
-			HeaderUsername: "X-Test-User",
-			DevMode:        true,
+			DevMode: true,
 		},
 	}
 
@@ -409,34 +408,25 @@ func TestAPIAuthDevMode(t *testing.T) {
 	}
 }
 
-func TestAPIAuthRequired(t *testing.T) {
+func TestAPIDevModeInjectsUsername(t *testing.T) {
 	database, _ := db.OpenMemory()
 	defer database.Close()
 
 	cfg := &config.Config{
 		Auth: config.AuthConfig{
-			HeaderUsername: "X-Test-User",
-			DevMode:        false,
+			DevMode: true,
 		},
 	}
 
+	// OIDCAuth nil + DevMode = dev middleware (username="dev")
 	srv := &Server{DB: database, Config: cfg}
 	router := NewRouter(srv)
 	ts := httptest.NewServer(router)
 	defer ts.Close()
 
-	// Without auth header
 	resp, _ := http.Get(ts.URL + "/api/v1/hosts")
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Errorf("no auth: status = %d, want %d", resp.StatusCode, http.StatusUnauthorized)
-	}
-
-	// With auth header
-	req, _ := http.NewRequest("GET", ts.URL+"/api/v1/hosts", nil)
-	req.Header.Set("X-Test-User", "testuser")
-	resp, _ = http.DefaultClient.Do(req)
 	if resp.StatusCode != http.StatusOK {
-		t.Errorf("with auth: status = %d, want %d", resp.StatusCode, http.StatusOK)
+		t.Errorf("dev mode: status = %d, want %d", resp.StatusCode, http.StatusOK)
 	}
 }
 

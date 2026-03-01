@@ -21,7 +21,7 @@
                 <a href="/discovered" {{if eq .CurrentPath "/discovered"}}class="active"{{end}}>Discovered</a>
                 <a href="/active-checks" {{if hasPrefix .CurrentPath "/active-checks"}}class="active"{{end}}>Active Checks</a>
             </div>
-            <span class="nav-user">{{.Username}}</span>
+            <span class="nav-user">{{.Username}} <a href="/auth/logout" class="logout-link" title="Logout">&#x2197;</a></span>
         </div>
     </nav>
     <main class="container">

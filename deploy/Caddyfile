@@ -4,32 +4,10 @@ vigil.support123.fr {
         resolvers 1.1.1.1 8.8.8.8
     }
 
-    # Authentik outpost endpoints (login redirect, callback, etc.)
-    # Must be BEFORE forward_auth to avoid redirect loop
-    @outpost path /outpost.goauthentik.io/*
-    handle @outpost {
-        reverse_proxy http://23.138.204.148:9000 {
-            header_up Host {http.request.host}
-            header_up X-Original-URL {scheme}://{host}{uri}
-        }
-    }
+    reverse_proxy 127.0.0.1:8080
 
-    # Everything else requires authentication
-    handle {
-        # Authentik forward auth (internal outpost address)
-        forward_auth http://23.138.204.148:9000 {
-            uri /outpost.goauthentik.io/auth/caddy
-            copy_headers X-authentik-username X-authentik-groups X-authentik-email X-authentik-name X-authentik-uid
-            trusted_proxies private_ranges
-        }
-
-        # Prometheus metrics
-        handle /metrics* {
-            reverse_proxy 127.0.0.1:9101
-        }
-
-        # Vigil app
-        reverse_proxy 127.0.0.1:8080
+    handle /metrics* {
+        reverse_proxy 127.0.0.1:9101
     }
 
     log {

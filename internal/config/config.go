@@ -26,10 +26,16 @@ type DatabaseConfig struct {
 }
 
 type AuthConfig struct {
-	HeaderUsername string `yaml:"header_username"`
-	HeaderEmail    string `yaml:"header_email"`
-	HeaderGroups   string `yaml:"header_groups"`
-	DevMode        bool   `yaml:"dev_mode"`
+	OIDC    OIDCConfig `yaml:"oidc"`
+	DevMode bool       `yaml:"dev_mode"`
+}
+
+type OIDCConfig struct {
+	IssuerURL    string `yaml:"issuer_url"`
+	ClientID     string `yaml:"client_id"`
+	ClientSecret string `yaml:"client_secret"`
+	RedirectURL  string `yaml:"redirect_url"`
+	CookieSecret string `yaml:"cookie_secret"` // 64 hex chars (32 bytes)
 }
 
 type GrafanaConfig struct {
@@ -58,11 +64,7 @@ func Load(path string) (*Config, error) {
 		Database: DatabaseConfig{
 			Path: "/var/lib/vigil/vigil.db",
 		},
-		Auth: AuthConfig{
-			HeaderUsername: "X-authentik-username",
-			HeaderEmail:    "X-authentik-email",
-			HeaderGroups:   "X-authentik-groups",
-		},
+		Auth: AuthConfig{},
 		Housekeeping: HousekeepingConfig{
 			AuditRetentionDays: 90,
 			PruneInterval:      3600,

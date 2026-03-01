@@ -6,10 +6,13 @@ database:
   path: "./vigil.db"
 
 auth:
-  header_username: "X-authentik-username"
-  header_email: "X-authentik-email"
-  header_groups: "X-authentik-groups"
   dev_mode: false
+  oidc:
+    issuer_url: "https://authentik.example.com/application/o/vigil/"
+    client_id: ""
+    client_secret: ""
+    redirect_url: "https://vigil.example.com/auth/callback"
+    cookie_secret: ""  # 64 hex chars (32 bytes) — generate with: openssl rand -hex 32
 
 grafana:
   public_dashboard_url: "https://grafana.example.com/public-dashboards/abc123def456"

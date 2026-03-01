@@ -37,7 +37,8 @@ build:
 
 # ── Deploy (main only) ────────────────────────────────
 # Requires CI/CD variables:
-#   SSH_PRIVATE_KEY, DEPLOY_HOST, DEPLOY_USER, CLOUDFLARE_API_TOKEN
+#   SSH_PRIVATE_KEY, DEPLOY_HOST, DEPLOY_USER, CLOUDFLARE_API_TOKEN,
+#   OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_COOKIE_SECRET
 deploy:
   stage: deploy
   image: alpine:latest
@@ -49,6 +50,9 @@ deploy:
     - ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
   script:
     - export CLOUDFLARE_API_TOKEN="$CLOUDFLARE_API_TOKEN"
+    - export OIDC_CLIENT_ID="$OIDC_CLIENT_ID"
+    - export OIDC_CLIENT_SECRET="$OIDC_CLIENT_SECRET"
+    - export OIDC_COOKIE_SECRET="$OIDC_COOKIE_SECRET"
     - ansible-playbook -i deploy/inventory.yml deploy/playbook.yml
   needs:
     - build
