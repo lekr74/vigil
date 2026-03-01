@@ -173,7 +173,7 @@
         line: '  metrics_listen: "127.0.0.1:9101"'
       notify: Restart vigil
 
-    - name: Remove old auth config lines
+    - name: Remove old standalone auth block (replaced by ANSIBLE MANAGED block)
       lineinfile:
         path: /etc/vigil/config.yaml
         regexp: "{{ item }}"
@@ -182,7 +182,7 @@
         - '^\s*header_username:'
         - '^\s*header_email:'
         - '^\s*header_groups:'
-      notify: Restart vigil
+        - '^auth:\s*$'
 
     - name: Configure OIDC authentication
       blockinfile:
