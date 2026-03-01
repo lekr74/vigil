@@ -4,6 +4,13 @@ vigil.support123.fr {
         resolvers 1.1.1.1 8.8.8.8
     }
 
+    # Authentik outpost endpoints (login redirect, callback, etc.)
+    handle /outpost.goauthentik.io/* {
+        reverse_proxy authentik.support123.fr {
+            header_up Host {http.reverse_proxy.upstream.hostport}
+        }
+    }
+
     # Authentik forward auth
     forward_auth authentik.support123.fr {
         uri /outpost.goauthentik.io/auth/caddy
