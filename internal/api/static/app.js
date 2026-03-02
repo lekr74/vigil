@@ -614,6 +614,43 @@ async function deleteActiveCheck(id) {
     }
 }
 
+// ============================================================
+// API Tokens
+// ============================================================
+
+async function createAPIToken(form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
+    const body = { name: form.name.value.trim() };
+    const expiresAt = form.expires_at.value;
+    if (expiresAt) body.expires_at = expiresAt + 'T23:59:59Z';
+    try {
+        const data = await apiCall('POST', '/api/v1/tokens', body);
+        closeDialog('add-token-dialog');
+        const dlg = document.getElementById('api-token-dialog');
+        if (dlg) {
+            document.getElementById('api-token-value').textContent = data.token;
+            dlg.showModal();
+        } else {
+            showToast('Token created');
+            location.reload();
+        }
+    } catch (e) {
+        showToast(e.message, 'error');
+        setLoading(btn, false);
+    }
+}
+
+async function deleteAPIToken(id) {
+    try {
+        await apiCall('DELETE', `/api/v1/tokens/${id}`);
+        showToast('Token revoked');
+        setTimeout(() => location.reload(), 500);
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
 async function triggerActiveCheck(id, btn) {
     btn.classList.add('spin');
     btn.disabled = true;

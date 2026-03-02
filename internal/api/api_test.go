@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -476,5 +477,135 @@ func TestWebDiscovered(t *testing.T) {
 	resp, _ := http.Get(ts.URL + "/discovered")
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("discovered page status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}
+
+func TestWebTokens(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := http.Get(ts.URL + "/tokens")
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("tokens page status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}
+
+// ============================================================
+// API TOKENS
+// ============================================================
+
+func TestAPICreateToken(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, err := doJSON("POST", ts.URL+"/api/v1/tokens", map[string]any{
+		"name": "my-cli-token",
+	})
+	if err != nil {
+		t.Fatalf("request failed: %v", err)
+	}
+	if resp.StatusCode != http.StatusCreated {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusCreated)
+	}
+
+	var result map[string]any
+	decodeJSON(resp, &result)
+	token, ok := result["token"].(string)
+	if !ok || token == "" {
+		t.Error("expected token in response")
+	}
+	if len(token) < 10 || token[:6] != "vigil_" {
+		t.Errorf("token should start with vigil_, got %q", token[:10])
+	}
+}
+
+func TestAPICreateTokenMissingName(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := doJSON("POST", ts.URL+"/api/v1/tokens", map[string]any{})
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusBadRequest)
+	}
+}
+
+func TestAPIListTokens(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	doJSON("POST", ts.URL+"/api/v1/tokens", map[string]any{"name": "token-1"})
+	doJSON("POST", ts.URL+"/api/v1/tokens", map[string]any{"name": "token-2"})
+
+	resp, _ := http.Get(ts.URL + "/api/v1/tokens")
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+
+	var tokens []map[string]any
+	decodeJSON(resp, &tokens)
+	if len(tokens) != 2 {
+		t.Errorf("got %d tokens, want 2", len(tokens))
+	}
+	// Ensure token hash is not returned
+	for _, tok := range tokens {
+		if tok["token"] != nil {
+			t.Error("token hash should not be returned in list")
+		}
+	}
+}
+
+func TestAPIDeleteToken(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	resp, _ := doJSON("POST", ts.URL+"/api/v1/tokens", map[string]any{"name": "to-delete"})
+	var created map[string]any
+	decodeJSON(resp, &created)
+	id := int(created["id"].(float64))
+
+	resp, _ = doJSON("DELETE", ts.URL+fmt.Sprintf("/api/v1/tokens/%d", id), nil)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusNoContent)
+	}
+
+	// Verify token is gone
+	resp, _ = http.Get(ts.URL + "/api/v1/tokens")
+	var tokens []map[string]any
+	decodeJSON(resp, &tokens)
+	if len(tokens) != 0 {
+		t.Errorf("got %d tokens after delete, want 0", len(tokens))
+	}
+}
+
+func TestAPITokenAuth(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	// Create token
+	resp, _ := doJSON("POST", ts.URL+"/api/v1/tokens", map[string]any{"name": "auth-test"})
+	var created map[string]any
+	decodeJSON(resp, &created)
+	token := created["token"].(string)
+
+	// Use token to access API
+	req, _ := http.NewRequest("GET", ts.URL+"/api/v1/version", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("request failed: %v", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}
+
+func TestAPITokenAuthInvalid(t *testing.T) {
+	ts, _ := setupTestServer(t)
+
+	// Dev mode doesn't have OIDC middleware, so invalid bearer is ignored
+	// and falls through to dev middleware. Test just confirms no crash.
+	req, _ := http.NewRequest("GET", ts.URL+"/api/v1/version", nil)
+	req.Header.Set("Authorization", "Bearer invalid_token_here")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("request failed: %v", err)
+	}
+	// In dev mode, should still work (dev middleware takes over)
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusOK)
 	}
 }

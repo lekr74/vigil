@@ -69,6 +69,7 @@ func main() {
 			slog.Error("failed to initialize OIDC auth", "error", err)
 			os.Exit(1)
 		}
+		oidcAuth.DB = database
 		slog.Info("OIDC auth initialized", "issuer", cfg.Auth.OIDC.IssuerURL)
 	} else {
 		slog.Info("running in dev mode (no authentication)")

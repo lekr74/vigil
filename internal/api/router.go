@@ -107,6 +107,11 @@ func registerProtectedRoutes(r chi.Router, s *Server) {
 		r.Put("/sentinels/{id}", s.UpdateSentinel)
 		r.Delete("/sentinels/{id}", s.DeleteSentinel)
 
+		// API tokens
+		r.Get("/tokens", s.ListMyTokens)
+		r.Post("/tokens", s.CreateToken)
+		r.Delete("/tokens/{id}", s.DeleteToken)
+
 		// Discovered hosts
 		r.Get("/discovered", s.ListDiscovered)
 		r.Post("/discovered/{id}/adopt", s.AdoptDiscovered)

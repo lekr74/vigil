@@ -279,6 +279,21 @@ func applyMigrations(db *sql.DB) {
 		slog.Info("migration: active_check_results rebuilt successfully")
 	}
 
+	// Create api_tokens table
+	db.Exec(`CREATE TABLE IF NOT EXISTS api_tokens (
+		id          INTEGER PRIMARY KEY AUTOINCREMENT,
+		name        TEXT NOT NULL,
+		token_hash  TEXT NOT NULL UNIQUE,
+		username    TEXT NOT NULL,
+		enabled     BOOLEAN DEFAULT true,
+		last_used   TIMESTAMP,
+		created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+		expires_at  TIMESTAMP
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_api_tokens_hash ON api_tokens(token_hash)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_api_tokens_username ON api_tokens(username)`)
+	slog.Info("migration: ensured api_tokens table")
+
 	// Create active_check_results table
 	db.Exec(`CREATE TABLE IF NOT EXISTS active_check_results (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -692,3 +692,141 @@ func TestMarkHostsAbsentForService(t *testing.T) {
 		t.Error("h1 should be absent after mark-all")
 	}
 }
+
+// ============================================================
+// API TOKENS
+// ============================================================
+
+func TestCreateAndGetAPIToken(t *testing.T) {
+	db := setupTestDB(t)
+
+	id, err := CreateAPIToken(db, "my-token", "abc123hash", "testuser", nil)
+	if err != nil {
+		t.Fatalf("CreateAPIToken failed: %v", err)
+	}
+	if id == 0 {
+		t.Error("expected non-zero ID")
+	}
+
+	token, err := GetAPITokenByHash(db, "abc123hash")
+	if err != nil {
+		t.Fatalf("GetAPITokenByHash failed: %v", err)
+	}
+	if token == nil {
+		t.Fatal("expected token, got nil")
+	}
+	if token.Name != "my-token" {
+		t.Errorf("name = %s, want my-token", token.Name)
+	}
+	if token.Username != "testuser" {
+		t.Errorf("username = %s, want testuser", token.Username)
+	}
+}
+
+func TestGetAPITokenByHash_NotFound(t *testing.T) {
+	db := setupTestDB(t)
+
+	token, err := GetAPITokenByHash(db, "nonexistent")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if token != nil {
+		t.Error("expected nil for nonexistent hash")
+	}
+}
+
+func TestGetAPITokenByHash_Expired(t *testing.T) {
+	db := setupTestDB(t)
+
+	past := time.Now().Add(-1 * time.Hour)
+	CreateAPIToken(db, "expired-token", "expiredhash", "user", &past)
+
+	token, err := GetAPITokenByHash(db, "expiredhash")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if token != nil {
+		t.Error("expected nil for expired token")
+	}
+}
+
+func TestGetAPITokenByHash_Disabled(t *testing.T) {
+	db := setupTestDB(t)
+
+	CreateAPIToken(db, "disabled-token", "disabledhash", "user", nil)
+	db.Exec("UPDATE api_tokens SET enabled = false WHERE token_hash = 'disabledhash'")
+
+	token, err := GetAPITokenByHash(db, "disabledhash")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if token != nil {
+		t.Error("expected nil for disabled token")
+	}
+}
+
+func TestListAPITokens(t *testing.T) {
+	db := setupTestDB(t)
+
+	CreateAPIToken(db, "token-1", "hash1", "alice", nil)
+	CreateAPIToken(db, "token-2", "hash2", "alice", nil)
+	CreateAPIToken(db, "token-3", "hash3", "bob", nil)
+
+	tokens, err := ListAPITokens(db, "alice")
+	if err != nil {
+		t.Fatalf("ListAPITokens failed: %v", err)
+	}
+	if len(tokens) != 2 {
+		t.Errorf("got %d tokens for alice, want 2", len(tokens))
+	}
+
+	tokens, err = ListAPITokens(db, "bob")
+	if err != nil {
+		t.Fatalf("ListAPITokens failed: %v", err)
+	}
+	if len(tokens) != 1 {
+		t.Errorf("got %d tokens for bob, want 1", len(tokens))
+	}
+}
+
+func TestDeleteAPIToken(t *testing.T) {
+	db := setupTestDB(t)
+
+	id, _ := CreateAPIToken(db, "to-delete", "deletehash", "alice", nil)
+
+	// Wrong user
+	err := DeleteAPIToken(db, id, "bob")
+	if err == nil || err.Error() != "not found" {
+		t.Errorf("expected 'not found' for wrong user, got %v", err)
+	}
+
+	// Correct user
+	err = DeleteAPIToken(db, id, "alice")
+	if err != nil {
+		t.Fatalf("DeleteAPIToken failed: %v", err)
+	}
+
+	token, _ := GetAPITokenByHash(db, "deletehash")
+	if token != nil {
+		t.Error("expected nil after delete")
+	}
+}
+
+func TestUpdateAPITokenLastUsed(t *testing.T) {
+	db := setupTestDB(t)
+
+	id, _ := CreateAPIToken(db, "used-token", "usedhash", "user", nil)
+
+	err := UpdateAPITokenLastUsed(db, id)
+	if err != nil {
+		t.Fatalf("UpdateAPITokenLastUsed failed: %v", err)
+	}
+
+	token, _ := GetAPITokenByHash(db, "usedhash")
+	if token == nil {
+		t.Fatal("expected token, got nil")
+	}
+	if token.LastUsed == nil {
+		t.Error("expected last_used to be set")
+	}
+}

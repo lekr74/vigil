@@ -1306,3 +1306,75 @@ func PurgeOldActiveCheckResults(db *sql.DB, days, batchSize int) (int64, error) 
 	}
 	return totalDeleted, nil
 }
+
+// ---------------------------------------------------------------------------
+// API Tokens
+// ---------------------------------------------------------------------------
+
+func CreateAPIToken(database *sql.DB, name, tokenHash, username string, expiresAt *time.Time) (int64, error) {
+	result, err := database.Exec(
+		`INSERT INTO api_tokens (name, token_hash, username, expires_at) VALUES (?, ?, ?, ?)`,
+		name, tokenHash, username, expiresAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.LastInsertId()
+}
+
+func ListAPITokens(database *sql.DB, username string) ([]APIToken, error) {
+	rows, err := database.Query(
+		`SELECT id, name, username, enabled, last_used, created_at, expires_at
+		 FROM api_tokens WHERE username = ? ORDER BY created_at DESC`, username,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var tokens []APIToken
+	for rows.Next() {
+		var t APIToken
+		if err := rows.Scan(&t.ID, &t.Name, &t.Username, &t.Enabled, &t.LastUsed, &t.CreatedAt, &t.ExpiresAt); err != nil {
+			return nil, err
+		}
+		tokens = append(tokens, t)
+	}
+	return tokens, nil
+}
+
+func GetAPITokenByHash(database *sql.DB, tokenHash string) (*APIToken, error) {
+	var t APIToken
+	err := database.QueryRow(
+		`SELECT id, name, username, enabled, last_used, created_at, expires_at
+		 FROM api_tokens WHERE token_hash = ? AND enabled = true`, tokenHash,
+	).Scan(&t.ID, &t.Name, &t.Username, &t.Enabled, &t.LastUsed, &t.CreatedAt, &t.ExpiresAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	// Check expiration
+	if t.ExpiresAt != nil && t.ExpiresAt.Before(time.Now()) {
+		return nil, nil
+	}
+	return &t, nil
+}
+
+func UpdateAPITokenLastUsed(database *sql.DB, id int64) error {
+	_, err := database.Exec(`UPDATE api_tokens SET last_used = ? WHERE id = ?`, time.Now(), id)
+	return err
+}
+
+func DeleteAPIToken(database *sql.DB, id int64, username string) error {
+	result, err := database.Exec(`DELETE FROM api_tokens WHERE id = ? AND username = ?`, id, username)
+	if err != nil {
+		return err
+	}
+	n, _ := result.RowsAffected()
+	if n == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}

@@ -1,0 +1,113 @@
+package api
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/asrinfopro/vigil/internal/auth"
+	"github.com/asrinfopro/vigil/internal/db"
+)
+
+func (s *Server) CreateToken(w http.ResponseWriter, r *http.Request) {
+	username := auth.Username(r.Context())
+
+	var body struct {
+		Name      string  `json:"name"`
+		ExpiresAt *string `json:"expires_at,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	if body.Name == "" {
+		writeError(w, http.StatusBadRequest, "name is required")
+		return
+	}
+
+	var expiresAt *time.Time
+	if body.ExpiresAt != nil && *body.ExpiresAt != "" {
+		t, err := time.Parse(time.RFC3339, *body.ExpiresAt)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "expires_at must be RFC3339 format")
+			return
+		}
+		if t.Before(time.Now()) {
+			writeError(w, http.StatusBadRequest, "expires_at must be in the future")
+			return
+		}
+		expiresAt = &t
+	}
+
+	// Generate random token: vigil_ + 32 random bytes hex = 70 chars
+	rawBytes := make([]byte, 32)
+	if _, err := rand.Read(rawBytes); err != nil {
+		slog.Error("failed to generate token", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	token := "vigil_" + hex.EncodeToString(rawBytes)
+
+	// Hash for storage
+	hash := sha256.Sum256([]byte(token))
+	tokenHash := hex.EncodeToString(hash[:])
+
+	id, err := db.CreateAPIToken(s.DB, body.Name, tokenHash, username, expiresAt)
+	if err != nil {
+		slog.Error("failed to create API token", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	s.audit(r, "create_api_token", body.Name, fmt.Sprintf("id=%d", id))
+
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"id":    id,
+		"name":  body.Name,
+		"token": token,
+	})
+}
+
+func (s *Server) ListMyTokens(w http.ResponseWriter, r *http.Request) {
+	username := auth.Username(r.Context())
+
+	tokens, err := db.ListAPITokens(s.DB, username)
+	if err != nil {
+		slog.Error("failed to list API tokens", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if tokens == nil {
+		tokens = []db.APIToken{}
+	}
+
+	writeJSON(w, http.StatusOK, tokens)
+}
+
+func (s *Server) DeleteToken(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+
+	username := auth.Username(r.Context())
+
+	if err := db.DeleteAPIToken(s.DB, id, username); err != nil {
+		if err.Error() == "not found" {
+			writeError(w, http.StatusNotFound, "token not found")
+			return
+		}
+		slog.Error("failed to delete API token", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	s.audit(r, "delete_api_token", "", fmt.Sprintf("id=%d", id))
+	w.WriteHeader(http.StatusNoContent)
+}

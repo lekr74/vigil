@@ -106,6 +106,16 @@ type AuditLogEntry struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+type APIToken struct {
+	ID        int64      `json:"id"`
+	Name      string     `json:"name"`
+	Username  string     `json:"username"`
+	Enabled   bool       `json:"enabled"`
+	LastUsed  *time.Time `json:"last_used,omitempty"`
+	CreatedAt time.Time  `json:"created_at"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+}
+
 type ActiveCheck struct {
 	ID            int64           `json:"id"`
 	HostID        int64           `json:"host_id"`

@@ -46,6 +46,7 @@ func init() {
 		"discovered.html",
 		"active_checks.html",
 		"active_check_detail.html",
+		"tokens.html",
 	}
 	for _, page := range pages {
 		tmplMap[page] = template.Must(
@@ -87,6 +88,7 @@ func RegisterWebRoutes(r chi.Router, s *Server) {
 	r.Get("/discovered", s.webDiscovered)
 	r.Get("/active-checks", s.webActiveChecks)
 	r.Get("/active-checks/{id}", s.webActiveCheckDetail)
+	r.Get("/tokens", s.webTokens)
 }
 
 type pageData struct {
@@ -510,4 +512,24 @@ func (s *Server) webActiveCheckDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	renderTemplate(w, "active_check_detail.html", s.newPageData(r, "Active Check", data))
+}
+
+func (s *Server) webTokens(w http.ResponseWriter, r *http.Request) {
+	username := auth.Username(r.Context())
+
+	tokens, err := db.ListAPITokens(s.DB, username)
+	if err != nil {
+		slog.Error("web: failed to list tokens", "error", err)
+		http.Error(w, "Internal Server Error", 500)
+		return
+	}
+	if tokens == nil {
+		tokens = []db.APIToken{}
+	}
+
+	data := map[string]any{
+		"Tokens": tokens,
+	}
+
+	renderTemplate(w, "tokens.html", s.newPageData(r, "API Tokens", data))
 }

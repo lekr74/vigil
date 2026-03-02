@@ -3,6 +3,8 @@ package auth
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/asrinfopro/vigil/internal/config"
 	"github.com/asrinfopro/vigil/internal/crypto"
+	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 )
@@ -45,8 +48,9 @@ func Username(ctx context.Context) string {
 type OIDCAuth struct {
 	oauth2Config oauth2.Config
 	verifier     *oidc.IDTokenVerifier
-	cookieSecret string // hex key for crypto.Encrypt/Decrypt
-	secure       bool   // true if redirect_url is https
+	cookieSecret string   // hex key for crypto.Encrypt/Decrypt
+	secure       bool     // true if redirect_url is https
+	DB           *sql.DB  // for API token lookup
 }
 
 // NewOIDCAuth creates an OIDCAuth using OIDC discovery.
@@ -239,9 +243,27 @@ func (a *OIDCAuth) HandleLogout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/auth/login", http.StatusFound)
 }
 
-// Middleware checks for a valid session cookie and injects the username into context.
+// Middleware checks for a valid Bearer token or session cookie and injects the username into context.
 func (a *OIDCAuth) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Check Bearer token first (for API clients)
+		if authHeader := r.Header.Get("Authorization"); strings.HasPrefix(authHeader, "Bearer ") {
+			token := strings.TrimPrefix(authHeader, "Bearer ")
+			hash := sha256Hex(token)
+			apiToken, err := db.GetAPITokenByHash(a.DB, hash)
+			if err != nil || apiToken == nil {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusUnauthorized)
+				w.Write([]byte(`{"error": "invalid token"}`))
+				return
+			}
+			go db.UpdateAPITokenLastUsed(a.DB, apiToken.ID)
+			ctx := context.WithValue(r.Context(), UsernameKey, apiToken.Username)
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
+
+		// Fall back to session cookie
 		cookie, err := r.Cookie(sessionCookieName)
 		if err != nil || cookie.Value == "" {
 			a.handleUnauthorized(w, r)
@@ -297,4 +319,9 @@ func randomHex(n int) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
+}
+
+func sha256Hex(s string) string {
+	h := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(h[:])
 }
