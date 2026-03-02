@@ -77,7 +77,9 @@ type Sentinel struct {
 	Name        string     `json:"name"`
 	DisplayName string     `json:"display_name,omitempty"`
 	Location    string     `json:"location,omitempty"`
+	IP          string     `json:"ip,omitempty"`
 	AuthToken   string     `json:"-"`
+	Username    string     `json:"username,omitempty"`
 	LastSeen    *time.Time `json:"last_seen,omitempty"`
 	Enabled     bool       `json:"enabled"`
 	CreatedAt   time.Time  `json:"created_at"`
@@ -135,10 +137,16 @@ type ActiveCheck struct {
 type ActiveCheckResult struct {
 	ID            int64           `json:"id"`
 	CheckID       int64           `json:"check_id"`
+	SentinelID    *int64          `json:"sentinel_id,omitempty"`
 	Timestamp     time.Time       `json:"timestamp"`
 	Status        string          `json:"status"`
 	LatencyMs     *int            `json:"latency_ms"`
 	Message       string          `json:"message"`
 	Details       json.RawMessage `json:"details,omitempty"`
 	ConditionsMet *bool           `json:"conditions_met"`
+}
+
+type SentinelExclusion struct {
+	SentinelID int64 `json:"sentinel_id"`
+	CheckID    int64 `json:"check_id"`
 }

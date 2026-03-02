@@ -284,11 +284,11 @@ func TestAPICRUDSentinel(t *testing.T) {
 		t.Errorf("create status = %d, want %d", resp.StatusCode, http.StatusCreated)
 	}
 
-	// Verify token is returned
 	var result map[string]any
 	decodeJSON(resp, &result)
-	if result["auth_token"] == nil || result["auth_token"] == "" {
-		t.Error("expected auth_token in response")
+	// Username should be set (dev mode = "dev")
+	if result["username"] == nil || result["username"] == "" {
+		t.Error("expected username in response")
 	}
 
 	resp, _ = http.Get(ts.URL + "/api/v1/sentinels")
@@ -607,5 +607,151 @@ func TestAPITokenAuthInvalid(t *testing.T) {
 	// In dev mode, should still work (dev middleware takes over)
 	if resp.StatusCode != http.StatusOK {
 		t.Errorf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+}
+
+// ============================================================
+// SENTINEL CONFIG & RESULTS API
+// ============================================================
+
+func TestGetSentinelConfig(t *testing.T) {
+	ts, srv := setupTestServer(t)
+
+	// Create a sentinel (username will be "dev" in dev mode)
+	resp, _ := doJSON("POST", ts.URL+"/api/v1/sentinels", map[string]any{
+		"name": "config-test", "location": "Test",
+	})
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("create sentinel status = %d", resp.StatusCode)
+	}
+
+	// Create host + active check directly via DB (plugins not registered in test)
+	h := &db.Host{Hostname: "cfg-host"}
+	db.CreateHost(srv.DB, h)
+	ac := &db.ActiveCheck{HostID: h.ID, PluginType: "http", Target: "https://example.com", Config: []byte("{}"), CheckInterval: 60, Timeout: 10, Enabled: true}
+	db.CreateActiveCheck(srv.DB, ac)
+
+	// Fetch config
+	resp, _ = http.Get(ts.URL + "/api/v1/sentinel/config?name=config-test")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("get config status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+
+	var configResp map[string]any
+	decodeJSON(resp, &configResp)
+	checks, ok := configResp["checks"].([]any)
+	if !ok || len(checks) != 1 {
+		t.Errorf("expected 1 check, got %v", configResp["checks"])
+	}
+
+	// Missing name param
+	resp, _ = http.Get(ts.URL + "/api/v1/sentinel/config")
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("missing name status = %d, want %d", resp.StatusCode, http.StatusBadRequest)
+	}
+
+	// Non-existent sentinel
+	resp, _ = http.Get(ts.URL + "/api/v1/sentinel/config?name=nonexistent")
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("nonexistent status = %d, want %d", resp.StatusCode, http.StatusNotFound)
+	}
+
+	_ = srv
+}
+
+func TestPostSentinelResults(t *testing.T) {
+	ts, srv := setupTestServer(t)
+
+	// Create sentinel + host + active check via DB (plugins not registered in test)
+	doJSON("POST", ts.URL+"/api/v1/sentinels", map[string]any{
+		"name": "results-test",
+	})
+	h := &db.Host{Hostname: "res-host"}
+	db.CreateHost(srv.DB, h)
+	ac := &db.ActiveCheck{HostID: h.ID, PluginType: "http", Target: "https://example.com", Config: []byte("{}"), CheckInterval: 60, Timeout: 10, Enabled: true}
+	db.CreateActiveCheck(srv.DB, ac)
+
+	latency := 42
+	condMet := true
+	resp, _ := doJSON("POST", ts.URL+"/api/v1/sentinel/results", map[string]any{
+		"sentinel_name": "results-test",
+		"results": []map[string]any{
+			{
+				"check_id":       ac.ID,
+				"status":         "up",
+				"latency_ms":     latency,
+				"message":        "OK from sentinel",
+				"conditions_met": condMet,
+			},
+		},
+	})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("post results status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+
+	var resultResp map[string]any
+	decodeJSON(resp, &resultResp)
+	if resultResp["inserted"] != float64(1) {
+		t.Errorf("inserted = %v, want 1", resultResp["inserted"])
+	}
+}
+
+func TestSentinelExclusionsAPI(t *testing.T) {
+	ts, srv := setupTestServer(t)
+
+	// Create sentinel + host + active check via DB (plugins not registered in test)
+	doJSON("POST", ts.URL+"/api/v1/sentinels", map[string]any{
+		"name": "excl-api-test",
+	})
+	h := &db.Host{Hostname: "excl-host"}
+	db.CreateHost(srv.DB, h)
+	ac := &db.ActiveCheck{HostID: h.ID, PluginType: "http", Target: "https://example.com", Config: []byte("{}"), CheckInterval: 60, Timeout: 10, Enabled: true}
+	db.CreateActiveCheck(srv.DB, ac)
+
+	sentURL := fmt.Sprintf("%s/api/v1/sentinels/%d", ts.URL, 1) // first sentinel in fresh DB
+	checkURL := fmt.Sprintf("%d", ac.ID)
+
+	// List exclusions (empty)
+	resp, _ := http.Get(sentURL + "/exclusions")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("list exclusions status = %d", resp.StatusCode)
+	}
+	var ids []int64
+	decodeJSON(resp, &ids)
+	if len(ids) != 0 {
+		t.Errorf("expected 0 exclusions, got %d", len(ids))
+	}
+
+	// Create exclusion
+	resp, _ = doJSON("POST", sentURL+"/exclusions", map[string]any{
+		"check_id": ac.ID,
+	})
+	if resp.StatusCode != http.StatusCreated {
+		t.Errorf("create exclusion status = %d, want %d", resp.StatusCode, http.StatusCreated)
+	}
+
+	// List exclusions (1)
+	resp, _ = http.Get(sentURL + "/exclusions")
+	decodeJSON(resp, &ids)
+	if len(ids) != 1 {
+		t.Errorf("expected 1 exclusion, got %d", len(ids))
+	}
+
+	// Delete exclusion
+	resp, _ = doJSON("DELETE", sentURL+"/exclusions/"+checkURL, nil)
+	if resp.StatusCode != http.StatusNoContent {
+		t.Errorf("delete exclusion status = %d, want %d", resp.StatusCode, http.StatusNoContent)
+	}
+
+	// Verify config reflects exclusion
+	doJSON("POST", sentURL+"/exclusions", map[string]any{
+		"check_id": ac.ID,
+	})
+	resp, _ = http.Get(ts.URL + "/api/v1/sentinel/config?name=excl-api-test")
+	var configResp map[string]any
+	decodeJSON(resp, &configResp)
+	checks, ok := configResp["checks"].([]any)
+	if !ok || len(checks) != 0 {
+		t.Errorf("expected 0 checks after exclusion, got %v", configResp["checks"])
 	}
 }

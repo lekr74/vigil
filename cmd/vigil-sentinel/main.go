@@ -1,10 +1,17 @@
 package main
 
 import (
+	"context"
 	"flag"
-	"fmt"
 	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/asrinfopro/vigil/internal/sentinel"
+
+	// Register all active check plugins
+	_ "github.com/asrinfopro/vigil/internal/activechecks/plugins"
 )
 
 func main() {
@@ -13,9 +20,40 @@ func main() {
 
 	slog.Info("vigil-sentinel starting", "config", *configPath)
 
-	// Placeholder: sentinel will be implemented in Phase 4
-	fmt.Fprintf(os.Stderr, "vigil-sentinel is a placeholder. Full implementation in Phase 4.\n")
-	fmt.Fprintf(os.Stderr, "Config: %s\n", *configPath)
+	cfg, err := sentinel.LoadConfig(*configPath)
+	if err != nil {
+		slog.Error("failed to load config", "error", err)
+		os.Exit(1)
+	}
 
-	slog.Info("vigil-sentinel: placeholder binary, exiting")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	// Handle signals for graceful shutdown
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+	go func() {
+		sig := <-sigCh
+		slog.Info("received signal, shutting down", "signal", sig)
+		cancel()
+	}()
+
+	// If token is missing, start setup web server for registration
+	if cfg.NeedsSetup() {
+		slog.Info("no token configured — starting setup server", "listen", ":8080")
+		cfg, err = sentinel.RunSetup(ctx, *configPath, cfg, ":8080")
+		if err != nil {
+			slog.Error("setup failed", "error", err)
+			os.Exit(1)
+		}
+		slog.Info("setup complete, starting sentinel")
+	}
+
+	runner := sentinel.NewRunner(cfg)
+	if err := runner.Run(ctx); err != nil {
+		slog.Error("sentinel runner failed", "error", err)
+		os.Exit(1)
+	}
+
+	slog.Info("vigil-sentinel stopped")
 }

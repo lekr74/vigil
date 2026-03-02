@@ -14,6 +14,24 @@ import (
 	"github.com/asrinfopro/vigil/internal/db"
 )
 
+// generateAPIToken creates a new API token in the DB and returns the plaintext token.
+func (s *Server) generateAPIToken(name, username string, expiresAt *time.Time) (int64, string, error) {
+	rawBytes := make([]byte, 32)
+	if _, err := rand.Read(rawBytes); err != nil {
+		return 0, "", fmt.Errorf("generate random: %w", err)
+	}
+	token := "vigil_" + hex.EncodeToString(rawBytes)
+
+	hash := sha256.Sum256([]byte(token))
+	tokenHash := hex.EncodeToString(hash[:])
+
+	id, err := db.CreateAPIToken(s.DB, name, tokenHash, username, expiresAt)
+	if err != nil {
+		return 0, "", err
+	}
+	return id, token, nil
+}
+
 func (s *Server) CreateToken(w http.ResponseWriter, r *http.Request) {
 	username := auth.Username(r.Context())
 
@@ -44,20 +62,7 @@ func (s *Server) CreateToken(w http.ResponseWriter, r *http.Request) {
 		expiresAt = &t
 	}
 
-	// Generate random token: vigil_ + 32 random bytes hex = 70 chars
-	rawBytes := make([]byte, 32)
-	if _, err := rand.Read(rawBytes); err != nil {
-		slog.Error("failed to generate token", "error", err)
-		writeError(w, http.StatusInternalServerError, "internal server error")
-		return
-	}
-	token := "vigil_" + hex.EncodeToString(rawBytes)
-
-	// Hash for storage
-	hash := sha256.Sum256([]byte(token))
-	tokenHash := hex.EncodeToString(hash[:])
-
-	id, err := db.CreateAPIToken(s.DB, body.Name, tokenHash, username, expiresAt)
+	id, token, err := s.generateAPIToken(body.Name, username, expiresAt)
 	if err != nil {
 		slog.Error("failed to create API token", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")

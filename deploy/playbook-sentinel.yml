@@ -1,0 +1,73 @@
+---
+- name: Deploy Vigil Sentinel
+  hosts: sentinels
+  become: true
+
+  vars:
+    sentinel_name: "{{ inventory_hostname }}"
+    vigil_url: "{{ lookup('env', 'VIGIL_URL') | default('https://vigil.support123.fr', true) }}"
+    vigil_token: "{{ lookup('env', 'SENTINEL_TOKEN') }}"
+    poll_interval: "{{ lookup('env', 'SENTINEL_POLL_INTERVAL') | default('60', true) }}"
+
+  tasks:
+    - name: Create vigil-sentinel system user
+      user:
+        name: vigil-sentinel
+        system: true
+        shell: /usr/sbin/nologin
+        create_home: false
+
+    - name: Create config directory
+      file:
+        path: /etc/vigil
+        state: directory
+        owner: vigil-sentinel
+        group: vigil-sentinel
+        mode: "0755"
+
+    - name: Install vigil-sentinel binary
+      copy:
+        src: ../bin/vigil-sentinel
+        dest: /usr/local/bin/vigil-sentinel
+        owner: root
+        group: root
+        mode: "0755"
+      notify: Restart vigil-sentinel
+
+    - name: Install sentinel config
+      copy:
+        content: |
+          vigil:
+            url: "{{ vigil_url }}"
+            token: "{{ vigil_token }}"
+
+          sentinel:
+            name: "{{ sentinel_name }}"
+            poll_interval: {{ poll_interval }}
+        dest: /etc/vigil/sentinel.yaml
+        owner: vigil-sentinel
+        group: vigil-sentinel
+        mode: "0640"
+      notify: Restart vigil-sentinel
+
+    - name: Install vigil-sentinel systemd service
+      copy:
+        src: vigil-sentinel.service
+        dest: /etc/systemd/system/vigil-sentinel.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart vigil-sentinel
+
+    - name: Enable vigil-sentinel service
+      systemd:
+        name: vigil-sentinel
+        enabled: true
+        daemon_reload: true
+
+  handlers:
+    - name: Restart vigil-sentinel
+      systemd:
+        name: vigil-sentinel
+        state: restarted
+        daemon_reload: true

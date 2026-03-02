@@ -641,8 +641,8 @@ func GetFailingActiveChecks(db *sql.DB) ([]ActiveCheckLatest, error) {
 
 func CreateSentinel(db *sql.DB, s *Sentinel) error {
 	result, err := db.Exec(
-		"INSERT INTO sentinels (name, display_name, location, auth_token, enabled) VALUES (?, ?, ?, ?, ?)",
-		s.Name, s.DisplayName, s.Location, s.AuthToken, s.Enabled,
+		"INSERT INTO sentinels (name, display_name, location, ip, auth_token, username, enabled) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		s.Name, s.DisplayName, s.Location, s.IP, s.AuthToken, s.Username, s.Enabled,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
@@ -657,8 +657,8 @@ func CreateSentinel(db *sql.DB, s *Sentinel) error {
 func GetSentinel(db *sql.DB, id int64) (*Sentinel, error) {
 	s := &Sentinel{}
 	err := db.QueryRow(
-		"SELECT id, name, display_name, location, auth_token, last_seen, enabled, created_at FROM sentinels WHERE id = ?", id,
-	).Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.AuthToken, &s.LastSeen, &s.Enabled, &s.CreatedAt)
+		"SELECT id, name, display_name, location, ip, auth_token, username, last_seen, enabled, created_at FROM sentinels WHERE id = ?", id,
+	).Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.IP, &s.AuthToken, &s.Username, &s.LastSeen, &s.Enabled, &s.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -668,8 +668,22 @@ func GetSentinel(db *sql.DB, id int64) (*Sentinel, error) {
 	return s, nil
 }
 
+func GetSentinelByName(db *sql.DB, name string) (*Sentinel, error) {
+	s := &Sentinel{}
+	err := db.QueryRow(
+		"SELECT id, name, display_name, location, ip, auth_token, username, last_seen, enabled, created_at FROM sentinels WHERE name = ?", name,
+	).Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.IP, &s.AuthToken, &s.Username, &s.LastSeen, &s.Enabled, &s.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("db: get sentinel by name: %w", err)
+	}
+	return s, nil
+}
+
 func ListSentinels(db *sql.DB) ([]Sentinel, error) {
-	rows, err := db.Query("SELECT id, name, display_name, location, auth_token, last_seen, enabled, created_at FROM sentinels ORDER BY name")
+	rows, err := db.Query("SELECT id, name, display_name, location, ip, auth_token, username, last_seen, enabled, created_at FROM sentinels ORDER BY name")
 	if err != nil {
 		return nil, fmt.Errorf("db: list sentinels: %w", err)
 	}
@@ -678,7 +692,7 @@ func ListSentinels(db *sql.DB) ([]Sentinel, error) {
 	var sentinels []Sentinel
 	for rows.Next() {
 		var s Sentinel
-		if err := rows.Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.AuthToken, &s.LastSeen, &s.Enabled, &s.CreatedAt); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.IP, &s.AuthToken, &s.Username, &s.LastSeen, &s.Enabled, &s.CreatedAt); err != nil {
 			return nil, fmt.Errorf("db: scan sentinel: %w", err)
 		}
 		sentinels = append(sentinels, s)
@@ -688,8 +702,8 @@ func ListSentinels(db *sql.DB) ([]Sentinel, error) {
 
 func UpdateSentinel(db *sql.DB, s *Sentinel) error {
 	result, err := db.Exec(
-		"UPDATE sentinels SET name = ?, display_name = ?, location = ?, enabled = ? WHERE id = ?",
-		s.Name, s.DisplayName, s.Location, s.Enabled, s.ID,
+		"UPDATE sentinels SET name = ?, display_name = ?, location = ?, ip = ?, enabled = ? WHERE id = ?",
+		s.Name, s.DisplayName, s.Location, s.IP, s.Enabled, s.ID,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
@@ -714,6 +728,82 @@ func DeleteSentinel(db *sql.DB, id int64) error {
 		return fmt.Errorf("not found")
 	}
 	return nil
+}
+
+func UpdateSentinelLastSeen(db *sql.DB, id int64) error {
+	_, err := db.Exec("UPDATE sentinels SET last_seen = CURRENT_TIMESTAMP WHERE id = ?", id)
+	if err != nil {
+		return fmt.Errorf("db: update sentinel last_seen: %w", err)
+	}
+	return nil
+}
+
+// ============================================================
+// SENTINEL EXCLUSIONS
+// ============================================================
+
+func ListSentinelExclusions(db *sql.DB, sentinelID int64) ([]int64, error) {
+	rows, err := db.Query("SELECT check_id FROM sentinel_exclusions WHERE sentinel_id = ?", sentinelID)
+	if err != nil {
+		return nil, fmt.Errorf("db: list sentinel exclusions: %w", err)
+	}
+	defer rows.Close()
+
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("db: scan sentinel exclusion: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+func CreateSentinelExclusion(db *sql.DB, sentinelID, checkID int64) error {
+	_, err := db.Exec("INSERT OR IGNORE INTO sentinel_exclusions (sentinel_id, check_id) VALUES (?, ?)", sentinelID, checkID)
+	if err != nil {
+		return fmt.Errorf("db: create sentinel exclusion: %w", err)
+	}
+	return nil
+}
+
+func DeleteSentinelExclusion(db *sql.DB, sentinelID, checkID int64) error {
+	result, err := db.Exec("DELETE FROM sentinel_exclusions WHERE sentinel_id = ? AND check_id = ?", sentinelID, checkID)
+	if err != nil {
+		return fmt.Errorf("db: delete sentinel exclusion: %w", err)
+	}
+	rows, _ := result.RowsAffected()
+	if rows == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+func ListActiveChecksForSentinel(db *sql.DB, sentinelID int64) ([]ActiveCheck, error) {
+	rows, err := db.Query(
+		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at
+		 FROM active_checks
+		 WHERE enabled = true
+		 AND id NOT IN (SELECT check_id FROM sentinel_exclusions WHERE sentinel_id = ?)
+		 ORDER BY id`, sentinelID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("db: list active checks for sentinel: %w", err)
+	}
+	defer rows.Close()
+
+	var checks []ActiveCheck
+	for rows.Next() {
+		var c ActiveCheck
+		var configStr string
+		if err := rows.Scan(&c.ID, &c.HostID, &c.ServiceID, &c.PluginType, &c.Target, &configStr, &c.Conditions, &c.CheckInterval, &c.Timeout, &c.Enabled, &c.NextRunAt, &c.CreatedAt, &c.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan active check for sentinel: %w", err)
+		}
+		c.Config = json.RawMessage(configStr)
+		checks = append(checks, c)
+	}
+	return checks, nil
 }
 
 // ============================================================
@@ -1234,9 +1324,9 @@ func UpdateNextRunAt(db *sql.DB, id int64, intervalSec int) error {
 
 func InsertActiveCheckResult(db *sql.DB, r *ActiveCheckResult) error {
 	result, err := db.Exec(
-		`INSERT INTO active_check_results (check_id, timestamp, status, latency_ms, message, details, conditions_met)
-		 VALUES (?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?)`,
-		r.CheckID, r.Status, r.LatencyMs, r.Message, string(r.Details), r.ConditionsMet,
+		`INSERT INTO active_check_results (check_id, sentinel_id, timestamp, status, latency_ms, message, details, conditions_met)
+		 VALUES (?, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?)`,
+		r.CheckID, r.SentinelID, r.Status, r.LatencyMs, r.Message, string(r.Details), r.ConditionsMet,
 	)
 	if err != nil {
 		return fmt.Errorf("db: insert active check result: %w", err)
@@ -1249,9 +1339,9 @@ func GetLastActiveCheckResult(db *sql.DB, checkID int64) (*ActiveCheckResult, er
 	r := &ActiveCheckResult{}
 	var detailsStr *string
 	err := db.QueryRow(
-		`SELECT id, check_id, timestamp, status, latency_ms, message, details, conditions_met
+		`SELECT id, check_id, sentinel_id, timestamp, status, latency_ms, message, details, conditions_met
 		 FROM active_check_results WHERE check_id = ? ORDER BY timestamp DESC LIMIT 1`, checkID,
-	).Scan(&r.ID, &r.CheckID, &r.Timestamp, &r.Status, &r.LatencyMs, &r.Message, &detailsStr, &r.ConditionsMet)
+	).Scan(&r.ID, &r.CheckID, &r.SentinelID, &r.Timestamp, &r.Status, &r.LatencyMs, &r.Message, &detailsStr, &r.ConditionsMet)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -1266,7 +1356,7 @@ func GetLastActiveCheckResult(db *sql.DB, checkID int64) (*ActiveCheckResult, er
 
 func ListActiveCheckResults(db *sql.DB, checkID int64, limit int) ([]ActiveCheckResult, error) {
 	rows, err := db.Query(
-		`SELECT id, check_id, timestamp, status, latency_ms, message, details, conditions_met
+		`SELECT id, check_id, sentinel_id, timestamp, status, latency_ms, message, details, conditions_met
 		 FROM active_check_results WHERE check_id = ? ORDER BY timestamp DESC LIMIT ?`, checkID, limit,
 	)
 	if err != nil {
@@ -1278,7 +1368,7 @@ func ListActiveCheckResults(db *sql.DB, checkID int64, limit int) ([]ActiveCheck
 	for rows.Next() {
 		var r ActiveCheckResult
 		var detailsStr *string
-		if err := rows.Scan(&r.ID, &r.CheckID, &r.Timestamp, &r.Status, &r.LatencyMs, &r.Message, &detailsStr, &r.ConditionsMet); err != nil {
+		if err := rows.Scan(&r.ID, &r.CheckID, &r.SentinelID, &r.Timestamp, &r.Status, &r.LatencyMs, &r.Message, &detailsStr, &r.ConditionsMet); err != nil {
 			return nil, fmt.Errorf("db: scan active check result: %w", err)
 		}
 		if detailsStr != nil {

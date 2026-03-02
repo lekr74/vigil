@@ -59,6 +59,46 @@ deploy:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
+# ── Deploy Sentinels (main only, manual) ──────────────
+# Requires CI/CD variables:
+#   SSH_PRIVATE_KEY, SENTINEL_HOSTS (comma-separated), SENTINEL_USER,
+#   SENTINEL_TOKEN, VIGIL_URL (optional, defaults to https://vigil.support123.fr)
+deploy-sentinels:
+  stage: deploy
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache ansible openssh-client
+    - mkdir -p ~/.ssh
+    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+    - chmod 600 ~/.ssh/id_ed25519
+    - |
+      for host in $(echo "$SENTINEL_HOSTS" | tr ',' ' '); do
+        ssh-keyscan -H "$host" >> ~/.ssh/known_hosts 2>/dev/null
+      done
+  script:
+    - |
+      # Build dynamic inventory from SENTINEL_HOSTS
+      cat > /tmp/sentinel-inventory.yml <<EOF
+      all:
+        children:
+          sentinels:
+            hosts:
+      $(for host in $(echo "$SENTINEL_HOSTS" | tr ',' ' '); do
+        echo "          $host:"
+        echo "            ansible_host: $host"
+        echo "            ansible_user: ${SENTINEL_USER:-root}"
+        echo "            ansible_ssh_private_key_file: ~/.ssh/id_ed25519"
+      done)
+      EOF
+    - export SENTINEL_TOKEN="$SENTINEL_TOKEN"
+    - export VIGIL_URL="${VIGIL_URL:-https://vigil.support123.fr}"
+    - ansible-playbook -i /tmp/sentinel-inventory.yml deploy/playbook-sentinel.yml
+  needs:
+    - build
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+
 # ── Documentation (GitLab Pages) ──────────────────────
 pages:
   stage: deploy

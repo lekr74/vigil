@@ -1,10 +1,7 @@
-vigie:
+vigil:
   url: "https://vigil.example.com"
-  token: "sentinel-auth-token-here"
+  token: "vigil_your-api-token-here"
 
 sentinel:
   name: "paris-dc"
-  check_interval: 30
-
-metrics:
-  listen: "0.0.0.0:9102"
+  poll_interval: 60  # seconds between config pulls (min 10)

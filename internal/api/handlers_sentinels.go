@@ -1,13 +1,16 @@
 package api
 
 import (
-	"crypto/rand"
-	"encoding/hex"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"time"
 
+	"github.com/asrinfopro/vigil/internal/auth"
+	"github.com/asrinfopro/vigil/internal/crypto"
 	"github.com/asrinfopro/vigil/internal/db"
 )
 
@@ -24,13 +27,9 @@ func (s *Server) ListSentinels(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, sentinels)
 }
 
-func generateToken() string {
-	b := make([]byte, 32)
-	rand.Read(b)
-	return hex.EncodeToString(b)
-}
-
 func (s *Server) CreateSentinel(w http.ResponseWriter, r *http.Request) {
+	username := auth.Username(r.Context())
+
 	var sent db.Sentinel
 	if err := json.NewDecoder(r.Body).Decode(&sent); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
@@ -42,10 +41,9 @@ func (s *Server) CreateSentinel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Generate auth token if not provided
-	if sent.AuthToken == "" {
-		sent.AuthToken = generateToken()
-	}
+	sent.Username = username
+	sent.AuthToken = ""
+	sent.Enabled = true
 
 	if err := db.CreateSentinel(s.DB, &sent); err != nil {
 		if err.Error() == "conflict: sentinel name already exists" {
@@ -57,18 +55,84 @@ func (s *Server) CreateSentinel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Auto-create a dedicated API token for this sentinel
+	tokenName := "sentinel:" + sent.Name
+	_, token, err := s.generateAPIToken(tokenName, username, nil)
+	if err != nil {
+		slog.Error("failed to create API token for sentinel", "error", err)
+		// Sentinel was created but token failed — clean up
+		db.DeleteSentinel(s.DB, sent.ID)
+		writeError(w, http.StatusInternalServerError, "failed to create auth token")
+		return
+	}
+
 	s.audit(r, "create_sentinel", sent.Name, fmt.Sprintf("id=%d", sent.ID))
+	s.audit(r, "create_api_token", tokenName, "auto-created for sentinel")
 	s.refreshMetrics()
 
-	// Return with auth token visible (only on create)
-	writeJSON(w, http.StatusCreated, map[string]any{
+	// If IP is provided, attempt push-register to the sentinel's setup server
+	pushResult := ""
+	if sent.IP != "" {
+		pushResult = s.pushRegisterSentinel(r, sent.IP, sent.Name, token)
+	}
+
+	resp := map[string]any{
 		"id":           sent.ID,
 		"name":         sent.Name,
 		"display_name": sent.DisplayName,
 		"location":     sent.Location,
-		"auth_token":   sent.AuthToken,
+		"ip":           sent.IP,
+		"username":     sent.Username,
 		"enabled":      sent.Enabled,
+		"token":        token,
+	}
+	if pushResult != "" {
+		resp["push_result"] = pushResult
+	}
+
+	writeJSON(w, http.StatusCreated, resp)
+}
+
+// pushRegisterSentinel sends the token to a sentinel's setup server at ip:8080.
+// Returns empty string on success, or an error message on failure.
+func (s *Server) pushRegisterSentinel(r *http.Request, ip, name, token string) string {
+	// Determine the Vigil URL that the sentinel should use to reach us
+	scheme := "https"
+	if r.TLS == nil {
+		scheme = "http"
+	}
+	vigilURL := scheme + "://" + r.Host
+
+	body, _ := json.Marshal(map[string]string{
+		"url":   vigilURL,
+		"name":  name,
+		"token": token,
 	})
+
+	setupURL := fmt.Sprintf("http://%s/setup", net.JoinHostPort(ip, "8080"))
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Post(setupURL, "application/json", bytes.NewReader(body))
+	if err != nil {
+		slog.Warn("push-register failed", "sentinel", name, "ip", ip, "error", err)
+		return "push-register failed: " + err.Error()
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		var errBody struct {
+			Error string `json:"error"`
+		}
+		json.NewDecoder(resp.Body).Decode(&errBody)
+		msg := fmt.Sprintf("push-register returned %d", resp.StatusCode)
+		if errBody.Error != "" {
+			msg += ": " + errBody.Error
+		}
+		slog.Warn(msg, "sentinel", name, "ip", ip)
+		return msg
+	}
+
+	slog.Info("push-register succeeded", "sentinel", name, "ip", ip)
+	return ""
 }
 
 func (s *Server) UpdateSentinel(w http.ResponseWriter, r *http.Request) {
@@ -135,5 +199,217 @@ func (s *Server) DeleteSentinel(w http.ResponseWriter, r *http.Request) {
 
 	s.audit(r, "delete_sentinel", sent.Name, fmt.Sprintf("id=%d", id))
 	s.refreshMetrics()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ---------------------------------------------------------------------------
+// Sentinel internal API (used by sentinel binary)
+// ---------------------------------------------------------------------------
+
+// GetSentinelConfig returns the list of active checks for a sentinel.
+// The sentinel identifies itself via Bearer token (username) + ?name=xxx.
+func (s *Server) GetSentinelConfig(w http.ResponseWriter, r *http.Request) {
+	username := auth.Username(r.Context())
+	name := r.URL.Query().Get("name")
+	if name == "" {
+		writeError(w, http.StatusBadRequest, "name query parameter is required")
+		return
+	}
+
+	sent, err := db.GetSentinelByName(s.DB, name)
+	if err != nil {
+		slog.Error("failed to get sentinel by name", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if sent == nil {
+		writeError(w, http.StatusNotFound, "sentinel not found")
+		return
+	}
+	if sent.Username != username {
+		writeError(w, http.StatusForbidden, "sentinel does not belong to this user")
+		return
+	}
+	if !sent.Enabled {
+		writeError(w, http.StatusForbidden, "sentinel is disabled")
+		return
+	}
+
+	// Update last_seen
+	go db.UpdateSentinelLastSeen(s.DB, sent.ID)
+
+	checks, err := db.ListActiveChecksForSentinel(s.DB, sent.ID)
+	if err != nil {
+		slog.Error("failed to list active checks for sentinel", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if checks == nil {
+		checks = []db.ActiveCheck{}
+	}
+
+	// Decrypt configs before sending to sentinel
+	encKey := ""
+	if s.Config != nil {
+		encKey = s.Config.EncryptionKey
+	}
+	for i := range checks {
+		configJSON, err := crypto.DecryptIfNeeded(string(checks[i].Config), encKey)
+		if err != nil {
+			slog.Error("failed to decrypt config for sentinel", "check_id", checks[i].ID, "error", err)
+			continue
+		}
+		checks[i].Config = json.RawMessage(configJSON)
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"sentinel": sent,
+		"checks":   checks,
+	})
+}
+
+// PostSentinelResults receives check results from a sentinel.
+func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
+	username := auth.Username(r.Context())
+
+	var body struct {
+		SentinelName string `json:"sentinel_name"`
+		Results      []struct {
+			CheckID       int64           `json:"check_id"`
+			Status        string          `json:"status"`
+			LatencyMs     *int            `json:"latency_ms"`
+			Message       string          `json:"message"`
+			Details       json.RawMessage `json:"details"`
+			ConditionsMet *bool           `json:"conditions_met"`
+		} `json:"results"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	if body.SentinelName == "" {
+		writeError(w, http.StatusBadRequest, "sentinel_name is required")
+		return
+	}
+
+	sent, err := db.GetSentinelByName(s.DB, body.SentinelName)
+	if err != nil {
+		slog.Error("failed to get sentinel for results", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if sent == nil {
+		writeError(w, http.StatusNotFound, "sentinel not found")
+		return
+	}
+	if sent.Username != username {
+		writeError(w, http.StatusForbidden, "sentinel does not belong to this user")
+		return
+	}
+
+	// Update last_seen
+	go db.UpdateSentinelLastSeen(s.DB, sent.ID)
+
+	inserted := 0
+	for _, res := range body.Results {
+		acr := &db.ActiveCheckResult{
+			CheckID:       res.CheckID,
+			SentinelID:    &sent.ID,
+			Status:        res.Status,
+			LatencyMs:     res.LatencyMs,
+			Message:       res.Message,
+			Details:       res.Details,
+			ConditionsMet: res.ConditionsMet,
+		}
+		if err := db.InsertActiveCheckResult(s.DB, acr); err != nil {
+			slog.Error("failed to insert sentinel result", "check_id", res.CheckID, "sentinel", sent.Name, "error", err)
+			continue
+		}
+		inserted++
+	}
+
+	s.refreshMetrics()
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"inserted": inserted,
+		"total":    len(body.Results),
+	})
+}
+
+// ---------------------------------------------------------------------------
+// Sentinel Exclusions
+// ---------------------------------------------------------------------------
+
+func (s *Server) ListSentinelExclusions(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+
+	exclusions, err := db.ListSentinelExclusions(s.DB, id)
+	if err != nil {
+		slog.Error("failed to list sentinel exclusions", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if exclusions == nil {
+		exclusions = []int64{}
+	}
+	writeJSON(w, http.StatusOK, exclusions)
+}
+
+func (s *Server) CreateSentinelExclusion(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+
+	var body struct {
+		CheckID int64 `json:"check_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	if body.CheckID == 0 {
+		writeError(w, http.StatusBadRequest, "check_id is required")
+		return
+	}
+
+	if err := db.CreateSentinelExclusion(s.DB, id, body.CheckID); err != nil {
+		slog.Error("failed to create sentinel exclusion", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	s.audit(r, "create_sentinel_exclusion", "", fmt.Sprintf("sentinel_id=%d check_id=%d", id, body.CheckID))
+	w.WriteHeader(http.StatusCreated)
+}
+
+func (s *Server) DeleteSentinelExclusion(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid sentinel id")
+		return
+	}
+	checkID, err := parseID(r, "check_id")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid check_id")
+		return
+	}
+
+	if err := db.DeleteSentinelExclusion(s.DB, id, checkID); err != nil {
+		if err.Error() == "not found" {
+			writeError(w, http.StatusNotFound, "exclusion not found")
+			return
+		}
+		slog.Error("failed to delete sentinel exclusion", "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+
+	s.audit(r, "delete_sentinel_exclusion", "", fmt.Sprintf("sentinel_id=%d check_id=%d", id, checkID))
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -830,3 +830,217 @@ func TestUpdateAPITokenLastUsed(t *testing.T) {
 		t.Error("expected last_used to be set")
 	}
 }
+
+// ============================================================
+// SENTINEL EXCLUSIONS & USERNAME
+// ============================================================
+
+func TestCreateSentinelWithUsername(t *testing.T) {
+	db := setupTestDB(t)
+
+	s := &Sentinel{Name: "paris-dc", AuthToken: "", Username: "testuser", Enabled: true}
+	if err := CreateSentinel(db, s); err != nil {
+		t.Fatalf("CreateSentinel failed: %v", err)
+	}
+
+	got, _ := GetSentinel(db, s.ID)
+	if got.Username != "testuser" {
+		t.Errorf("username = %q, want testuser", got.Username)
+	}
+}
+
+func TestGetSentinelByName(t *testing.T) {
+	db := setupTestDB(t)
+
+	s := &Sentinel{Name: "lyon-dc", AuthToken: "", Username: "owner1", Enabled: true}
+	CreateSentinel(db, s)
+
+	got, err := GetSentinelByName(db, "lyon-dc")
+	if err != nil {
+		t.Fatalf("GetSentinelByName failed: %v", err)
+	}
+	if got == nil {
+		t.Fatal("expected sentinel, got nil")
+	}
+	if got.Username != "owner1" {
+		t.Errorf("username = %q, want owner1", got.Username)
+	}
+
+	// Not found
+	got, err = GetSentinelByName(db, "nonexistent")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != nil {
+		t.Error("expected nil for nonexistent sentinel")
+	}
+}
+
+func TestSentinelExclusions(t *testing.T) {
+	db := setupTestDB(t)
+
+	// Create sentinel + host + active check
+	s := &Sentinel{Name: "excl-test", AuthToken: "", Username: "u", Enabled: true}
+	CreateSentinel(db, s)
+
+	h := &Host{Hostname: "excl-host"}
+	CreateHost(db, h)
+
+	ac := &ActiveCheck{HostID: h.ID, PluginType: "http", Target: "https://example.com", Config: []byte("{}"), CheckInterval: 60, Timeout: 10, Enabled: true}
+	CreateActiveCheck(db, ac)
+
+	// No exclusions initially
+	ids, _ := ListSentinelExclusions(db, s.ID)
+	if len(ids) != 0 {
+		t.Errorf("expected 0 exclusions, got %d", len(ids))
+	}
+
+	// Create exclusion
+	if err := CreateSentinelExclusion(db, s.ID, ac.ID); err != nil {
+		t.Fatalf("CreateSentinelExclusion failed: %v", err)
+	}
+
+	ids, _ = ListSentinelExclusions(db, s.ID)
+	if len(ids) != 1 || ids[0] != ac.ID {
+		t.Errorf("expected [%d], got %v", ac.ID, ids)
+	}
+
+	// Duplicate insert should not fail (INSERT OR IGNORE)
+	if err := CreateSentinelExclusion(db, s.ID, ac.ID); err != nil {
+		t.Fatalf("duplicate CreateSentinelExclusion failed: %v", err)
+	}
+
+	// Delete exclusion
+	if err := DeleteSentinelExclusion(db, s.ID, ac.ID); err != nil {
+		t.Fatalf("DeleteSentinelExclusion failed: %v", err)
+	}
+	ids, _ = ListSentinelExclusions(db, s.ID)
+	if len(ids) != 0 {
+		t.Errorf("expected 0 after delete, got %d", len(ids))
+	}
+}
+
+func TestListActiveChecksForSentinel(t *testing.T) {
+	db := setupTestDB(t)
+
+	s := &Sentinel{Name: "filter-test", AuthToken: "", Username: "u", Enabled: true}
+	CreateSentinel(db, s)
+
+	h := &Host{Hostname: "filter-host"}
+	CreateHost(db, h)
+
+	ac1 := &ActiveCheck{HostID: h.ID, PluginType: "http", Target: "https://a.com", Config: []byte("{}"), CheckInterval: 60, Timeout: 10, Enabled: true}
+	CreateActiveCheck(db, ac1)
+
+	ac2 := &ActiveCheck{HostID: h.ID, PluginType: "tcp", Target: "b.com:443", Config: []byte("{}"), CheckInterval: 60, Timeout: 10, Enabled: true}
+	CreateActiveCheck(db, ac2)
+
+	ac3 := &ActiveCheck{HostID: h.ID, PluginType: "dns", Target: "c.com", Config: []byte("{}"), CheckInterval: 60, Timeout: 10, Enabled: false}
+	CreateActiveCheck(db, ac3)
+
+	// All enabled checks (2/3)
+	checks, err := ListActiveChecksForSentinel(db, s.ID)
+	if err != nil {
+		t.Fatalf("ListActiveChecksForSentinel failed: %v", err)
+	}
+	if len(checks) != 2 {
+		t.Fatalf("expected 2 checks, got %d", len(checks))
+	}
+
+	// Exclude ac1
+	CreateSentinelExclusion(db, s.ID, ac1.ID)
+	checks, _ = ListActiveChecksForSentinel(db, s.ID)
+	if len(checks) != 1 {
+		t.Fatalf("expected 1 check after exclusion, got %d", len(checks))
+	}
+	if checks[0].ID != ac2.ID {
+		t.Errorf("expected check %d, got %d", ac2.ID, checks[0].ID)
+	}
+}
+
+func TestInsertActiveCheckResultWithSentinel(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "sentinel-result-host"}
+	CreateHost(db, h)
+
+	ac := &ActiveCheck{HostID: h.ID, PluginType: "http", Target: "https://x.com", Config: []byte("{}"), CheckInterval: 60, Timeout: 10, Enabled: true}
+	CreateActiveCheck(db, ac)
+
+	s := &Sentinel{Name: "result-sentinel", AuthToken: "", Username: "u", Enabled: true}
+	CreateSentinel(db, s)
+
+	// Insert result with sentinel_id
+	condMet := true
+	latency := 42
+	r := &ActiveCheckResult{
+		CheckID:       ac.ID,
+		SentinelID:    &s.ID,
+		Status:        "up",
+		LatencyMs:     &latency,
+		Message:       "OK",
+		ConditionsMet: &condMet,
+	}
+	if err := InsertActiveCheckResult(db, r); err != nil {
+		t.Fatalf("InsertActiveCheckResult failed: %v", err)
+	}
+
+	got, _ := GetLastActiveCheckResult(db, ac.ID)
+	if got == nil {
+		t.Fatal("expected result, got nil")
+	}
+	if got.SentinelID == nil || *got.SentinelID != s.ID {
+		t.Errorf("sentinel_id = %v, want %d", got.SentinelID, s.ID)
+	}
+
+	// Insert result without sentinel_id (server central)
+	r2 := &ActiveCheckResult{
+		CheckID:       ac.ID,
+		Status:        "up",
+		LatencyMs:     &latency,
+		Message:       "OK from server",
+		ConditionsMet: &condMet,
+	}
+	if err := InsertActiveCheckResult(db, r2); err != nil {
+		t.Fatalf("InsertActiveCheckResult (no sentinel) failed: %v", err)
+	}
+
+	results, _ := ListActiveCheckResults(db, ac.ID, 10)
+	if len(results) != 2 {
+		t.Fatalf("expected 2 results, got %d", len(results))
+	}
+	// Verify one has sentinel_id set and one doesn't
+	hasSentinel := 0
+	hasNil := 0
+	for _, r := range results {
+		if r.SentinelID != nil {
+			hasSentinel++
+		} else {
+			hasNil++
+		}
+	}
+	if hasSentinel != 1 || hasNil != 1 {
+		t.Errorf("expected 1 with sentinel + 1 without, got %d with + %d without", hasSentinel, hasNil)
+	}
+}
+
+func TestUpdateSentinelLastSeen(t *testing.T) {
+	db := setupTestDB(t)
+
+	s := &Sentinel{Name: "lastseen-test", AuthToken: "", Username: "u", Enabled: true}
+	CreateSentinel(db, s)
+
+	got, _ := GetSentinel(db, s.ID)
+	if got.LastSeen != nil {
+		t.Error("expected nil last_seen initially")
+	}
+
+	if err := UpdateSentinelLastSeen(db, s.ID); err != nil {
+		t.Fatalf("UpdateSentinelLastSeen failed: %v", err)
+	}
+
+	got, _ = GetSentinel(db, s.ID)
+	if got.LastSeen == nil {
+		t.Error("expected last_seen to be set")
+	}
+}

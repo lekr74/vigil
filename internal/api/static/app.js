@@ -437,17 +437,20 @@ async function createSentinel(form) {
         name: form.name.value.trim(),
         display_name: form.display_name.value.trim(),
         location: form.location.value.trim(),
+        ip: form.ip.value.trim(),
     };
     try {
         const data = await apiCall('POST', '/api/v1/sentinels', body);
         closeDialog('add-sentinel-dialog');
-        const dlg = document.getElementById('token-dialog');
-        if (dlg) {
-            document.getElementById('token-value').textContent = data.auth_token;
-            dlg.showModal();
+        if (data.token) {
+            const pushOk = data.ip && !data.push_result; // IP provided and push succeeded
+            document.getElementById('sentinel-push-ok').style.display = pushOk ? 'block' : 'none';
+            document.getElementById('sentinel-push-fail').style.display = pushOk ? 'none' : 'block';
+            document.getElementById('sentinel-token-value').textContent = data.token;
+            document.getElementById('sentinel-token-dialog').showModal();
         } else {
-            showToast('Sentinel created. Token: ' + data.auth_token);
-            location.reload();
+            showToast('Sentinel created');
+            setTimeout(() => location.reload(), 500);
         }
     } catch (e) {
         showToast(e.message, 'error');
@@ -462,6 +465,7 @@ async function updateSentinel(id, form) {
         name: form.name.value.trim(),
         display_name: form.display_name.value.trim(),
         location: form.location.value.trim(),
+        ip: form.ip.value.trim(),
         enabled: form.enabled.checked,
     };
     try {

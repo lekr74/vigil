@@ -308,6 +308,39 @@ func applyMigrations(db *sql.DB) {
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_acr_check_id ON active_check_results(check_id)`)
 	db.Exec(`CREATE INDEX IF NOT EXISTS idx_acr_timestamp ON active_check_results(timestamp)`)
 	slog.Info("migration: ensured active_check_results table")
+
+	// Add sentinel_id to active_check_results
+	count = 0
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('active_check_results') WHERE name = 'sentinel_id'`).Scan(&count)
+	if count == 0 {
+		db.Exec(`ALTER TABLE active_check_results ADD COLUMN sentinel_id INTEGER REFERENCES sentinels(id) ON DELETE SET NULL`)
+		db.Exec(`CREATE INDEX IF NOT EXISTS idx_acr_sentinel ON active_check_results(sentinel_id)`)
+		slog.Info("migration: added sentinel_id to active_check_results")
+	}
+
+	// Create sentinel_exclusions table
+	db.Exec(`CREATE TABLE IF NOT EXISTS sentinel_exclusions (
+		sentinel_id INTEGER NOT NULL REFERENCES sentinels(id) ON DELETE CASCADE,
+		check_id    INTEGER NOT NULL REFERENCES active_checks(id) ON DELETE CASCADE,
+		PRIMARY KEY (sentinel_id, check_id)
+	)`)
+	slog.Info("migration: ensured sentinel_exclusions table")
+
+	// Add username to sentinels
+	count = 0
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('sentinels') WHERE name = 'username'`).Scan(&count)
+	if count == 0 {
+		db.Exec(`ALTER TABLE sentinels ADD COLUMN username TEXT NOT NULL DEFAULT ''`)
+		slog.Info("migration: added username to sentinels")
+	}
+
+	// Add ip column to sentinels
+	count = 0
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('sentinels') WHERE name = 'ip'`).Scan(&count)
+	if count == 0 {
+		db.Exec(`ALTER TABLE sentinels ADD COLUMN ip TEXT NOT NULL DEFAULT ''`)
+		slog.Info("migration: added ip to sentinels")
+	}
 }
 
 // OpenMemoryForTest opens an in-memory SQLite database and registers cleanup.
