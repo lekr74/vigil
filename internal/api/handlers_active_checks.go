@@ -10,6 +10,7 @@ import (
 
 	"github.com/asrinfopro/vigil/internal/activechecks"
 	"github.com/asrinfopro/vigil/internal/activechecks/conditions"
+	"github.com/asrinfopro/vigil/internal/crypto"
 	"github.com/asrinfopro/vigil/internal/db"
 )
 
@@ -22,6 +23,9 @@ func (s *Server) ListActiveChecks(w http.ResponseWriter, r *http.Request) {
 	}
 	if checks == nil {
 		checks = []db.ActiveCheck{}
+	}
+	for i := range checks {
+		checks[i].Config = s.maskActiveCheckConfig(checks[i].Config)
 	}
 	writeJSON(w, http.StatusOK, checks)
 }
@@ -43,6 +47,7 @@ func (s *Server) GetActiveCheckByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "active check not found")
 		return
 	}
+	check.Config = s.maskActiveCheckConfig(check.Config)
 	writeJSON(w, http.StatusOK, check)
 }
 
@@ -98,6 +103,11 @@ func (s *Server) CreateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		ac.Config = json.RawMessage("{}")
 	}
 
+	// Encrypt config before storing
+	if encrypted, err := crypto.EncryptIfKey(string(ac.Config), s.Config.EncryptionKey); err == nil {
+		ac.Config = json.RawMessage(encrypted)
+	}
+
 	if err := db.CreateActiveCheck(s.DB, &ac); err != nil {
 		if err.Error() == "conflict: active check already exists for this host/plugin/target combination" {
 			writeError(w, http.StatusConflict, err.Error())
@@ -116,6 +126,7 @@ func (s *Server) CreateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		go s.Checker.RunActiveCheck(context.Background(), ac.ID)
 	}
 
+	ac.Config = s.maskActiveCheckConfig(ac.Config)
 	writeJSON(w, http.StatusCreated, ac)
 }
 
@@ -175,6 +186,13 @@ func (s *Server) UpdateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		ac.Timeout = 10
 	}
 
+	// Encrypt config before storing
+	if ac.Config != nil {
+		if encrypted, err := crypto.EncryptIfKey(string(ac.Config), s.Config.EncryptionKey); err == nil {
+			ac.Config = json.RawMessage(encrypted)
+		}
+	}
+
 	if err := db.UpdateActiveCheck(s.DB, &ac); err != nil {
 		if err.Error() == "not found" {
 			writeError(w, http.StatusNotFound, "active check not found")
@@ -187,6 +205,7 @@ func (s *Server) UpdateActiveCheck(w http.ResponseWriter, r *http.Request) {
 
 	s.audit(r, "update_active_check", ac.Target, fmt.Sprintf("id=%d", id))
 	s.refreshMetrics()
+	ac.Config = s.maskActiveCheckConfig(ac.Config)
 	writeJSON(w, http.StatusOK, ac)
 }
 
@@ -234,6 +253,9 @@ func (s *Server) ListActiveChecksByHostAPI(w http.ResponseWriter, r *http.Reques
 	}
 	if checks == nil {
 		checks = []db.ActiveCheck{}
+	}
+	for i := range checks {
+		checks[i].Config = s.maskActiveCheckConfig(checks[i].Config)
 	}
 	writeJSON(w, http.StatusOK, checks)
 }
@@ -297,4 +319,13 @@ func (s *Server) ListPlugins(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) maskActiveCheckConfig(config json.RawMessage) json.RawMessage {
+	plain, err := crypto.DecryptIfNeeded(string(config), s.Config.EncryptionKey)
+	if err != nil {
+		slog.Warn("failed to decrypt active check config", "error", err)
+		return config
+	}
+	return json.RawMessage(crypto.MaskSensitiveJSON(plain))
 }

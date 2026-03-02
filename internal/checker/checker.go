@@ -214,6 +214,14 @@ func (c *Checker) executeActiveCheck(ctx context.Context, check db.ActiveCheck) 
 		return
 	}
 
+	// Decrypt config if encrypted
+	configJSON, err := crypto.DecryptIfNeeded(string(check.Config), c.encryptionKey)
+	if err != nil {
+		logger.Error("checker: decrypt active check config failed", "error", err)
+		return
+	}
+	check.Config = json.RawMessage(configJSON)
+
 	checkCtx, cancel := context.WithTimeout(ctx, time.Duration(check.Timeout)*time.Second)
 	defer cancel()
 

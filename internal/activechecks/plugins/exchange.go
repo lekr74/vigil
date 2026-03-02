@@ -1,0 +1,287 @@
+package plugins
+
+import (
+	"context"
+	"crypto/tls"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"strings"
+	"time"
+
+	"github.com/asrinfopro/vigil/internal/activechecks"
+)
+
+type ExchangeConfig struct {
+	Username           string `json:"username"`
+	Password           string `json:"password"`
+	TimeoutSeconds     int    `json:"timeout_seconds"`
+	InsecureSkipVerify bool   `json:"insecure_skip_verify"`
+}
+
+type ExchangePlugin struct{}
+
+func NewExchangePlugin() *ExchangePlugin { return &ExchangePlugin{} }
+
+func (p *ExchangePlugin) Type() string { return "exchange" }
+
+func (p *ExchangePlugin) Validate(config json.RawMessage) error {
+	if len(config) == 0 {
+		return fmt.Errorf("exchange config is required (username and password)")
+	}
+	var cfg ExchangeConfig
+	if err := json.Unmarshal(config, &cfg); err != nil {
+		return fmt.Errorf("invalid exchange config: %w", err)
+	}
+	if cfg.Username == "" {
+		return fmt.Errorf("username is required")
+	}
+	if cfg.Password == "" {
+		return fmt.Errorf("password is required")
+	}
+	return nil
+}
+
+func (p *ExchangePlugin) DefaultConfig() json.RawMessage {
+	return json.RawMessage(`{"username":"","password":"","timeout_seconds":60,"insecure_skip_verify":true}`)
+}
+
+func (p *ExchangePlugin) Execute(ctx context.Context, target string, rawConfig json.RawMessage) (*activechecks.CheckResult, error) {
+	var cfg ExchangeConfig
+	if len(rawConfig) > 0 {
+		if err := json.Unmarshal(rawConfig, &cfg); err != nil {
+			return nil, fmt.Errorf("invalid exchange config: %w", err)
+		}
+	}
+	if cfg.Username == "" || cfg.Password == "" {
+		return nil, fmt.Errorf("exchange: username and password are required")
+	}
+	if cfg.TimeoutSeconds <= 0 {
+		cfg.TimeoutSeconds = 60
+	}
+
+	result := &activechecks.CheckResult{
+		Timestamp: time.Now(),
+		Details:   make(map[string]any),
+	}
+
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{
+		Jar: jar,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{
+				InsecureSkipVerify: cfg.InsecureSkipVerify,
+				ServerName:         target,
+			},
+		},
+		Timeout: time.Duration(cfg.TimeoutSeconds) * time.Second,
+	}
+
+	owaURL := fmt.Sprintf("https://%s/owa/", target)
+
+	// Step 1: GET /owa/
+	start := time.Now()
+	statusCode, body, path, err := fetchOWA(ctx, client, owaURL)
+	latency := time.Since(start)
+	result.Latency = latency
+	result.Details["ResponseTime"] = int(latency.Milliseconds())
+	result.Details["Connected"] = err == nil
+
+	if err != nil {
+		result.Status = activechecks.StatusDown
+		result.Message = fmt.Sprintf("Failed to access OWA: %v", err)
+		result.Error = err
+		result.Details["Status"] = 0
+		result.Details["Body"] = ""
+		return result, nil
+	}
+
+	bodyLower := strings.ToLower(body)
+
+	// Step 2: If login form detected, authenticate
+	if needsOWAAuthentication(statusCode, path, bodyLower) {
+		if err := authenticateOWA(ctx, client, target, cfg.Username, cfg.Password); err != nil {
+			result.Status = activechecks.StatusDown
+			result.Message = err.Error()
+			result.Details["Status"] = statusCode
+			result.Details["Body"] = truncate(body, 1<<20)
+			return result, nil
+		}
+
+		// Re-fetch OWA after authentication
+		statusCode, body, path, err = fetchOWA(ctx, client, owaURL)
+		if err != nil {
+			result.Status = activechecks.StatusDown
+			result.Message = fmt.Sprintf("Failed to access OWA after login: %v", err)
+			result.Error = err
+			result.Details["Status"] = 0
+			result.Details["Body"] = ""
+			return result, nil
+		}
+		bodyLower = strings.ToLower(body)
+
+		// Update latency to include auth round-trip
+		latency = time.Since(start)
+		result.Latency = latency
+		result.Details["ResponseTime"] = int(latency.Milliseconds())
+	}
+
+	result.Details["Status"] = statusCode
+	result.Details["Body"] = truncate(body, 1<<20)
+
+	// Step 3: Analyze response
+	// Check for error pages in body
+	if strings.Contains(bodyLower, "http error 503") || strings.Contains(bodyLower, "503 service unavailable") {
+		result.Status = activechecks.StatusDown
+		result.Message = "Service Unavailable (503)"
+		return result, nil
+	}
+	if strings.Contains(bodyLower, "http error 500") || strings.Contains(bodyLower, "internal server error") {
+		result.Status = activechecks.StatusDown
+		result.Message = "Internal Server Error (500)"
+		return result, nil
+	}
+	if strings.Contains(bodyLower, "http error 502") || strings.Contains(bodyLower, "bad gateway") {
+		result.Status = activechecks.StatusDown
+		result.Message = "Bad Gateway (502)"
+		return result, nil
+	}
+
+	// Check HTTP status code
+	switch {
+	case statusCode == 200 || statusCode == 302:
+		if needsOWAAuthentication(statusCode, path, bodyLower) {
+			result.Status = activechecks.StatusDown
+			result.Message = "Authentication failed - invalid credentials"
+			return result, nil
+		}
+		result.Status = activechecks.StatusUp
+		result.Message = fmt.Sprintf("OWA accessible (HTTP %d)", statusCode)
+	case statusCode >= 500:
+		result.Status = activechecks.StatusDown
+		result.Message = fmt.Sprintf("Server error (HTTP %d)", statusCode)
+	case statusCode == 401 || statusCode == 403 || statusCode == 440:
+		result.Status = activechecks.StatusDown
+		result.Message = "Authentication failed"
+	default:
+		result.Status = activechecks.StatusDegraded
+		result.Message = fmt.Sprintf("Unexpected response (HTTP %d)", statusCode)
+	}
+
+	return result, nil
+}
+
+func fetchOWA(ctx context.Context, client *http.Client, url string) (int, string, string, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	if err != nil {
+		return 0, "", "", err
+	}
+	req.Header.Set("User-Agent", "Vigil-Exchange-Monitor/1.0")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, "", "", err
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return resp.StatusCode, "", "", err
+	}
+
+	path := ""
+	if resp.Request != nil && resp.Request.URL != nil {
+		path = resp.Request.URL.Path
+	}
+
+	return resp.StatusCode, string(body), path, nil
+}
+
+func authenticateOWA(ctx context.Context, client *http.Client, host, username, password string) error {
+	// GET login page to obtain cookies
+	loginURL := fmt.Sprintf("https://%s/owa/auth/logon.aspx", host)
+	req, err := http.NewRequestWithContext(ctx, "GET", loginURL, nil)
+	if err != nil {
+		return fmt.Errorf("failed to create login request: %v", err)
+	}
+	req.Header.Set("User-Agent", "Vigil-Exchange-Monitor/1.0")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("failed to reach login page: %v", err)
+	}
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("login page returned status %d", resp.StatusCode)
+	}
+
+	// POST credentials
+	authURL := fmt.Sprintf("https://%s/owa/auth.owa", host)
+	formData := fmt.Sprintf("destination=https://%s/owa/&flags=4&forcedownlevel=0&username=%s&password=%s&isUtf8=1",
+		host, username, password)
+
+	req, err = http.NewRequestWithContext(ctx, "POST", authURL, strings.NewReader(formData))
+	if err != nil {
+		return fmt.Errorf("failed to create auth request: %v", err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("User-Agent", "Vigil-Exchange-Monitor/1.0")
+
+	resp, err = client.Do(req)
+	if err != nil {
+		return fmt.Errorf("authentication failed: %v", err)
+	}
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+
+	return nil
+}
+
+func needsOWAAuthentication(statusCode int, path string, bodyLower string) bool {
+	if statusCode == http.StatusUnauthorized || statusCode == http.StatusForbidden || statusCode == 440 {
+		return true
+	}
+
+	if path != "" {
+		lowerPath := strings.ToLower(path)
+		if strings.Contains(lowerPath, "/auth/logon") ||
+			strings.Contains(lowerPath, "logon.aspx") ||
+			strings.Contains(lowerPath, "/auth/error") {
+			return true
+		}
+	}
+
+	loginMarkers := []string{
+		`form id="logonform"`,
+		`id="logonform"`,
+		`id="passwordtextbox"`,
+		`name="password"`,
+		`action="/owa/auth.owa"`,
+		`action='/owa/auth.owa'`,
+		`logonerror`,
+		`session has expired`,
+		`invalid user name or password`,
+		`use your domain\user name`,
+		`type your user name`,
+		`placeholder="domain\user`,
+	}
+
+	for _, marker := range loginMarkers {
+		if strings.Contains(bodyLower, marker) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func truncate(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[:maxLen]
+}

@@ -8,4 +8,5 @@ func init() {
 	activechecks.Register(NewPingPlugin())
 	activechecks.Register(NewDNSPlugin())
 	activechecks.Register(NewTLSPlugin())
+	activechecks.Register(NewExchangePlugin())
 }
