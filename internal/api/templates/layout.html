@@ -5,43 +5,47 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vigil — {{.Title}}</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <link rel="icon" type="image/png" href="/static/vigil-icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
     <nav>
-        <div class="container-fluid navbar">
-            <a href="/" class="brand">Vigil</a>
-            <div class="nav-links">
-                <a href="/" {{if eq .CurrentPath "/"}}class="active"{{end}}>Dashboard</a>
-                <a href="/hosts" {{if hasPrefix .CurrentPath "/hosts"}}class="active"{{end}}>Hosts</a>
-                <a href="/groups" {{if hasPrefix .CurrentPath "/groups"}}class="active"{{end}}>Groups</a>
-                <a href="/services" {{if eq .CurrentPath "/services"}}class="active"{{end}}>Services</a>
-                <a href="/sentinels" {{if eq .CurrentPath "/sentinels"}}class="active"{{end}}>Sentinels</a>
-                <a href="/discovered" {{if eq .CurrentPath "/discovered"}}class="active"{{end}}>Discovered</a>
-                <a href="/active-checks" {{if hasPrefix .CurrentPath "/active-checks"}}class="active"{{end}}>Active Checks</a>
-                <a href="/tokens" {{if eq .CurrentPath "/tokens"}}class="active"{{end}}>Tokens</a>
-                <a href="/settings" {{if eq .CurrentPath "/settings"}}class="active"{{end}}>Settings</a>
-            </div>
-            <span class="nav-user">{{.Username}} <a href="/auth/logout" class="logout-link" title="Logout">&#x2197;</a></span>
+        <a href="/" class="nav-brand">Vigil</a>
+        <div class="nav-links">
+            <a href="/" {{if eq .CurrentPath "/"}}class="active"{{end}}>Dashboard</a>
+            <a href="/hosts" {{if hasPrefix .CurrentPath "/hosts"}}class="active"{{end}}>Hosts</a>
+            <a href="/groups" {{if hasPrefix .CurrentPath "/groups"}}class="active"{{end}}>Groups</a>
+            <a href="/services" {{if eq .CurrentPath "/services"}}class="active"{{end}}>Services</a>
+            <a href="/sentinels" {{if eq .CurrentPath "/sentinels"}}class="active"{{end}}>Sentinels</a>
+            <a href="/discovered" {{if eq .CurrentPath "/discovered"}}class="active"{{end}}>Discovered</a>
+            <a href="/active-checks" {{if hasPrefix .CurrentPath "/active-checks"}}class="active"{{end}}>Active Checks</a>
+            <a href="/tokens" {{if eq .CurrentPath "/tokens"}}class="active"{{end}}>Tokens</a>
+            <a href="/settings" {{if eq .CurrentPath "/settings"}}class="active"{{end}}>Settings</a>
+        </div>
+        <div class="nav-right">
+            <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
+                <span class="theme-icon">&#9790;</span>
+            </button>
+            <span class="nav-user"><span class="status-dot"></span> {{.Username}} <a href="/auth/logout" title="Logout">&#x2197;</a></span>
         </div>
     </nav>
     <main class="container">
         {{template "content" .}}
     </main>
     <footer class="container">
-        <small>Vigil {{.Version}} — dev</small>
+        <small>Vigil {{.Version}}</small>
     </footer>
     <div id="toast-container"></div>
     <dialog id="confirm-dialog" class="confirm-dialog">
-        <article>
-            <header><h3 id="confirm-title">Confirm</h3></header>
+        <div class="dialog-header"><h3 id="confirm-title">Confirm</h3></div>
+        <div class="dialog-body">
             <p class="confirm-message" id="confirm-message"></p>
-            <footer>
-                <button class="secondary" onclick="closeDialog('confirm-dialog')">Cancel</button>
-                <button class="contrast" id="confirm-ok">Confirm</button>
-            </footer>
-        </article>
+        </div>
+        <div class="dialog-footer">
+            <button class="btn btn-secondary" onclick="closeDialog('confirm-dialog')">Cancel</button>
+            <button class="btn btn-danger" id="confirm-ok">Confirm</button>
+        </div>
     </dialog>
     <script src="/static/app.js"></script>
 </body>

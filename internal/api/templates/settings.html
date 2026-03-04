@@ -7,13 +7,13 @@
 </div>
 
 <h2>Notification Channels</h2>
-<p style="color:var(--v-muted);font-size:0.88rem;margin-bottom:1rem">
+<p style="color:var(--text-muted);font-size:14px;margin-bottom:var(--sp-md)">
     Define reusable notification channels, then attach them to your hosts.
 </p>
-<button class="btn-add" onclick="openAddChannelDialog()" style="margin-bottom:1rem"><span class="icon">+</span> Add Channel</button>
+<button class="btn btn-primary" onclick="openAddChannelDialog()" style="margin-bottom:var(--sp-md)">+ Add Channel</button>
 
 {{if .Channels}}
-<div class="overflow-auto">
+<div class="table-card">
 <table>
     <thead>
         <tr>
@@ -28,8 +28,8 @@
         {{range .Channels}}
         <tr>
             <td><strong>{{.Name}}</strong></td>
-            <td><span class="badge badge-muted">{{.Type}}</span></td>
-            <td>{{if .Enabled}}<span class="badge badge-ok">&#x2713; On</span>{{else}}<span class="badge badge-muted">Off</span>{{end}}</td>
+            <td><span class="badge badge-neutral">{{.Type}}</span></td>
+            <td>{{if .Enabled}}<span class="badge badge-up">&#x2713; On</span>{{else}}<span class="badge badge-neutral">Off</span>{{end}}</td>
             <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
             <td>
                 <div class="actions">
@@ -54,14 +54,11 @@
 
 <!-- Add Channel Dialog -->
 <dialog id="add-channel-dialog">
-    <article>
-        <header>
-            <button aria-label="Close" rel="prev" onclick="closeDialog('add-channel-dialog')"></button>
-            <h3>Add Notification Channel</h3>
-        </header>
-        <form onsubmit="event.preventDefault(); createNotificationChannel(this)">
-            <label>Name <input type="text" name="name" required placeholder="e.g. Ops Telegram"></label>
-            <label>Type
+    <div class="dialog-header"><h3>Add Notification Channel</h3></div>
+    <form onsubmit="event.preventDefault(); createNotificationChannel(this)">
+        <div class="dialog-body">
+            <div class="form-group"><label>Name</label><input type="text" name="name" required placeholder="e.g. Ops Telegram"></div>
+            <div class="form-group"><label>Type</label>
                 <select name="type" onchange="onChannelTypeChange(this.closest('form'), 'add')">
                     <option value="telegram">Telegram</option>
                     <option value="discord">Discord</option>
@@ -70,29 +67,26 @@
                     <option value="teams">Microsoft Teams</option>
                     <option value="generic">Generic Webhook</option>
                 </select>
-            </label>
+            </div>
             <div id="add-channel-fields">
                 <!-- Dynamically injected by onChannelTypeChange() -->
             </div>
-            <label><input type="checkbox" name="enabled" checked> Enabled</label>
-            <footer>
-                <button type="button" class="secondary" onclick="closeDialog('add-channel-dialog')">Cancel</button>
-                <button type="submit">Create</button>
-            </footer>
-        </form>
-    </article>
+            <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="enabled" checked> Enabled</label>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeDialog('add-channel-dialog')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Create</button>
+        </div>
+    </form>
 </dialog>
 
 <!-- Edit Channel Dialog -->
 <dialog id="edit-channel-dialog">
-    <article>
-        <header>
-            <button aria-label="Close" rel="prev" onclick="closeDialog('edit-channel-dialog')"></button>
-            <h3>Edit Notification Channel</h3>
-        </header>
-        <form onsubmit="event.preventDefault(); updateNotificationChannel(this.dataset.channelId, this)">
-            <label>Name <input type="text" name="name" required></label>
-            <label>Type
+    <div class="dialog-header"><h3>Edit Notification Channel</h3></div>
+    <form onsubmit="event.preventDefault(); updateNotificationChannel(this.dataset.channelId, this)">
+        <div class="dialog-body">
+            <div class="form-group"><label>Name</label><input type="text" name="name" required></div>
+            <div class="form-group"><label>Type</label>
                 <select name="type" onchange="onChannelTypeChange(this.closest('form'), 'edit')">
                     <option value="telegram">Telegram</option>
                     <option value="discord">Discord</option>
@@ -101,18 +95,18 @@
                     <option value="teams">Microsoft Teams</option>
                     <option value="generic">Generic Webhook</option>
                 </select>
-            </label>
-            <p style="color:var(--v-muted);font-size:0.82rem;margin-bottom:0.5rem">Fill in the fields below to update the URL. Leave empty to keep the current configuration.</p>
+            </div>
+            <p style="color:var(--text-muted);font-size:13px;margin-bottom:var(--sp-sm)">Fill in the fields below to update the URL. Leave empty to keep the current configuration.</p>
             <div id="edit-channel-fields">
                 <!-- Dynamically injected by onChannelTypeChange() -->
             </div>
-            <label><input type="checkbox" name="enabled"> Enabled</label>
-            <footer>
-                <button type="button" class="secondary" onclick="closeDialog('edit-channel-dialog')">Cancel</button>
-                <button type="submit">Save</button>
-            </footer>
-        </form>
-    </article>
+            <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="enabled"> Enabled</label>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeDialog('edit-channel-dialog')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+    </form>
 </dialog>
 
 {{end}}

@@ -8,8 +8,8 @@
 <div class="page-header">
     <h1>Active Checks</h1>
     <div class="header-actions">
-        <button class="icon-btn" onclick="toggleFilter()" title="Filter"><span class="icon">&#x1f50d;</span></button>
-        <button class="btn-add" onclick="openDialog('add-ac-dialog')"><span class="icon">+</span> Add</button>
+        <button class="btn btn-secondary btn-icon" onclick="toggleFilter()" title="Filter">&#x1f50d;</button>
+        <button class="btn btn-primary" onclick="openDialog('add-ac-dialog')">+ Add</button>
     </div>
 </div>
 
@@ -29,13 +29,13 @@
             <option value="down" {{if eq $filter.status "down"}}selected{{end}}>Down</option>
             <option value="degraded" {{if eq $filter.status "degraded"}}selected{{end}}>Degraded</option>
         </select>
-        <button type="submit" class="btn-sm">Apply</button>
+        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
         {{if or $filter.plugin_type $filter.status}}<a href="/active-checks" class="btn-clear">Clear</a>{{end}}
     </div>
 </form>
 
 {{if .Checks}}
-<div class="overflow-auto">
+<div class="table-card">
 <table>
     <thead>
         <tr>
@@ -53,15 +53,15 @@
         {{range .Checks}}
         <tr>
             <td><strong>{{index $hostMap .HostID}}</strong></td>
-            <td><span class="badge badge-muted">{{.PluginType}}</span></td>
+            <td><span class="badge badge-neutral">{{.PluginType}}</span></td>
             <td class="mono">{{.Target}}</td>
             <td>
                 {{with (index $lastResults .ID)}}
-                    {{if eq .Status "up"}}<span class="badge badge-ok">&#x2713; up</span>
-                    {{else if eq .Status "down"}}<span class="badge badge-danger">&#x2717; down</span>
-                    {{else if eq .Status "degraded"}}<span class="badge badge-warn">&#x26a0; degraded</span>
-                    {{else}}<span class="badge badge-muted">-</span>{{end}}
-                {{else}}<span class="badge badge-muted">pending</span>
+                    {{if eq .Status "up"}}<span class="badge badge-up">&#x2713; up</span>
+                    {{else if eq .Status "down"}}<span class="badge badge-down">&#x2717; down</span>
+                    {{else if eq .Status "degraded"}}<span class="badge badge-degraded">&#x26a0; degraded</span>
+                    {{else}}<span class="badge badge-neutral">-</span>{{end}}
+                {{else}}<span class="badge badge-neutral">pending</span>
                 {{end}}
             </td>
             <td>
@@ -94,21 +94,18 @@
 
 <!-- Add Active Check Dialog -->
 <dialog id="add-ac-dialog">
-    <article>
-        <header>
-            <button aria-label="Close" rel="prev" onclick="closeDialog('add-ac-dialog')"></button>
-            <h3>Add Active Check</h3>
-        </header>
-        <form onsubmit="event.preventDefault(); createActiveCheck(this)">
-            <label>Host
+    <div class="dialog-header"><h3>Add Active Check</h3></div>
+    <form onsubmit="event.preventDefault(); createActiveCheck(this)">
+        <div class="dialog-body">
+            <div class="form-group"><label>Host</label>
                 <select name="host_id" required>
                     <option value="">Select host...</option>
                     {{with .Data}}{{range .Hosts}}
                     <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Hostname}}{{end}}</option>
                     {{end}}{{end}}
                 </select>
-            </label>
-            <label>Plugin Type
+            </div>
+            <div class="form-group"><label>Plugin Type</label>
                 <select name="plugin_type" required onchange="onPluginTypeChange(this)">
                     <option value="http">HTTP</option>
                     <option value="tcp">TCP</option>
@@ -116,25 +113,25 @@
                     <option value="dns">DNS</option>
                     <option value="tls">TLS</option>
                 </select>
-            </label>
-            <label>Target <input type="text" name="target" required placeholder="https://example.com/health"></label>
-            <div class="grid">
-                <label>Check Interval <small>seconds</small> <input type="number" name="check_interval" value="300" min="10"></label>
-                <label>Timeout <small>seconds</small> <input type="number" name="timeout" value="10" min="1" max="120"></label>
             </div>
-            <label>Conditions <small>expr syntax</small>
+            <div class="form-group"><label>Target</label><input type="text" name="target" required placeholder="https://example.com/health"></div>
+            <div class="form-row">
+                <div class="form-group"><label>Check Interval <small>seconds</small></label><input type="number" name="check_interval" value="300" min="10"></div>
+                <div class="form-group"><label>Timeout <small>seconds</small></label><input type="number" name="timeout" value="10" min="1" max="120"></div>
+            </div>
+            <div class="form-group"><label>Conditions <small>expr syntax</small></label>
                 <textarea name="conditions" rows="2" placeholder="Status == 200 && ResponseTime < 500"></textarea>
-            </label>
-            <label>Config <small>JSON — auto-filled per plugin</small>
+            </div>
+            <div class="form-group"><label>Config <small>JSON — auto-filled per plugin</small></label>
                 <textarea name="config" rows="5" id="ac-config-textarea"></textarea>
-            </label>
-            <label><input type="checkbox" name="enabled" checked> Enabled</label>
-            <footer>
-                <button type="button" class="secondary" onclick="closeDialog('add-ac-dialog')">Cancel</button>
-                <button type="submit">Create</button>
-            </footer>
-        </form>
-    </article>
+            </div>
+            <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="enabled" checked> Enabled</label>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeDialog('add-ac-dialog')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Create</button>
+        </div>
+    </form>
 </dialog>
 
 <script>

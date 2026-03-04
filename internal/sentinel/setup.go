@@ -17,21 +17,64 @@ const setupHTML = `<!DOCTYPE html>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Vigil Sentinel Setup</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Jura:wght@400;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
-        body { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-        main { max-width: 480px; width: 100%%; padding: 2rem; }
-        .logo { text-align: center; font-size: 2rem; margin-bottom: 1rem; }
-        .status { margin-top: 1rem; padding: 1rem; border-radius: 8px; display: none; }
-        .status.ok { background: #1a472a; color: #4ade80; display: block; }
-        .status.error { background: #4a1a1a; color: #f87171; display: block; }
-        input[name="token"] { font-family: monospace; font-size: 0.85rem; }
+        :root {
+            --bg-body: #0a0e17; --bg-card: #111827; --border: #1e293b;
+            --text-primary: #e2e8f0; --text-secondary: #94a3b8; --text-muted: #64748b;
+            --accent: #3b82f6; --accent-hover: #2563eb;
+            --color-up: #22c55e; --color-up-bg: rgba(34,197,94,.12);
+            --color-down: #ef4444; --color-down-bg: rgba(239,68,68,.12);
+            --radius-md: 8px; --sp-sm: 8px; --sp-md: 16px; --sp-lg: 24px;
+        }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg-body); color: var(--text-primary);
+            display: flex; justify-content: center; align-items: center; min-height: 100vh;
+        }
+        main { max-width: 480px; width: 100%%; padding: var(--sp-lg); }
+        .logo {
+            text-align: center; font-family: 'Jura', sans-serif;
+            font-size: 1.75rem; font-weight: 700; letter-spacing: 2px;
+            margin-bottom: var(--sp-sm);
+        }
+        h2 { text-align: center; font-family: 'Jura', sans-serif; font-weight: 600; margin-bottom: var(--sp-sm); }
+        p { color: var(--text-secondary); text-align: center; margin-bottom: var(--sp-lg); font-size: 14px; }
+        form {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: var(--radius-md); padding: var(--sp-lg);
+        }
+        label { display: block; font-size: 13px; font-weight: 500; color: var(--text-secondary); margin-bottom: var(--sp-md); }
+        input {
+            display: block; width: 100%%; margin-top: 6px; padding: 10px 12px;
+            background: var(--bg-body); border: 1px solid var(--border);
+            border-radius: var(--radius-md); color: var(--text-primary);
+            font-family: inherit; font-size: 14px; outline: none;
+            transition: border-color .2s;
+        }
+        input:focus { border-color: var(--accent); }
+        input[name="token"] { font-family: 'JetBrains Mono', monospace; font-size: 0.85rem; }
+        button[type="submit"] {
+            display: block; width: 100%%; padding: 10px; margin-top: var(--sp-md);
+            background: var(--accent); color: #fff; border: none;
+            border-radius: var(--radius-md); font-family: inherit;
+            font-size: 14px; font-weight: 600; cursor: pointer;
+            transition: background .2s;
+        }
+        button[type="submit"]:hover:not(:disabled) { background: var(--accent-hover); }
+        button[type="submit"]:disabled { opacity: .6; cursor: not-allowed; }
+        .status { margin-top: var(--sp-md); padding: var(--sp-md); border-radius: var(--radius-md); display: none; font-size: 14px; }
+        .status.ok { background: var(--color-up-bg); color: var(--color-up); display: block; }
+        .status.error { background: var(--color-down-bg); color: var(--color-down); display: block; }
+        .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%%; animation: spin .6s linear infinite; vertical-align: middle; margin-right: 6px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
     </style>
 </head>
 <body>
     <main>
         <div class="logo">&#x1f4e1; Vigil Sentinel</div>
-        <h2 style="text-align:center">Setup</h2>
+        <h2>Setup</h2>
         <p>Paste the token from the Vigil dashboard to register this sentinel.</p>
         <form id="setup-form">
             <label>Vigil Server URL
@@ -53,7 +96,7 @@ const setupHTML = `<!DOCTYPE html>
             const form = e.target;
             const btn = form.querySelector('button');
             const status = document.getElementById('status');
-            btn.setAttribute('aria-busy', 'true');
+            btn.innerHTML = '<span class="spinner"></span>Registering...';
             btn.disabled = true;
             status.className = 'status';
             status.style.display = 'none';
@@ -75,13 +118,13 @@ const setupHTML = `<!DOCTYPE html>
                 } else {
                     status.className = 'status error';
                     status.textContent = data.error;
-                    btn.removeAttribute('aria-busy');
+                    btn.textContent = 'Register';
                     btn.disabled = false;
                 }
             } catch (err) {
                 status.className = 'status error';
                 status.textContent = err.message;
-                btn.removeAttribute('aria-busy');
+                btn.textContent = 'Register';
                 btn.disabled = false;
             }
         });

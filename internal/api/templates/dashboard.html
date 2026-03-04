@@ -8,22 +8,22 @@
 </div>
 
 <div class="stat-grid">
-    <div class="stat-card stat-info">
+    <div class="stat-card">
         <div class="stat-icon">&#x1f5a5;</div>
         <div class="stat-value">{{.TotalHosts}}</div>
         <div class="stat-label">Hosts</div>
     </div>
-    <div class="stat-card stat-ok">
+    <div class="stat-card">
         <div class="stat-icon">&#x2699;</div>
         <div class="stat-value">{{.TotalServices}}</div>
         <div class="stat-label">Services</div>
     </div>
-    <div class="stat-card {{if gt .TotalGaps 0}}stat-error{{else}}stat-ok{{end}}">
+    <div class="stat-card">
         <div class="stat-icon">&#x26a0;</div>
-        <div class="stat-value">{{.TotalGaps}}</div>
+        <div class="stat-value {{if gt .TotalGaps 0}}danger{{end}}">{{.TotalGaps}}</div>
         <div class="stat-label">Gaps</div>
     </div>
-    <div class="stat-card stat-info">
+    <div class="stat-card">
         <div class="stat-icon">&#x1f4e1;</div>
         <div class="stat-value">{{.TotalSentinels}}</div>
         <div class="stat-label">Sentinels</div>
@@ -32,7 +32,7 @@
 
 {{if .Groups}}
 <h2 class="section-heading">Service Groups</h2>
-<div class="overflow-auto">
+<div class="table-card">
 <table>
     <thead>
         <tr>
@@ -49,11 +49,11 @@
             <td>{{if .Icon}}{{.Icon}} {{end}}{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
             <td>{{.ServiceCount}}</td>
             <td>{{.HostCount}}</td>
-            <td>{{if gt .GapCount 0}}<span class="badge badge-error">{{.GapCount}}</span>{{else}}<span class="badge badge-ok">0</span>{{end}}</td>
+            <td>{{if gt .GapCount 0}}<span class="badge badge-down">{{.GapCount}}</span>{{else}}<span class="badge badge-up">0</span>{{end}}</td>
             <td>
                 {{if gt .HostCount 0}}
                 <progress value="{{sub .HostCount .GapCount}}" max="{{.HostCount}}"></progress>
-                {{else}}<span class="badge badge-muted">-</span>{{end}}
+                {{else}}<span class="badge badge-neutral">-</span>{{end}}
             </td>
         </tr>
         {{end}}
@@ -65,7 +65,7 @@
 
 {{with .Gaps}}
 <h2 class="section-heading">Active Gaps</h2>
-<div class="overflow-auto">
+<div class="table-card">
 <table>
     <thead>
         <tr><th>Host</th><th>Service</th><th>Group</th></tr>
@@ -85,7 +85,7 @@
 
 {{with .FailingActive}}
 <h2 class="section-heading">Failing Active Checks</h2>
-<div class="overflow-auto">
+<div class="table-card">
 <table>
     <thead>
         <tr><th>Host</th><th>Service</th><th>Sentinel</th><th>Message</th></tr>
@@ -96,7 +96,7 @@
             <td><a href="/hosts/{{.HostID}}">Host #{{.HostID}}</a></td>
             <td>Service #{{.ServiceID}}</td>
             <td>Sentinel #{{.SentinelID}}</td>
-            <td><span class="badge badge-error">{{.Message}}</span></td>
+            <td><span class="badge badge-down">{{.Message}}</span></td>
         </tr>
         {{end}}
     </tbody>

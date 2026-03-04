@@ -8,8 +8,8 @@
 <div class="page-header">
     <h1>Hosts</h1>
     <div class="header-actions">
-        <button class="icon-btn" onclick="toggleFilter()" title="Filter"><span class="icon">&#x1f50d;</span></button>
-        <button class="btn-add" onclick="openDialog('add-host-dialog')"><span class="icon">+</span> Add</button>
+        <button class="btn btn-secondary btn-icon" onclick="toggleFilter()" title="Filter">&#x1f50d;</button>
+        <button class="btn btn-primary" onclick="openDialog('add-host-dialog')">+ Add</button>
     </div>
 </div>
 
@@ -23,12 +23,12 @@
             <option value="{{.Name}}" {{if eq $filter.group .Name}}selected{{end}}>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
             {{end}}
         </select>
-        <button type="submit" class="btn-sm">Apply</button>
+        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
         {{if or $filter.search $filter.tag $filter.group}}<a href="/hosts" class="btn-clear">Clear</a>{{end}}
     </div>
 </form>
 
-<div class="overflow-auto">
+<div class="table-card">
 <table id="hosts-table">
     <thead>
         <tr>
@@ -46,8 +46,8 @@
         <tr>
             <td><a href="/hosts/{{.ID}}"><strong>{{.Hostname}}</strong></a></td>
             <td>{{.DisplayName}}</td>
-            <td>{{if .GroupID}}<span class="badge badge-info">{{index $gm (deref .GroupID)}}</span>{{else}}<span class="badge badge-muted">-</span>{{end}}</td>
-            <td>{{with index $cs .ID}}{{if eq .Present .Expected}}<span class="badge badge-ok">&#x2713; {{.Present}}/{{.Expected}}</span>{{else}}<span class="badge badge-warn">&#x26a0; {{.Present}}/{{.Expected}}</span>{{end}}{{else}}<span class="badge badge-muted">-</span>{{end}}</td>
+            <td>{{if .GroupID}}<span class="badge badge-info">{{index $gm (deref .GroupID)}}</span>{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
+            <td>{{with index $cs .ID}}{{if eq .Present .Expected}}<span class="badge badge-up">&#x2713; {{.Present}}/{{.Expected}}</span>{{else}}<span class="badge badge-degraded">&#x26a0; {{.Present}}/{{.Expected}}</span>{{end}}{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
             <td>
                 {{if .Tags}}<div class="tag-list">{{range $i, $t := split .Tags ", "}}<span class="tag">{{$t}}</span>{{end}}</div>{{end}}
             </td>
@@ -75,59 +75,53 @@
 
 <!-- Add Host Dialog -->
 <dialog id="add-host-dialog">
-    <article>
-        <header>
-            <button aria-label="Close" rel="prev" onclick="closeDialog('add-host-dialog')"></button>
-            <h3>Add Host</h3>
-        </header>
-        <form onsubmit="event.preventDefault(); createHost(this)">
-            <label>Hostname <input type="text" name="hostname" required placeholder="e.g. web-01.example.com"></label>
-            <label>Display Name <input type="text" name="display_name" placeholder="Web Server 01"></label>
-            <label>Description <textarea name="description" placeholder="Optional description"></textarea></label>
-            <label>Group
+    <div class="dialog-header"><h3>Add Host</h3></div>
+    <form onsubmit="event.preventDefault(); createHost(this)">
+        <div class="dialog-body">
+            <div class="form-group"><label>Hostname</label><input type="text" name="hostname" required placeholder="e.g. web-01.example.com"></div>
+            <div class="form-group"><label>Display Name</label><input type="text" name="display_name" placeholder="Web Server 01"></div>
+            <div class="form-group"><label>Description</label><textarea name="description" placeholder="Optional description"></textarea></div>
+            <div class="form-group"><label>Group</label>
                 <select name="group_id">
                     <option value="">No group</option>
                     {{with .Data}}{{range .Groups}}
                     <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
                     {{end}}{{end}}
                 </select>
-            </label>
-            <label>Tags <small>comma-separated</small> <input type="text" name="tags" placeholder="production, web, paris"></label>
-            <footer>
-                <button type="button" class="secondary" onclick="closeDialog('add-host-dialog')">Cancel</button>
-                <button type="submit">Create</button>
-            </footer>
-        </form>
-    </article>
+            </div>
+            <div class="form-group"><label>Tags <small>comma-separated</small></label><input type="text" name="tags" placeholder="production, web, paris"></div>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeDialog('add-host-dialog')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Create</button>
+        </div>
+    </form>
 </dialog>
 
 <!-- Edit Host Dialog -->
 <dialog id="edit-host-dialog">
-    <article>
-        <header>
-            <button aria-label="Close" rel="prev" onclick="closeDialog('edit-host-dialog')"></button>
-            <h3>Edit Host</h3>
-        </header>
-        <form onsubmit="event.preventDefault(); updateHost(this.elements.id.value, this)">
+    <div class="dialog-header"><h3>Edit Host</h3></div>
+    <form onsubmit="event.preventDefault(); updateHost(this.elements.id.value, this)">
+        <div class="dialog-body">
             <input type="hidden" name="id">
-            <label>Hostname <input type="text" name="hostname" required></label>
-            <label>Display Name <input type="text" name="display_name"></label>
-            <label>Description <textarea name="description"></textarea></label>
-            <label>Group
+            <div class="form-group"><label>Hostname</label><input type="text" name="hostname" required></div>
+            <div class="form-group"><label>Display Name</label><input type="text" name="display_name"></div>
+            <div class="form-group"><label>Description</label><textarea name="description"></textarea></div>
+            <div class="form-group"><label>Group</label>
                 <select name="group_id">
                     <option value="">No group</option>
                     {{with .Data}}{{range .Groups}}
                     <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
                     {{end}}{{end}}
                 </select>
-            </label>
-            <label>Tags <small>comma-separated</small> <input type="text" name="tags"></label>
-            <footer>
-                <button type="button" class="secondary" onclick="closeDialog('edit-host-dialog')">Cancel</button>
-                <button type="submit">Save</button>
-            </footer>
-        </form>
-    </article>
+            </div>
+            <div class="form-group"><label>Tags <small>comma-separated</small></label><input type="text" name="tags"></div>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeDialog('edit-host-dialog')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+    </form>
 </dialog>
 
 {{end}}

@@ -4,11 +4,11 @@
 {{with .Data}}
 <div class="page-header">
     <h1>API Tokens</h1>
-    <button class="btn-add" onclick="openDialog('add-token-dialog')"><span class="icon">+</span> New Token</button>
+    <button class="btn btn-primary" onclick="openDialog('add-token-dialog')">+ New Token</button>
 </div>
 
 {{if .Tokens}}
-<div class="overflow-auto">
+<div class="table-card">
 <table>
     <thead>
         <tr>
@@ -24,8 +24,8 @@
         <tr>
             <td><strong>{{.Name}}</strong></td>
             <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-            <td>{{if .LastUsed}}{{.LastUsed.Format "2006-01-02 15:04"}}{{else}}<span class="badge badge-muted">Never</span>{{end}}</td>
-            <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02"}}{{else}}<span class="badge badge-muted">Never</span>{{end}}</td>
+            <td>{{if .LastUsed}}{{.LastUsed.Format "2006-01-02 15:04"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
+            <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
             <td>
                 <div class="actions">
                     <button class="btn-icon-sm btn-icon-danger" title="Revoke" onclick="confirmAction('Revoke token &quot;{{.Name}}&quot;?', () => deleteAPIToken({{.ID}}))">&#x2715;</button>
@@ -47,35 +47,30 @@
 
 <!-- Add Token Dialog -->
 <dialog id="add-token-dialog">
-    <article>
-        <header>
-            <button aria-label="Close" rel="prev" onclick="closeDialog('add-token-dialog')"></button>
-            <h3>New API Token</h3>
-        </header>
-        <form onsubmit="event.preventDefault(); createAPIToken(this)">
-            <label>Name <input type="text" name="name" required placeholder="e.g. CI/CD Pipeline"></label>
-            <label>Expires <input type="date" name="expires_at"></label>
-            <footer>
-                <button type="button" class="secondary" onclick="closeDialog('add-token-dialog')">Cancel</button>
-                <button type="submit">Create</button>
-            </footer>
-        </form>
-    </article>
+    <div class="dialog-header"><h3>New API Token</h3></div>
+    <form onsubmit="event.preventDefault(); createAPIToken(this)">
+        <div class="dialog-body">
+            <div class="form-group"><label>Name</label><input type="text" name="name" required placeholder="e.g. CI/CD Pipeline"></div>
+            <div class="form-group"><label>Expires</label><input type="date" name="expires_at"></div>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeDialog('add-token-dialog')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Create</button>
+        </div>
+    </form>
 </dialog>
 
 <!-- Token Display Dialog -->
 <dialog id="api-token-dialog">
-    <article>
-        <header>
-            <h3>Token Created</h3>
-        </header>
-        <p><span class="badge badge-warn">&#x26a0; Important</span> Copy this token now! It will not be shown again.</p>
+    <div class="dialog-header"><h3>Token Created</h3></div>
+    <div class="dialog-body">
+        <p><span class="badge badge-degraded">&#x26a0; Important</span> Copy this token now! It will not be shown again.</p>
         <div class="token-display" id="api-token-value"></div>
-        <footer>
-            <button onclick="navigator.clipboard.writeText(document.getElementById('api-token-value').textContent); showToast('Token copied!')">Copy Token</button>
-            <button class="secondary" onclick="closeDialog('api-token-dialog'); location.reload()">Close</button>
-        </footer>
-    </article>
+    </div>
+    <div class="dialog-footer">
+        <button class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('api-token-value').textContent); showToast('Token copied!')">Copy Token</button>
+        <button class="btn btn-secondary" onclick="closeDialog('api-token-dialog'); location.reload()">Close</button>
+    </div>
 </dialog>
 
 {{end}}

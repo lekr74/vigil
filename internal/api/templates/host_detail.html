@@ -7,11 +7,11 @@
 {{$sentinelMap := .SentinelMap}}
 
 <div class="page-header">
-    <hgroup>
+    <div>
         <h1>{{.Host.Hostname}}</h1>
-        <p>{{.Host.DisplayName}} — {{.Host.Description}}</p>
-    </hgroup>
-    <button class="secondary" onclick="openEditDialog('edit-host-dialog', {hostname: '{{.Host.Hostname}}', display_name: '{{.Host.DisplayName}}', description: '{{.Host.Description}}', tags: '{{.Host.Tags}}', group_id: '{{if .Host.GroupID}}{{deref .Host.GroupID}}{{end}}'})">Edit Host</button>
+        <p class="page-subtitle">{{.Host.DisplayName}} — {{.Host.Description}}</p>
+    </div>
+    <button class="btn btn-secondary" onclick="openEditDialog('edit-host-dialog', {hostname: '{{.Host.Hostname}}', display_name: '{{.Host.DisplayName}}', description: '{{.Host.Description}}', tags: '{{.Host.Tags}}', group_id: '{{if .Host.GroupID}}{{deref .Host.GroupID}}{{end}}'})">Edit Host</button>
 </div>
 
 <!-- Tabs -->
@@ -23,61 +23,57 @@
 
 <!-- Tab: Overview -->
 <div class="tab-panel active" id="tab-overview">
-    <div class="grid">
-        <article>
-            <header>Info</header>
-            <div style="padding:0.5rem 0">
-                <dl class="info-grid">
-                    <dt>Group</dt>
-                    <dd>{{if .Host.GroupID}}<span class="badge badge-info">{{index $groupMap (deref .Host.GroupID)}}</span>{{else}}<span class="badge badge-muted">none</span>{{end}}</dd>
-                    <dt>Tags</dt>
-                    <dd>
-                        {{if .Host.Tags}}<div class="tag-list">{{range $i, $t := split .Host.Tags ", "}}<span class="tag">{{$t}}</span>{{end}}</div>{{else}}<span class="badge badge-muted">none</span>{{end}}
-                    </dd>
-                    <dt>Created</dt><dd>{{.Host.CreatedAt.Format "2006-01-02 15:04"}}</dd>
-                    <dt>Updated</dt><dd>{{.Host.UpdatedAt.Format "2006-01-02 15:04"}}</dd>
-                </dl>
-                {{if .ProviderLinks}}
-                <dl class="info-grid" style="margin-top:0.75rem">
-                    <dt>Links</dt>
-                    <dd>
-                        <div class="external-links">
-                            {{range .ProviderLinks}}
-                            <a href="{{.URL}}" target="_blank" rel="noopener" class="external-link">&#x2197; {{.ServiceName}}</a>
-                            {{end}}
-                        </div>
-                    </dd>
-                </dl>
-                {{end}}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-md);margin-bottom:var(--sp-lg)">
+        <div class="card">
+            <div class="card-header"><span class="card-title">Info</span></div>
+            <dl class="info-grid">
+                <dt>Group</dt>
+                <dd>{{if .Host.GroupID}}<span class="badge badge-info">{{index $groupMap (deref .Host.GroupID)}}</span>{{else}}<span class="badge badge-neutral">none</span>{{end}}</dd>
+                <dt>Tags</dt>
+                <dd>
+                    {{if .Host.Tags}}<div class="tag-list">{{range $i, $t := split .Host.Tags ", "}}<span class="tag">{{$t}}</span>{{end}}</div>{{else}}<span class="badge badge-neutral">none</span>{{end}}
+                </dd>
+                <dt>Created</dt><dd>{{.Host.CreatedAt.Format "2006-01-02 15:04"}}</dd>
+                <dt>Updated</dt><dd>{{.Host.UpdatedAt.Format "2006-01-02 15:04"}}</dd>
+            </dl>
+            {{if .ProviderLinks}}
+            <dl class="info-grid" style="margin-top:12px">
+                <dt>Links</dt>
+                <dd>
+                    <div class="external-links">
+                        {{range .ProviderLinks}}
+                        <a href="{{.URL}}" target="_blank" rel="noopener" class="external-link">&#x2197; {{.ServiceName}}</a>
+                        {{end}}
+                    </div>
+                </dd>
+            </dl>
+            {{end}}
+        </div>
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Aliases</span>
+                <button class="btn btn-secondary btn-sm" onclick="openDialog('add-alias-dialog')">+ Add</button>
             </div>
-        </article>
-        <article>
-            <header>
-                Aliases
-                <button class="outline header-action" onclick="openDialog('add-alias-dialog')">+ Add</button>
-            </header>
-            <div style="padding:0.25rem 0">
-                {{if .Aliases}}
-                <ul class="alias-list">
-                    {{range .Aliases}}
-                    <li>
-                        <span>{{.Alias}} <span class="alias-source">({{.Source}})</span></span>
-                        <button class="contrast outline" onclick="confirmAction('Delete alias {{.Alias}}?', () => deleteAlias({{.HostID}}, {{.ID}}))">&#x2715;</button>
-                    </li>
-                    {{end}}
-                </ul>
-                {{else}}
-                <div class="empty-state" style="padding:1.5rem 0">
-                    <p class="empty-hint">No aliases configured</p>
-                </div>
+            {{if .Aliases}}
+            <ul class="alias-list">
+                {{range .Aliases}}
+                <li>
+                    <span>{{.Alias}} <span class="alias-source">({{.Source}})</span></span>
+                    <button class="btn btn-danger btn-sm" onclick="confirmAction('Delete alias {{.Alias}}?', () => deleteAlias({{.HostID}}, {{.ID}}))">&#x2715;</button>
+                </li>
                 {{end}}
+            </ul>
+            {{else}}
+            <div class="empty-state" style="padding:var(--sp-lg) 0">
+                <p class="empty-hint">No aliases configured</p>
             </div>
-        </article>
+            {{end}}
+        </div>
     </div>
 
     {{if .Checks}}
     <h2 class="section-heading">Passive Checks (Latest)</h2>
-    <div class="overflow-auto">
+    <div class="table-card">
     <table>
         <thead>
             <tr><th>Service</th><th>Status</th><th>Checked At</th></tr>
@@ -86,7 +82,7 @@
             {{range .Checks}}
             <tr>
                 <td>{{with index $svcMap .ServiceID}}{{.}}{{else}}Service #{{$.ServiceID}}{{end}}</td>
-                <td>{{if .Present}}<span class="badge badge-ok">&#x2713; Present</span>{{else}}<span class="badge badge-error">&#x2717; Absent</span>{{end}}</td>
+                <td>{{if .Present}}<span class="badge badge-up">&#x2713; Present</span>{{else}}<span class="badge badge-down">&#x2717; Absent</span>{{end}}</td>
                 <td>{{.CheckedAt.Format "2006-01-02 15:04:05"}}</td>
             </tr>
             {{end}}
@@ -97,7 +93,7 @@
 
     {{if .ActiveChecks}}
     <h2 class="section-heading">Active Checks (Latest)</h2>
-    <div class="overflow-auto">
+    <div class="table-card">
     <table>
         <thead>
             <tr><th>Service</th><th>Sentinel</th><th>Status</th><th>Latency</th><th>Message</th><th>Checked At</th></tr>
@@ -107,7 +103,7 @@
             <tr>
                 <td>{{with index $svcMap .ServiceID}}{{.}}{{else}}Service #{{$.ServiceID}}{{end}}</td>
                 <td>Sentinel #{{.SentinelID}}</td>
-                <td>{{if .Success}}<span class="badge badge-ok">&#x2713; OK</span>{{else}}<span class="badge badge-error">&#x2717; FAIL</span>{{end}}</td>
+                <td>{{if .Success}}<span class="badge badge-up">&#x2713; OK</span>{{else}}<span class="badge badge-down">&#x2717; FAIL</span>{{end}}</td>
                 <td>{{printf "%.1f" .LatencyMs}}ms</td>
                 <td>{{.Message}}</td>
                 <td>{{.CheckedAt.Format "2006-01-02 15:04:05"}}</td>
@@ -118,11 +114,12 @@
     </div>
     {{end}}
 
-    <h2 class="section-heading">Active Checks (Plugins)
-        <button class="outline header-action" onclick="openAddCheckDialog()">+ Add Check</button>
+    <h2 class="section-heading" style="display:flex;align-items:center;justify-content:space-between">
+        Active Checks (Plugins)
+        <button class="btn btn-secondary btn-sm" onclick="openAddCheckDialog()">+ Add Check</button>
     </h2>
     {{if .PluginChecks}}
-    <div class="overflow-auto">
+    <div class="table-card">
     <table>
         <thead>
             <tr><th>Plugin</th><th>Target</th><th>Source</th><th>Status</th><th>Latency</th><th>Last Check</th><th>Actions</th></tr>
@@ -133,14 +130,14 @@
             {{if .Results}}
                 {{range .Results}}
                 <tr>
-                    <td><span class="badge badge-muted">{{$check.PluginType}}</span></td>
+                    <td><span class="badge badge-neutral">{{$check.PluginType}}</span></td>
                     <td class="mono">{{$check.Target}}</td>
-                    <td>{{if .SentinelID}}<span class="badge badge-muted">{{index $sentinelMap (deref .SentinelID)}}</span>{{else}}<span class="badge badge-muted">Server</span>{{end}}</td>
+                    <td>{{if .SentinelID}}<span class="badge badge-neutral">{{index $sentinelMap (deref .SentinelID)}}</span>{{else}}<span class="badge badge-neutral">Server</span>{{end}}</td>
                     <td>
-                        {{if eq .Status "up"}}<span class="badge badge-ok">&#x2713; up</span>
-                        {{else if eq .Status "down"}}<span class="badge badge-danger">&#x2717; down</span>
-                        {{else if eq .Status "degraded"}}<span class="badge badge-warn">&#x26a0; degraded</span>
-                        {{else}}<span class="badge badge-muted">-</span>{{end}}
+                        {{if eq .Status "up"}}<span class="badge badge-up">&#x2713; up</span>
+                        {{else if eq .Status "down"}}<span class="badge badge-down">&#x2717; down</span>
+                        {{else if eq .Status "degraded"}}<span class="badge badge-degraded">&#x26a0; degraded</span>
+                        {{else}}<span class="badge badge-neutral">-</span>{{end}}
                     </td>
                     <td>{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}</td>
                     <td>{{.Timestamp.Format "15:04:05"}}</td>
@@ -154,10 +151,10 @@
                 {{end}}
             {{else}}
             <tr>
-                <td><span class="badge badge-muted">{{$check.PluginType}}</span></td>
+                <td><span class="badge badge-neutral">{{$check.PluginType}}</span></td>
                 <td class="mono">{{$check.Target}}</td>
-                <td><span class="badge badge-muted">-</span></td>
-                <td><span class="badge badge-muted">pending</span></td>
+                <td><span class="badge badge-neutral">-</span></td>
+                <td><span class="badge badge-neutral">pending</span></td>
                 <td>-</td>
                 <td>-</td>
                 <td>
@@ -173,7 +170,7 @@
     </table>
     </div>
     {{else}}
-    <div class="empty-state" style="padding:1.5rem 0">
+    <div class="empty-state" style="padding:var(--sp-lg) 0">
         <p class="empty-hint">No active checks configured for this host</p>
     </div>
     {{end}}
@@ -205,8 +202,8 @@
 <div class="tab-panel" id="tab-expectations">
     {{if .Services}}
     <form onsubmit="event.preventDefault(); saveExpectations({{.Host.ID}})">
-        <p style="color:var(--v-muted);font-size:0.88rem;margin-bottom:1rem">Select which services this host is expected to appear in.</p>
-        <div class="overflow-auto">
+        <p style="color:var(--text-muted);font-size:14px;margin-bottom:var(--sp-md)">Select which services this host is expected to appear in.</p>
+        <div class="table-card">
         <table>
             <thead>
                 <tr><th>Service</th><th>Type</th><th>Expected</th></tr>
@@ -215,14 +212,14 @@
                 {{range .Services}}
                 <tr>
                     <td><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></td>
-                    <td><span class="badge badge-muted">{{.Type}}</span></td>
+                    <td><span class="badge badge-neutral">{{.Type}}</span></td>
                     <td><input type="checkbox" class="exp-checkbox" data-service-id="{{.ID}}" {{if index $expMap .ID}}checked{{end}}></td>
                 </tr>
                 {{end}}
             </tbody>
         </table>
         </div>
-        <button type="submit" style="margin-top:0.75rem">Save Expectations</button>
+        <button type="submit" class="btn btn-primary" style="margin-top:var(--sp-md)">Save Expectations</button>
     </form>
     {{else}}
     <div class="empty-state">
@@ -236,33 +233,28 @@
 <!-- Tab: Settings -->
 <div class="tab-panel" id="tab-settings">
     <h3>Notification Channels</h3>
-    <p style="color:var(--v-muted);font-size:0.88rem;margin-bottom:1rem">
+    <p style="color:var(--text-muted);font-size:14px;margin-bottom:var(--sp-md)">
         Select which channels receive alerts for all active checks on this host.
     </p>
     {{if .Channels}}
     <form onsubmit="event.preventDefault(); saveHostChannels({{.Host.ID}}, this)">
-        <fieldset>
+        <fieldset style="border:none;padding:0;margin:0">
             {{range .Channels}}
-            <label><input type="checkbox" name="channel_ids" value="{{.ID}}" {{if index $.Data.HostChannelSet .ID}}checked{{end}}> {{.Name}} <span class="badge badge-muted">{{.Type}}</span></label>
+            <label style="display:flex;align-items:center;gap:var(--sp-sm);margin-bottom:var(--sp-sm)"><input type="checkbox" name="channel_ids" value="{{.ID}}" {{if index $.Data.HostChannelSet .ID}}checked{{end}}> {{.Name}} <span class="badge badge-neutral">{{.Type}}</span></label>
             {{end}}
         </fieldset>
-        <div class="grid" style="margin-top:0.75rem">
-            <div></div>
-            <button type="submit">Save Channels</button>
-        </div>
+        <button type="submit" class="btn btn-primary" style="margin-top:var(--sp-md)">Save Channels</button>
     </form>
     {{else}}
-    <div class="empty-state" style="padding:1.5rem 0">
+    <div class="empty-state" style="padding:var(--sp-lg) 0">
         <p class="empty-hint">No channels configured. <a href="/settings">Add channels</a> first.</p>
     </div>
     {{end}}
 
-    <hr>
-
     <div class="danger-zone">
         <h3>Danger Zone</h3>
         <p>Deleting this host will remove all its aliases, expectations, and check data. This action cannot be undone.</p>
-        <button class="contrast" onclick="confirmAction('Delete host {{.Host.Hostname}}? This cannot be undone.', () => deleteHost({{.Host.ID}}))">Delete Host</button>
+        <button class="btn btn-danger" onclick="confirmAction('Delete host {{.Host.Hostname}}? This cannot be undone.', () => deleteHost({{.Host.ID}}))">Delete Host</button>
     </div>
 </div>
 
@@ -270,43 +262,37 @@
 
 <!-- Edit Host Dialog -->
 <dialog id="edit-host-dialog">
-    <article>
-        <header>
-            <button aria-label="Close" rel="prev" onclick="closeDialog('edit-host-dialog')"></button>
-            <h3>Edit Host</h3>
-        </header>
-        <form onsubmit="event.preventDefault(); updateHost({{with .Data}}{{.Host.ID}}{{end}}, this)">
-            <label>Hostname <input type="text" name="hostname" required></label>
-            <label>Display Name <input type="text" name="display_name"></label>
-            <label>Description <textarea name="description"></textarea></label>
-            <label>Group
+    <div class="dialog-header"><h3>Edit Host</h3></div>
+    <form onsubmit="event.preventDefault(); updateHost({{with .Data}}{{.Host.ID}}{{end}}, this)">
+        <div class="dialog-body">
+            <div class="form-group"><label>Hostname</label><input type="text" name="hostname" required></div>
+            <div class="form-group"><label>Display Name</label><input type="text" name="display_name"></div>
+            <div class="form-group"><label>Description</label><textarea name="description"></textarea></div>
+            <div class="form-group"><label>Group</label>
                 <select name="group_id">
                     <option value="">No group</option>
                     {{with .Data}}{{range .Groups}}
                     <option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
                     {{end}}{{end}}
                 </select>
-            </label>
-            <label>Tags <small>comma-separated</small> <input type="text" name="tags"></label>
-            <footer>
-                <button type="button" class="secondary" onclick="closeDialog('edit-host-dialog')">Cancel</button>
-                <button type="submit">Save</button>
-            </footer>
-        </form>
-    </article>
+            </div>
+            <div class="form-group"><label>Tags <small>comma-separated</small></label><input type="text" name="tags"></div>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeDialog('edit-host-dialog')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+    </form>
 </dialog>
 
 <!-- Add Active Check Dialog -->
 <dialog id="add-ac-dialog">
-    <article>
-        <header>
-            <button aria-label="Close" rel="prev" onclick="closeDialog('add-ac-dialog')"></button>
-            <h3>Add Active Check</h3>
-        </header>
-        <form onsubmit="event.preventDefault(); createActiveCheckFromHost(this)">
+    <div class="dialog-header"><h3>Add Active Check</h3></div>
+    <form onsubmit="event.preventDefault(); createActiveCheckFromHost(this)">
+        <div class="dialog-body">
             {{with .Data}}
             <input type="hidden" name="host_id" value="{{.Host.ID}}">
-            <label>Plugin Type
+            <div class="form-group"><label>Plugin Type</label>
                 <select name="plugin_type" required onchange="onPluginTypeChange(this)">
                     <option value="http">HTTP</option>
                     <option value="tcp">TCP</option>
@@ -314,44 +300,41 @@
                     <option value="dns">DNS</option>
                     <option value="tls">TLS</option>
                 </select>
-            </label>
-            <label>Target <input type="text" name="target" required value="{{.Host.Hostname}}"></label>
-            <div class="grid">
-                <label>Check Interval <small>seconds</small> <input type="number" name="check_interval" value="300" min="10"></label>
-                <label>Timeout <small>seconds</small> <input type="number" name="timeout" value="10" min="1" max="120"></label>
             </div>
-            <label>Conditions <small>expr syntax</small>
+            <div class="form-group"><label>Target</label><input type="text" name="target" required value="{{.Host.Hostname}}"></div>
+            <div class="form-row">
+                <div class="form-group"><label>Check Interval <small>seconds</small></label><input type="number" name="check_interval" value="300" min="10"></div>
+                <div class="form-group"><label>Timeout <small>seconds</small></label><input type="number" name="timeout" value="10" min="1" max="120"></div>
+            </div>
+            <div class="form-group"><label>Conditions <small>expr syntax</small></label>
                 <textarea name="conditions" rows="2" placeholder="Status == 200 && ResponseTime < 500"></textarea>
-            </label>
-            <label>Config <small>JSON — auto-filled per plugin</small>
+            </div>
+            <div class="form-group"><label>Config <small>JSON — auto-filled per plugin</small></label>
                 <textarea name="config" rows="5"></textarea>
-            </label>
-            <label><input type="checkbox" name="enabled" checked> Enabled</label>
+            </div>
+            <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="enabled" checked> Enabled</label>
             {{end}}
-            <footer>
-                <button type="button" class="secondary" onclick="closeDialog('add-ac-dialog')">Cancel</button>
-                <button type="submit">Create</button>
-            </footer>
-        </form>
-    </article>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeDialog('add-ac-dialog')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Create</button>
+        </div>
+    </form>
 </dialog>
 
 <!-- Add Alias Dialog -->
 <dialog id="add-alias-dialog">
-    <article>
-        <header>
-            <button aria-label="Close" rel="prev" onclick="closeDialog('add-alias-dialog')"></button>
-            <h3>Add Alias</h3>
-        </header>
-        <form onsubmit="event.preventDefault(); addAlias({{with .Data}}{{.Host.ID}}{{end}}, this)">
-            <label>Alias <input type="text" name="alias" required placeholder="e.g. web01, 192.168.1.10"></label>
-            <label>Source <input type="text" name="source" placeholder="e.g. dns, manual"></label>
-            <footer>
-                <button type="button" class="secondary" onclick="closeDialog('add-alias-dialog')">Cancel</button>
-                <button type="submit">Add</button>
-            </footer>
-        </form>
-    </article>
+    <div class="dialog-header"><h3>Add Alias</h3></div>
+    <form onsubmit="event.preventDefault(); addAlias({{with .Data}}{{.Host.ID}}{{end}}, this)">
+        <div class="dialog-body">
+            <div class="form-group"><label>Alias</label><input type="text" name="alias" required placeholder="e.g. web01, 192.168.1.10"></div>
+            <div class="form-group"><label>Source</label><input type="text" name="source" placeholder="e.g. dns, manual"></div>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeDialog('add-alias-dialog')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Add</button>
+        </div>
+    </form>
 </dialog>
 
 {{end}}
