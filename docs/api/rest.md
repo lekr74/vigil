@@ -5,7 +5,15 @@ Errors return `{"error": "message"}` with the appropriate HTTP status code.
 
 ## Authentication
 
-Vigil uses a configurable HTTP header for user identification (set via `auth.header_username`).
+Vigil supports two authentication methods:
+
+1. **OIDC** — Browser-based login via OpenID Connect (Authentik, Authelia, Keycloak, etc.)
+2. **API Tokens** — Bearer token for CLI/automation. Tokens use the `vigil_` prefix and are checked before OIDC cookies.
+
+```
+Authorization: Bearer vigil_abc123...
+```
+
 In dev mode (`auth.dev_mode: true`), no authentication is required.
 
 ---
@@ -440,28 +448,123 @@ Currently failing active checks only.
   "name": "sentinel-eu-west",
   "display_name": "EU West Sentinel",
   "location": "eu-west-1",
-  "enabled": true
+  "ip": "203.0.113.10"
 }
 ```
 
-**Response** `201 Created` — includes `auth_token` (only visible on creation):
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | yes | Unique identifier |
+| `display_name` | string | no | Human-friendly name |
+| `location` | string | no | Geographic or logical location |
+| `ip` | string | no | IP address for push-registration |
+
+A dedicated API token (`sentinel:<name>`) is automatically created.
+
+**Response** `201 Created` — includes `token` (only visible on creation):
 
 ```json
 {
   "id": 1,
   "name": "sentinel-eu-west",
-  "auth_token": "generated-token-here",
-  "..."
+  "token": "vigil_abc123...",
+  "push_result": ""
 }
 ```
 
+If `ip` is provided, Vigil attempts push-registration to `http://<ip>:8080/setup`. The `push_result` field contains the outcome.
+
 ### `PUT /sentinels/{id}`
 
-**Response** `200 OK` — updated Sentinel (without `auth_token`).
+**Response** `200 OK` — updated Sentinel.
 
 ### `DELETE /sentinels/{id}`
 
 **Response** `204 No Content`
+
+### `GET /sentinels/{id}/exclusions`
+
+List check IDs excluded from this sentinel.
+
+**Response** `200 OK`
+
+```json
+[42, 57]
+```
+
+### `POST /sentinels/{id}/exclusions`
+
+Exclude a check from this sentinel.
+
+**Request**
+
+```json
+{ "check_id": 42 }
+```
+
+**Response** `201 Created`
+
+### `DELETE /sentinels/{id}/exclusions/{check_id}`
+
+Remove an exclusion.
+
+**Response** `204 No Content`
+
+### Sentinel Internal API
+
+These endpoints are used by the sentinel binary itself.
+
+#### `GET /sentinel/config?name={name}`
+
+Returns the sentinel's details and the list of active checks it should execute. Authenticated via API token (Bearer).
+
+**Response** `200 OK`
+
+```json
+{
+  "sentinel": { "id": 1, "name": "sentinel-eu-west", "..." : "..." },
+  "checks": [
+    {
+      "id": 1,
+      "host_id": 1,
+      "plugin_type": "http",
+      "target": "https://example.com/health",
+      "config": {"method": "GET"},
+      "conditions": "Status == 200",
+      "check_interval": 300,
+      "timeout": 10
+    }
+  ]
+}
+```
+
+#### `POST /sentinel/results`
+
+Push check results from a sentinel.
+
+**Request**
+
+```json
+{
+  "sentinel_name": "sentinel-eu-west",
+  "results": [
+    {
+      "check_id": 1,
+      "status": "up",
+      "latency_ms": 145,
+      "message": "HTTP 200 OK",
+      "details": {"Status": 200, "ResponseTime": 145},
+      "conditions_met": true
+    }
+  ]
+}
+```
+
+**Response** `200 OK`
+
+```json
+{ "inserted": 3, "total": 3 }
+```
 
 ---
 
@@ -720,6 +823,171 @@ Mark a discovered host as dismissed (won't appear in list).
     "created_at": "2026-02-27T15:00:00Z"
   }
 ]
+```
+
+---
+
+## API Tokens
+
+### `GET /tokens`
+
+List your API tokens (token hashes are never returned).
+
+**Response** `200 OK`
+
+```json
+[
+  {
+    "id": 1,
+    "name": "ci-pipeline",
+    "username": "admin",
+    "last_used_at": "2026-03-01T12:00:00Z",
+    "expires_at": "2027-01-01T00:00:00Z",
+    "created_at": "2026-02-15T10:00:00Z"
+  }
+]
+```
+
+### `POST /tokens`
+
+Create a new API token.
+
+**Request**
+
+```json
+{
+  "name": "ci-pipeline",
+  "expires_at": "2027-01-01T00:00:00Z"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | yes | Descriptive name |
+| `expires_at` | string | no | RFC3339 expiration date (must be in the future) |
+
+**Response** `201 Created` — includes the plaintext `token` (only shown once):
+
+```json
+{
+  "id": 1,
+  "name": "ci-pipeline",
+  "token": "vigil_a1b2c3d4e5f6..."
+}
+```
+
+### `DELETE /tokens/{id}`
+
+Revoke a token. Takes effect immediately.
+
+**Response** `204 No Content`
+
+---
+
+## Notification Channels
+
+Channels are scoped to the authenticated user.
+
+### `GET /channels`
+
+List your notification channels. URLs are always masked with `***`.
+
+**Response** `200 OK`
+
+```json
+[
+  {
+    "id": 1,
+    "name": "Ops Telegram",
+    "type": "telegram",
+    "url": "***",
+    "enabled": true,
+    "username": "admin",
+    "created_at": "2026-03-01T10:00:00Z"
+  }
+]
+```
+
+### `POST /channels`
+
+Create a notification channel.
+
+**Request**
+
+```json
+{
+  "name": "Ops Telegram",
+  "type": "telegram",
+  "url": "telegram://bot123:token@telegram?chats=-100123",
+  "enabled": true
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | yes | Unique name for the channel |
+| `type` | string | no | Channel type (default: `generic`) |
+| `url` | string | yes | Shoutrrr URL |
+| `enabled` | bool | no | Default: `true` |
+
+The URL is encrypted at rest if `encryption_key` is configured.
+
+**Response** `201 Created` — channel with URL masked.
+
+**Errors**: `409 Conflict` if a channel with the same name already exists.
+
+### `PUT /channels/{id}`
+
+Update a channel. Send `url: "***"` to keep the existing URL unchanged.
+
+**Response** `200 OK` — updated channel with URL masked.
+
+### `DELETE /channels/{id}`
+
+**Response** `204 No Content`
+
+### `POST /channels/{id}/test`
+
+Send a test notification through this channel.
+
+**Response** `200 OK`
+
+```json
+{ "status": "sent" }
+```
+
+**Errors**: `502 Bad Gateway` if the notification delivery fails (with error details).
+
+---
+
+## Host Channels
+
+Assign notification channels to a host. All active checks on that host inherit its channels.
+
+### `GET /hosts/{id}/channels`
+
+List channel IDs assigned to this host.
+
+**Response** `200 OK`
+
+```json
+[1, 3]
+```
+
+### `PUT /hosts/{id}/channels`
+
+Set the channels for a host (replaces existing assignments).
+
+**Request**
+
+```json
+{ "channel_ids": [1, 3] }
+```
+
+**Response** `200 OK`
+
+```json
+{ "status": "ok" }
 ```
 
 ---

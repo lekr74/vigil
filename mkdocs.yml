@@ -51,10 +51,15 @@ nav:
   - Getting Started:
       - Installation: getting-started/installation.md
       - Configuration: getting-started/configuration.md
+      - API Tokens: getting-started/api-tokens.md
   - Active Checks:
       - Overview: active-checks/overview.md
       - Plugin Reference: active-checks/plugins.md
       - Conditions: active-checks/conditions.md
+  - Notifications:
+      - Overview: notifications/overview.md
+  - Sentinels:
+      - Overview: sentinels/overview.md
   - Architecture:
       - Overview: architecture/overview.md
   - API Reference:

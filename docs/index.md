@@ -21,9 +21,11 @@ Key concepts:
 - REST API for full CRUD on all entities
 - Web UI with dark-themed dashboard (Pico CSS)
 - Prometheus metrics endpoint on a separate port
-- Forward-auth integration (Authentik / Authelia)
-- Sentinel agents for distributed active checks
+- **OIDC authentication** (Authentik, Authelia, Keycloak) + API tokens for automation
+- **Sentinel agents** for distributed active checks from multiple locations
 - **Active check plugins** — built-in HTTP, TCP, Ping, DNS, and TLS checks with condition expressions
+- **Notification channels** — Telegram, Discord, Slack, Email, Teams, or any webhook with per-host assignment
+- Encryption at rest for sensitive data (notification URLs, configs)
 - Automatic housekeeping (audit log pruning, stale discovery cleanup, result retention)
 
 ## Quick Start

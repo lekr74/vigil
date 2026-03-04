@@ -6,20 +6,29 @@ Vigil is configured via a YAML file passed with `-config`.
 
 ```yaml
 server:
-  listen: ":8080"
+  listen: "0.0.0.0:8080"
+  metrics_listen: "0.0.0.0:9101"
 
 database:
-  path: "vigil.db"
-
-metrics:
-  listen: ":9101"
+  path: "/var/lib/vigil/vigil.db"
 
 auth:
-  header_username: "X-Authentik-Username"
   dev_mode: true   # Set false in production
+  # oidc:
+  #   issuer_url: "https://auth.example.com/application/o/vigil/"
+  #   client_id: "vigil"
+  #   client_secret: "secret"
+  #   redirect_url: "https://vigil.example.com/auth/callback"
+  #   cookie_secret: "64-hex-chars-here"
+
+encryption_key: "32-hex-chars-here"
+
+grafana:
+  base_url: "https://grafana.example.com"
+  org_id: 1
 
 housekeeping:
-  interval: "1h"
+  prune_interval: 3600
   audit_retention_days: 90
 ```
 
@@ -29,35 +38,66 @@ housekeeping:
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `listen` | `:8080` | Address for Web UI and API |
+| `listen` | `0.0.0.0:8080` | Address for Web UI and API |
+| `metrics_listen` | `0.0.0.0:9101` | Address for Prometheus metrics endpoint |
 
 ### `database`
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `path` | `vigil.db` | SQLite database file path |
+| `path` | `/var/lib/vigil/vigil.db` | SQLite database file path |
 
 The database is created automatically on first run with WAL mode, foreign keys, and a 5-second busy timeout.
-
-### `metrics`
-
-| Key | Default | Description |
-|-----|---------|-------------|
-| `listen` | `:9101` | Address for Prometheus metrics endpoint |
 
 ### `auth`
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `header_username` | `X-Authentik-Username` | HTTP header containing the authenticated username |
 | `dev_mode` | `false` | When `true`, bypasses auth and uses `dev` as username |
 
 !!! warning
     Never enable `dev_mode` in production. It disables all authentication.
 
+#### `auth.oidc`
+
+OIDC authentication (Authentik, Authelia, Keycloak, etc.). When configured, `dev_mode` should be `false`.
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `issuer_url` | — | OIDC provider issuer URL |
+| `client_id` | — | OAuth2 client ID |
+| `client_secret` | — | OAuth2 client secret |
+| `redirect_url` | — | Callback URL (e.g. `https://vigil.example.com/auth/callback`) |
+| `cookie_secret` | — | 64 hex characters (32 bytes) for session cookie encryption |
+
+### `encryption_key`
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `encryption_key` | — | AES-256 key for encrypting sensitive data at rest (notification URLs). 32-byte hex string. |
+
+When set, notification channel URLs are encrypted in the database using AES-256-GCM. If unset, URLs are stored in plaintext.
+
+Generate a key:
+
+```bash
+openssl rand -hex 32
+```
+
+### `grafana`
+
+Optional Grafana integration — embeds dashboard panels in the Web UI.
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `base_url` | — | Grafana base URL (e.g. `https://grafana.example.com`) |
+| `org_id` | `1` | Grafana organization ID |
+| `dashboard_uid` | — | Dashboard UID for active checks panels |
+| `public_dashboard_url` | — | Public dashboard URL (alternative to base_url) |
+
 ### `housekeeping`
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `interval` | `1h` | How often the pruner runs |
+| `prune_interval` | `3600` | How often the pruner runs (seconds) |
 | `audit_retention_days` | `90` | Audit log entries older than this are deleted |
