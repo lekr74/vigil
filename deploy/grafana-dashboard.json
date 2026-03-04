@@ -87,30 +87,85 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "mappings": [
-            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" } } },
-            { "type": "value", "options": { "0.5": { "text": "DEGRADED", "color": "orange" } } },
-            { "type": "value", "options": { "1": { "text": "UP", "color": "green" } } }
-          ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              { "value": null, "color": "red" },
-              { "value": 0.5, "color": "orange" },
-              { "value": 1, "color": "green" }
-            ]
+          "custom": {
+            "align": "center"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Value" },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  { "type": "value", "options": { "0": { "text": "DOWN", "color": "red", "index": 0 } } },
+                  { "type": "value", "options": { "0.5": { "text": "DEGRADED", "color": "orange", "index": 1 } } },
+                  { "type": "value", "options": { "1": { "text": "UP", "color": "green", "index": 2 } } }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "custom.displayName",
+                "value": "Status"
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "host" },
+            "properties": [
+              { "id": "custom.displayName", "value": "Host" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "plugin" },
+            "properties": [
+              { "id": "custom.displayName", "value": "Plugin" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "target" },
+            "properties": [
+              { "id": "custom.displayName", "value": "Target" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "source" },
+            "properties": [
+              { "id": "custom.displayName", "value": "Source" }
+            ]
+          }
+        ]
       },
       "options": {
-        "showHeader": true
+        "showHeader": true,
+        "sortBy": [
+          { "displayName": "Host", "desc": false }
+        ]
       },
       "transformations": [
         {
-          "id": "labelsToFields",
+          "id": "organize",
           "options": {
-            "valueLabel": "Value"
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "instance": true,
+              "job": true,
+              "service": true
+            },
+            "indexByName": {
+              "host": 0,
+              "plugin": 1,
+              "target": 2,
+              "source": 3,
+              "Value": 4
+            }
           }
         }
       ],
@@ -131,26 +186,85 @@
       "datasource": "Prometheus",
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              { "value": null, "color": "green" },
-              { "value": 300, "color": "orange" },
-              { "value": 600, "color": "red" }
-            ]
+          "custom": {
+            "align": "center"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Value" },
+            "properties": [
+              { "id": "unit", "value": "s" },
+              { "id": "custom.displayName", "value": "Since Last Run" },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    { "value": null, "color": "green" },
+                    { "value": 300, "color": "orange" },
+                    { "value": 600, "color": "red" }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "host" },
+            "properties": [
+              { "id": "custom.displayName", "value": "Host" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "plugin" },
+            "properties": [
+              { "id": "custom.displayName", "value": "Plugin" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "target" },
+            "properties": [
+              { "id": "custom.displayName", "value": "Target" }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "source" },
+            "properties": [
+              { "id": "custom.displayName", "value": "Source" }
+            ]
+          }
+        ]
       },
       "options": {
-        "showHeader": true
+        "showHeader": true,
+        "sortBy": [
+          { "displayName": "Host", "desc": false }
+        ]
       },
       "transformations": [
         {
-          "id": "labelsToFields",
+          "id": "organize",
           "options": {
-            "valueLabel": "Value"
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "instance": true,
+              "job": true,
+              "service": true
+            },
+            "indexByName": {
+              "host": 0,
+              "plugin": 1,
+              "target": 2,
+              "source": 3,
+              "Value": 4
+            }
           }
         }
       ],
@@ -165,5 +279,5 @@
     }
   ],
   "schemaVersion": 39,
-  "version": 1
+  "version": 2
 }
