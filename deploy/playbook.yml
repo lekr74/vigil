@@ -253,23 +253,18 @@
         state: started
 
     # ── Grafana ───────────────────────────────────────────
-    - name: Install required packages for Grafana repo
-      apt:
-        name:
-          - apt-transport-https
-          - software-properties-common
-        state: present
-
     - name: Add Grafana GPG key
       shell: curl -fsSL https://apt.grafana.com/gpg.key | gpg --dearmor -o /usr/share/keyrings/grafana-archive-keyring.gpg
       args:
         creates: /usr/share/keyrings/grafana-archive-keyring.gpg
 
     - name: Add Grafana APT repository
-      apt_repository:
-        repo: "deb [signed-by=/usr/share/keyrings/grafana-archive-keyring.gpg] https://apt.grafana.com stable main"
-        state: present
-        filename: grafana
+      copy:
+        content: "deb [signed-by=/usr/share/keyrings/grafana-archive-keyring.gpg] https://apt.grafana.com stable main\n"
+        dest: /etc/apt/sources.list.d/grafana.list
+        owner: root
+        group: root
+        mode: "0644"
 
     - name: Install Grafana OSS
       apt:
