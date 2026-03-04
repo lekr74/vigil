@@ -1504,3 +1504,137 @@ func DeleteAPIToken(database *sql.DB, id int64, username string) error {
 	}
 	return nil
 }
+
+// ── Notification Channels ───────────────────────────────────────────
+
+func CreateNotificationChannel(database *sql.DB, nc *NotificationChannel) error {
+	result, err := database.Exec(
+		`INSERT INTO notification_channels (name, type, url, enabled, username) VALUES (?, ?, ?, ?, ?)`,
+		nc.Name, nc.Type, nc.URL, nc.Enabled, nc.Username,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: channel name already exists")
+		}
+		return err
+	}
+	nc.ID, _ = result.LastInsertId()
+	return nil
+}
+
+func GetNotificationChannel(database *sql.DB, id int64) (*NotificationChannel, error) {
+	nc := &NotificationChannel{}
+	err := database.QueryRow(
+		`SELECT id, name, type, url, enabled, username, created_at FROM notification_channels WHERE id = ?`, id,
+	).Scan(&nc.ID, &nc.Name, &nc.Type, &nc.URL, &nc.Enabled, &nc.Username, &nc.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	return nc, err
+}
+
+func ListNotificationChannels(database *sql.DB, username string) ([]NotificationChannel, error) {
+	rows, err := database.Query(
+		`SELECT id, name, type, url, enabled, username, created_at FROM notification_channels WHERE username = ? ORDER BY name`, username,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var channels []NotificationChannel
+	for rows.Next() {
+		var nc NotificationChannel
+		if err := rows.Scan(&nc.ID, &nc.Name, &nc.Type, &nc.URL, &nc.Enabled, &nc.Username, &nc.CreatedAt); err != nil {
+			return nil, err
+		}
+		channels = append(channels, nc)
+	}
+	return channels, nil
+}
+
+func UpdateNotificationChannel(database *sql.DB, nc *NotificationChannel) error {
+	result, err := database.Exec(
+		`UPDATE notification_channels SET name = ?, type = ?, url = ?, enabled = ? WHERE id = ? AND username = ?`,
+		nc.Name, nc.Type, nc.URL, nc.Enabled, nc.ID, nc.Username,
+	)
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE constraint") {
+			return fmt.Errorf("conflict: channel name already exists")
+		}
+		return err
+	}
+	n, _ := result.RowsAffected()
+	if n == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+func DeleteNotificationChannel(database *sql.DB, id int64, username string) error {
+	result, err := database.Exec(`DELETE FROM notification_channels WHERE id = ? AND username = ?`, id, username)
+	if err != nil {
+		return err
+	}
+	n, _ := result.RowsAffected()
+	if n == 0 {
+		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+func SetHostChannels(database *sql.DB, hostID int64, channelIDs []int64) error {
+	tx, err := database.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`DELETE FROM host_channels WHERE host_id = ?`, hostID); err != nil {
+		return err
+	}
+	for _, chID := range channelIDs {
+		if _, err := tx.Exec(`INSERT INTO host_channels (host_id, channel_id) VALUES (?, ?)`, hostID, chID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func ListHostChannelIDs(database *sql.DB, hostID int64) ([]int64, error) {
+	rows, err := database.Query(`SELECT channel_id FROM host_channels WHERE host_id = ?`, hostID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+// ListChannelURLsForHost returns the encrypted URLs for all enabled channels linked to a host.
+func ListChannelURLsForHost(database *sql.DB, hostID int64) ([]string, error) {
+	rows, err := database.Query(
+		`SELECT nc.url FROM host_channels hc
+		 JOIN notification_channels nc ON nc.id = hc.channel_id
+		 WHERE hc.host_id = ? AND nc.enabled = true`, hostID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var urls []string
+	for rows.Next() {
+		var url string
+		if err := rows.Scan(&url); err != nil {
+			return nil, err
+		}
+		urls = append(urls, url)
+	}
+	return urls, nil
+}

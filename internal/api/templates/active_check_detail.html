@@ -7,6 +7,7 @@
 <div class="page-header">
     <h1>Active Check #{{.Check.ID}}</h1>
     <div class="header-actions">
+        <button class="secondary" onclick="openEditActiveCheckDialog()">Edit</button>
         <button class="btn-icon-sm btn-icon-ok" title="Trigger now" onclick="triggerActiveCheck({{.Check.ID}}, this)">&#x21bb;</button>
         <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this active check?', () => deleteActiveCheck({{.Check.ID}}))">&#x2715;</button>
     </div>
@@ -23,8 +24,14 @@
             <dt>Timeout</dt><dd>{{.Check.Timeout}}s</dd>
             <dt>Conditions</dt><dd>{{if .Check.Conditions}}<code>{{.Check.Conditions}}</code>{{else}}<em>none</em>{{end}}</dd>
             <dt>Enabled</dt><dd>{{if .Check.Enabled}}<span class="badge badge-ok">&#x2713; On</span>{{else}}<span class="badge badge-muted">Off</span>{{end}}</dd>
-            <dt>Notifications</dt><dd>{{if .Check.NotifyURLs}}<span class="badge badge-ok">configured</span>{{else}}<em>none</em>{{end}}</dd>
-            {{if .Check.NotifyURLs}}
+            <dt>Channels</dt>
+            <dd>
+                {{if .HostChannelIDs}}
+                    {{range .HostChannelIDs}}<span class="badge badge-info">{{index $.Data.ChannelMap .}}</span> {{end}}
+                    <small>(via host)</small>
+                {{else}}<em>none</em> <small>(<a href="/hosts/{{.Check.HostID}}">configure on host</a>)</small>{{end}}
+            </dd>
+            {{if .HostChannelIDs}}
             <dt>Alert after</dt><dd>{{.Check.NotifyDownThreshold}} consecutive failure(s)</dd>
             <dt>Recovery after</dt><dd>{{.Check.NotifyUpThreshold}} consecutive success(es)</dd>
             {{end}}
@@ -105,9 +112,45 @@
 
 {{end}}
 
+<!-- Edit Active Check Dialog -->
+<dialog id="edit-ac-dialog">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="closeDialog('edit-ac-dialog')"></button>
+            <h3>Edit Active Check</h3>
+        </header>
+        {{with .Data}}
+        <form onsubmit="event.preventDefault(); updateActiveCheck({{.Check.ID}}, this)">
+            <label>Target <input type="text" name="target" required value="{{.Check.Target}}"></label>
+            <div class="grid">
+                <label>Check Interval <small>seconds</small> <input type="number" name="check_interval" value="{{.Check.CheckInterval}}" min="10"></label>
+                <label>Timeout <small>seconds</small> <input type="number" name="timeout" value="{{.Check.Timeout}}" min="1" max="120"></label>
+            </div>
+            <label>Conditions <small>expr syntax</small>
+                <textarea name="conditions" rows="2">{{.Check.Conditions}}</textarea>
+            </label>
+            <label>Config <small>JSON</small>
+                <textarea name="config" rows="5">{{.PlainConfig}}</textarea>
+            </label>
+            <label><input type="checkbox" name="enabled" {{if .Check.Enabled}}checked{{end}}> Enabled</label>
+            <footer>
+                <button type="button" class="secondary" onclick="closeDialog('edit-ac-dialog')">Cancel</button>
+                <button type="submit">Save</button>
+            </footer>
+        </form>
+        {{end}}
+    </article>
+</dialog>
+
 <script>
-// Auto-refresh every 15s
-setInterval(() => location.reload(), 15000);
+// Auto-refresh every 15s unless a dialog is open
+setInterval(() => {
+    if (!document.querySelector('dialog[open]')) location.reload();
+}, 15000);
+
+function openEditActiveCheckDialog() {
+    document.getElementById('edit-ac-dialog').showModal();
+}
 </script>
 
 {{end}}

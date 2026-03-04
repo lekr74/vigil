@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"database/sql"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -44,12 +45,14 @@ type Notifier struct {
 	mu            sync.Mutex
 	states        map[stateKey]*checkState
 	sender        Sender
+	database      *sql.DB
 	encryptionKey string
 }
 
 // New creates a new Notifier.
-func New(encryptionKey string) *Notifier {
+func New(database *sql.DB, encryptionKey string) *Notifier {
 	return &Notifier{
+		database:      database,
 		states:        make(map[stateKey]*checkState),
 		sender:        &shoutrrrSender{},
 		encryptionKey: encryptionKey,
@@ -64,9 +67,51 @@ func newForTest(sender Sender) *Notifier {
 	}
 }
 
+// resolveURLs resolves notification URLs for a check: host channels first, then legacy notify_urls.
+func (n *Notifier) resolveURLs(check db.ActiveCheck) []string {
+	// Try host-based channel URLs first
+	if n.database != nil {
+		encryptedURLs, err := db.ListChannelURLsForHost(n.database, check.HostID)
+		if err == nil && len(encryptedURLs) > 0 {
+			var urls []string
+			for _, eu := range encryptedURLs {
+				if n.encryptionKey != "" {
+					decrypted, err := crypto.DecryptIfNeeded(eu, n.encryptionKey)
+					if err != nil {
+						slog.Error("notifications: failed to decrypt channel url", "error", err)
+						continue
+					}
+					urls = append(urls, decrypted)
+				} else {
+					urls = append(urls, eu)
+				}
+			}
+			if len(urls) > 0 {
+				return urls
+			}
+		}
+	}
+
+	// Fallback: legacy notify_urls field
+	if check.NotifyURLs == "" {
+		return nil
+	}
+	urlsStr := check.NotifyURLs
+	if n.encryptionKey != "" {
+		decrypted, err := crypto.DecryptIfNeeded(urlsStr, n.encryptionKey)
+		if err != nil {
+			slog.Error("notifications: failed to decrypt notify_urls", "error", err)
+			return nil
+		}
+		urlsStr = decrypted
+	}
+	return splitURLs(urlsStr)
+}
+
 // Process evaluates a check result and sends notifications if thresholds are reached.
 func (n *Notifier) Process(check db.ActiveCheck, result db.ActiveCheckResult, hostname string) {
-	if check.NotifyURLs == "" {
+	urls := n.resolveURLs(check)
+	if len(urls) == 0 {
 		return
 	}
 
@@ -113,7 +158,7 @@ func (n *Notifier) Process(check db.ActiveCheck, result db.ActiveCheckResult, ho
 			}
 			msg := fmt.Sprintf("🔴 ALERT: %s — %s check on %s is %s\nSource: %s\nMessage: %s",
 				hostname, check.PluginType, check.Target, strings.ToUpper(result.Status), sourceName, result.Message)
-			n.dispatch(check.NotifyURLs, msg)
+			n.dispatchToURLs(urls, msg)
 			return
 		}
 	} else {
@@ -135,7 +180,7 @@ func (n *Notifier) Process(check db.ActiveCheck, result db.ActiveCheckResult, ho
 			}
 			msg := fmt.Sprintf("🟢 RECOVERY: %s — %s check on %s is back UP\nSource: %s%s",
 				hostname, check.PluginType, check.Target, sourceName, latency)
-			n.dispatch(check.NotifyURLs, msg)
+			n.dispatchToURLs(urls, msg)
 			return
 		}
 	}
@@ -154,20 +199,27 @@ func (n *Notifier) Reset(checkID int64) {
 	}
 }
 
-// dispatch sends a notification to all configured URLs.
-func (n *Notifier) dispatch(notifyURLs, message string) {
-	// Decrypt URLs if encrypted
-	urlsStr := notifyURLs
+// TestSend sends a test notification to a single URL (decrypting if needed).
+func (n *Notifier) TestSend(encryptedURL, message string) error {
+	url := encryptedURL
 	if n.encryptionKey != "" {
-		decrypted, err := crypto.DecryptIfNeeded(notifyURLs, n.encryptionKey)
+		decrypted, err := crypto.DecryptIfNeeded(encryptedURL, n.encryptionKey)
 		if err != nil {
-			slog.Error("notifications: failed to decrypt notify_urls", "error", err)
-			return
+			return fmt.Errorf("failed to decrypt URL: %w", err)
 		}
-		urlsStr = decrypted
+		url = decrypted
 	}
+	errs := n.sender.Send([]string{url}, message)
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
-	urls := splitURLs(urlsStr)
+// dispatchToURLs sends a notification to already-resolved URLs.
+func (n *Notifier) dispatchToURLs(urls []string, message string) {
 	if len(urls) == 0 {
 		return
 	}

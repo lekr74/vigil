@@ -270,7 +270,7 @@ func (c *Checker) executeActiveCheck(ctx context.Context, check db.ActiveCheck) 
 	}
 
 	// Notify on status transitions
-	if check.NotifyURLs != "" && c.notifier != nil {
+	if c.notifier != nil {
 		c.notifier.Process(check, *acResult, check.Hostname)
 	}
 

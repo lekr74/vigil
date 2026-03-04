@@ -59,7 +59,7 @@ func main() {
 	m.Refresh()
 
 	// Start notification service
-	notifier := notifications.New(cfg.EncryptionKey)
+	notifier := notifications.New(database, cfg.EncryptionKey)
 
 	// Start checker (provider scheduler)
 	chk := checker.New(database, m, cfg.EncryptionKey, notifier)

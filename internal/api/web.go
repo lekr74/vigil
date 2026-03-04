@@ -47,6 +47,7 @@ func init() {
 		"active_checks.html",
 		"active_check_detail.html",
 		"tokens.html",
+		"settings.html",
 	}
 	for _, page := range pages {
 		tmplMap[page] = template.Must(
@@ -89,6 +90,7 @@ func RegisterWebRoutes(r chi.Router, s *Server) {
 	r.Get("/active-checks", s.webActiveChecks)
 	r.Get("/active-checks/{id}", s.webActiveCheckDetail)
 	r.Get("/tokens", s.webTokens)
+	r.Get("/settings", s.webSettings)
 }
 
 type pageData struct {
@@ -284,20 +286,31 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 
 	sentinelMap := s.buildSentinelMap()
 
+	channels, _ := db.ListNotificationChannels(s.DB, auth.Username(r.Context()))
+	hostChannelIDs, _ := db.ListHostChannelIDs(s.DB, id)
+
+	hostChannelSet := make(map[int64]bool)
+	for _, cid := range hostChannelIDs {
+		hostChannelSet[cid] = true
+	}
+
 	data := map[string]any{
-		"Host":          host,
-		"Checks":        checks,
-		"ActiveChecks":  activeChecks,
-		"Aliases":       aliases,
-		"Expectations":  expectations,
-		"Services":      services,
-		"Groups":        groups,
-		"ExpMap":        expMap,
-		"ServiceMap":    svcMap,
-		"GroupMap":       groupMap,
-		"ProviderLinks": providerLinks,
-		"PluginChecks":  pluginChecks,
-		"SentinelMap":   sentinelMap,
+		"Host":           host,
+		"Checks":         checks,
+		"ActiveChecks":   activeChecks,
+		"Aliases":        aliases,
+		"Expectations":   expectations,
+		"Services":       services,
+		"Groups":         groups,
+		"ExpMap":         expMap,
+		"ServiceMap":     svcMap,
+		"GroupMap":        groupMap,
+		"ProviderLinks":  providerLinks,
+		"PluginChecks":   pluginChecks,
+		"SentinelMap":    sentinelMap,
+		"Channels":       channels,
+		"HostChannelIDs": hostChannelIDs,
+		"HostChannelSet": hostChannelSet,
 	}
 
 	renderTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data))
@@ -523,15 +536,53 @@ func (s *Server) webActiveCheckDetail(w http.ResponseWriter, r *http.Request) {
 
 	sentinelMap := s.buildSentinelMap()
 
+	// Decrypt config and notify_urls for edit form
+	plainConfig := string(check.Config)
+	if s.Config.EncryptionKey != "" {
+		if dec, err := crypto.DecryptIfNeeded(plainConfig, s.Config.EncryptionKey); err == nil {
+			plainConfig = dec
+		}
+	}
+	// Resolve host channels for display
+	hostChannelIDs, _ := db.ListHostChannelIDs(s.DB, check.HostID)
+	channels, _ := db.ListNotificationChannels(s.DB, auth.Username(r.Context()))
+	channelMap := make(map[int64]string)
+	for _, ch := range channels {
+		channelMap[ch.ID] = ch.Name
+	}
+
 	data := map[string]any{
-		"Check":       check,
-		"LastResult":  lastResult,
-		"Results":     results,
-		"HostMap":     hostMap,
-		"SentinelMap": sentinelMap,
+		"Check":          check,
+		"LastResult":     lastResult,
+		"Results":        results,
+		"HostMap":        hostMap,
+		"SentinelMap":    sentinelMap,
+		"PlainConfig":    plainConfig,
+		"HostChannelIDs": hostChannelIDs,
+		"ChannelMap":     channelMap,
 	}
 
 	renderTemplate(w, "active_check_detail.html", s.newPageData(r, "Active Check", data))
+}
+
+func (s *Server) webSettings(w http.ResponseWriter, r *http.Request) {
+	username := auth.Username(r.Context())
+
+	channels, err := db.ListNotificationChannels(s.DB, username)
+	if err != nil {
+		slog.Error("web: failed to list channels", "error", err)
+		http.Error(w, "Internal Server Error", 500)
+		return
+	}
+	if channels == nil {
+		channels = []db.NotificationChannel{}
+	}
+
+	data := map[string]any{
+		"Channels": channels,
+	}
+
+	renderTemplate(w, "settings.html", s.newPageData(r, "Settings", data))
 }
 
 func (s *Server) webTokens(w http.ResponseWriter, r *http.Request) {

@@ -351,7 +351,7 @@ func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
 
 		// Notify on status transitions
 		if s.Notifier != nil {
-			if ac, ok := checkMap[res.CheckID]; ok && ac.NotifyURLs != "" {
+			if ac, ok := checkMap[res.CheckID]; ok {
 				s.Notifier.Process(ac, *acr, ac.Hostname)
 			}
 		}

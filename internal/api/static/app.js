@@ -597,9 +597,6 @@ async function createActiveCheckFromHost(form) {
         timeout: parseInt(form.timeout.value) || 10,
         conditions: form.conditions.value.trim(),
         enabled: form.enabled.checked,
-        notify_urls: form.notify_urls?.value?.trim() || '',
-        notify_down_threshold: parseInt(form.notify_down_threshold?.value) || 3,
-        notify_up_threshold: parseInt(form.notify_up_threshold?.value) || 1,
     };
     const config = form.config.value.trim();
     if (config) {
@@ -630,9 +627,6 @@ async function createActiveCheck(form) {
         timeout: parseInt(form.timeout.value) || 10,
         conditions: form.conditions.value.trim(),
         enabled: form.enabled.checked,
-        notify_urls: form.notify_urls?.value?.trim() || '',
-        notify_down_threshold: parseInt(form.notify_down_threshold?.value) || 3,
-        notify_up_threshold: parseInt(form.notify_up_threshold?.value) || 1,
     };
     const config = form.config.value.trim();
     if (config) {
@@ -645,6 +639,34 @@ async function createActiveCheck(form) {
         await apiCall('POST', '/api/v1/active-checks', body);
         showToast('Active check created');
         setTimeout(() => location.href = '/active-checks', 500);
+    } catch (e) {
+        showToast(e.message, 'error');
+        setLoading(btn, false);
+    }
+}
+
+async function updateActiveCheck(id, form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
+    const body = {
+        target: form.target.value.trim(),
+        check_interval: parseInt(form.check_interval.value) || 300,
+        timeout: parseInt(form.timeout.value) || 10,
+        conditions: form.conditions.value.trim(),
+        enabled: form.enabled.checked,
+    };
+    const config = form.config.value.trim();
+    if (config) {
+        try { body.config = JSON.parse(config); }
+        catch(e) { showToast('Invalid JSON config', 'error'); setLoading(btn, false); return; }
+    } else {
+        body.config = {};
+    }
+    try {
+        await apiCall('PUT', `/api/v1/active-checks/${id}`, body);
+        showToast('Active check updated');
+        closeDialog('edit-ac-dialog');
+        setTimeout(() => location.reload(), 500);
     } catch (e) {
         showToast(e.message, 'error');
         setLoading(btn, false);
@@ -695,6 +717,106 @@ async function deleteAPIToken(id) {
         setTimeout(() => location.reload(), 500);
     } catch (e) {
         showToast(e.message, 'error');
+    }
+}
+
+// ============================================================
+// Notification Channels
+// ============================================================
+
+async function createNotificationChannel(form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
+    const body = {
+        name: form.name.value.trim(),
+        type: form.type.value,
+        url: form.url.value.trim(),
+        enabled: form.enabled.checked,
+    };
+    try {
+        await apiCall('POST', '/api/v1/channels', body);
+        showToast('Channel created');
+        setTimeout(() => location.reload(), 500);
+    } catch (e) {
+        showToast(e.message, 'error');
+        setLoading(btn, false);
+    }
+}
+
+function openEditChannelDialog(id, name, type, enabled) {
+    const dlg = document.getElementById('edit-channel-dialog');
+    const form = dlg.querySelector('form');
+    form.dataset.channelId = id;
+    form.name.value = name;
+    form.type.value = type;
+    form.url.value = '';
+    form.enabled.checked = enabled;
+    dlg.showModal();
+}
+
+async function updateNotificationChannel(id, form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
+    const body = {
+        name: form.name.value.trim(),
+        type: form.type.value,
+        enabled: form.enabled.checked,
+    };
+    const url = form.url.value.trim();
+    if (url) {
+        body.url = url;
+    } else {
+        body.url = '***';
+    }
+    try {
+        await apiCall('PUT', `/api/v1/channels/${id}`, body);
+        showToast('Channel updated');
+        setTimeout(() => location.reload(), 500);
+    } catch (e) {
+        showToast(e.message, 'error');
+        setLoading(btn, false);
+    }
+}
+
+async function deleteNotificationChannel(id) {
+    try {
+        await apiCall('DELETE', `/api/v1/channels/${id}`);
+        showToast('Channel deleted');
+        setTimeout(() => location.reload(), 500);
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function testNotificationChannel(id, btn) {
+    btn.classList.add('spin');
+    btn.disabled = true;
+    try {
+        await apiCall('POST', `/api/v1/channels/${id}/test`);
+        showToast('Test notification sent');
+    } catch (e) {
+        showToast(e.message, 'error');
+    } finally {
+        btn.classList.remove('spin');
+        btn.disabled = false;
+    }
+}
+
+// ============================================================
+// Host Channels
+// ============================================================
+
+async function saveHostChannels(hostId, form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
+    const channelIDs = Array.from(form.querySelectorAll('input[name="channel_ids"]:checked')).map(cb => parseInt(cb.value));
+    try {
+        await apiCall('PUT', `/api/v1/hosts/${hostId}/channels`, { channel_ids: channelIDs });
+        showToast('Channels saved');
+    } catch (e) {
+        showToast(e.message, 'error');
+    } finally {
+        setLoading(btn, false);
     }
 }
 

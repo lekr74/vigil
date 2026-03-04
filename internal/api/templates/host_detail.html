@@ -235,6 +235,30 @@
 
 <!-- Tab: Settings -->
 <div class="tab-panel" id="tab-settings">
+    <h3>Notification Channels</h3>
+    <p style="color:var(--v-muted);font-size:0.88rem;margin-bottom:1rem">
+        Select which channels receive alerts for all active checks on this host.
+    </p>
+    {{if .Channels}}
+    <form onsubmit="event.preventDefault(); saveHostChannels({{.Host.ID}}, this)">
+        <fieldset>
+            {{range .Channels}}
+            <label><input type="checkbox" name="channel_ids" value="{{.ID}}" {{if index $.Data.HostChannelSet .ID}}checked{{end}}> {{.Name}} <span class="badge badge-muted">{{.Type}}</span></label>
+            {{end}}
+        </fieldset>
+        <div class="grid" style="margin-top:0.75rem">
+            <div></div>
+            <button type="submit">Save Channels</button>
+        </div>
+    </form>
+    {{else}}
+    <div class="empty-state" style="padding:1.5rem 0">
+        <p class="empty-hint">No channels configured. <a href="/settings">Add channels</a> first.</p>
+    </div>
+    {{end}}
+
+    <hr>
+
     <div class="danger-zone">
         <h3>Danger Zone</h3>
         <p>Deleting this host will remove all its aliases, expectations, and check data. This action cannot be undone.</p>
@@ -303,20 +327,6 @@
                 <textarea name="config" rows="5"></textarea>
             </label>
             <label><input type="checkbox" name="enabled" checked> Enabled</label>
-            <details>
-                <summary>Notifications</summary>
-                <label>Notification URLs <small>one per line — <a href="https://containrrr.dev/shoutrrr/services/overview/" target="_blank" rel="noopener">Shoutrrr format</a></small>
-                    <textarea name="notify_urls" rows="3" placeholder="slack://token-a/token-b/token-c"></textarea>
-                </label>
-                <div class="grid">
-                    <label>Down after <small>consecutive failures</small>
-                        <input type="number" name="notify_down_threshold" value="3" min="1">
-                    </label>
-                    <label>Recovery after <small>consecutive successes</small>
-                        <input type="number" name="notify_up_threshold" value="1" min="1">
-                    </label>
-                </div>
-            </details>
             {{end}}
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('add-ac-dialog')">Cancel</button>

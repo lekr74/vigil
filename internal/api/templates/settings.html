@@ -1,0 +1,115 @@
+{{template "layout" .}}
+{{define "content"}}
+
+{{with .Data}}
+<div class="page-header">
+    <h1>Settings</h1>
+</div>
+
+<h2>Notification Channels</h2>
+<p style="color:var(--v-muted);font-size:0.88rem;margin-bottom:1rem">
+    Define reusable notification channels, then attach them to your active checks.
+</p>
+<button class="btn-add" onclick="openDialog('add-channel-dialog')" style="margin-bottom:1rem"><span class="icon">+</span> Add Channel</button>
+
+{{if .Channels}}
+<div class="overflow-auto">
+<table>
+    <thead>
+        <tr>
+            <th class="sortable">Name</th>
+            <th class="sortable">Type</th>
+            <th>Enabled</th>
+            <th class="sortable">Created</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Channels}}
+        <tr>
+            <td><strong>{{.Name}}</strong></td>
+            <td><span class="badge badge-muted">{{.Type}}</span></td>
+            <td>{{if .Enabled}}<span class="badge badge-ok">&#x2713; On</span>{{else}}<span class="badge badge-muted">Off</span>{{end}}</td>
+            <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+            <td>
+                <div class="actions">
+                    <button class="btn-icon-sm btn-icon-ok" title="Test" onclick="testNotificationChannel({{.ID}}, this)">&#x21bb;</button>
+                    <button class="btn-icon-sm" title="Edit" onclick="openEditChannelDialog({{.ID}}, '{{.Name}}', '{{.Type}}', {{.Enabled}})">&#x270e;</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete channel &quot;{{.Name}}&quot;?', () => deleteNotificationChannel({{.ID}}))">&#x2715;</button>
+                </div>
+            </td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{else}}
+<div class="empty-state">
+    <div class="empty-icon">&#x1f514;</div>
+    <p>No notification channels configured</p>
+    <p class="empty-hint">Add a channel to start receiving alerts when checks fail</p>
+</div>
+{{end}}
+{{end}}
+
+<!-- Add Channel Dialog -->
+<dialog id="add-channel-dialog">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="closeDialog('add-channel-dialog')"></button>
+            <h3>Add Notification Channel</h3>
+        </header>
+        <form onsubmit="event.preventDefault(); createNotificationChannel(this)">
+            <label>Name <input type="text" name="name" required placeholder="e.g. Ops Slack"></label>
+            <label>Type
+                <select name="type">
+                    <option value="slack">Slack</option>
+                    <option value="discord">Discord</option>
+                    <option value="email">Email</option>
+                    <option value="teams">Teams</option>
+                    <option value="generic" selected>Generic / Webhook</option>
+                </select>
+            </label>
+            <label>Shoutrrr URL <small><a href="https://containrrr.dev/shoutrrr/services/overview/" target="_blank" rel="noopener">format reference</a></small>
+                <input type="text" name="url" required placeholder="slack://token-a/token-b/token-c">
+            </label>
+            <label><input type="checkbox" name="enabled" checked> Enabled</label>
+            <footer>
+                <button type="button" class="secondary" onclick="closeDialog('add-channel-dialog')">Cancel</button>
+                <button type="submit">Create</button>
+            </footer>
+        </form>
+    </article>
+</dialog>
+
+<!-- Edit Channel Dialog -->
+<dialog id="edit-channel-dialog">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="closeDialog('edit-channel-dialog')"></button>
+            <h3>Edit Notification Channel</h3>
+        </header>
+        <form onsubmit="event.preventDefault(); updateNotificationChannel(this.dataset.channelId, this)">
+            <label>Name <input type="text" name="name" required></label>
+            <label>Type
+                <select name="type">
+                    <option value="slack">Slack</option>
+                    <option value="discord">Discord</option>
+                    <option value="email">Email</option>
+                    <option value="teams">Teams</option>
+                    <option value="generic">Generic / Webhook</option>
+                </select>
+            </label>
+            <label>Shoutrrr URL <small>leave unchanged to keep current URL</small>
+                <input type="text" name="url" placeholder="Leave empty to keep current URL">
+            </label>
+            <label><input type="checkbox" name="enabled"> Enabled</label>
+            <footer>
+                <button type="button" class="secondary" onclick="closeDialog('edit-channel-dialog')">Cancel</button>
+                <button type="submit">Save</button>
+            </footer>
+        </form>
+    </article>
+</dialog>
+
+{{end}}

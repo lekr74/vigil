@@ -129,20 +129,6 @@
                 <textarea name="config" rows="5" id="ac-config-textarea"></textarea>
             </label>
             <label><input type="checkbox" name="enabled" checked> Enabled</label>
-            <details>
-                <summary>Notifications</summary>
-                <label>Notification URLs <small>one per line — <a href="https://containrrr.dev/shoutrrr/services/overview/" target="_blank" rel="noopener">Shoutrrr format</a></small>
-                    <textarea name="notify_urls" rows="3" placeholder="slack://token-a/token-b/token-c"></textarea>
-                </label>
-                <div class="grid">
-                    <label>Down after <small>consecutive failures</small>
-                        <input type="number" name="notify_down_threshold" value="3" min="1">
-                    </label>
-                    <label>Recovery after <small>consecutive successes</small>
-                        <input type="number" name="notify_up_threshold" value="1" min="1">
-                    </label>
-                </div>
-            </details>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('add-ac-dialog')">Cancel</button>
                 <button type="submit">Create</button>

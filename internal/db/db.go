@@ -351,6 +351,35 @@ func applyMigrations(db *sql.DB) {
 		db.Exec(`ALTER TABLE active_checks ADD COLUMN notify_up_threshold INTEGER NOT NULL DEFAULT 1`)
 		slog.Info("migration: added notification columns to active_checks")
 	}
+
+	// Create notification_channels table
+	db.Exec(`CREATE TABLE IF NOT EXISTS notification_channels (
+		id          INTEGER PRIMARY KEY AUTOINCREMENT,
+		name        TEXT NOT NULL,
+		type        TEXT NOT NULL DEFAULT 'generic',
+		url         TEXT NOT NULL,
+		enabled     BOOLEAN DEFAULT true,
+		username    TEXT NOT NULL,
+		created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(name, username)
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_nc_username ON notification_channels(username)`)
+	slog.Info("migration: ensured notification_channels table")
+
+	// Create host_channels junction table (channels attached per host)
+	db.Exec(`CREATE TABLE IF NOT EXISTS host_channels (
+		host_id     INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+		channel_id  INTEGER NOT NULL REFERENCES notification_channels(id) ON DELETE CASCADE,
+		PRIMARY KEY (host_id, channel_id)
+	)`)
+	slog.Info("migration: ensured host_channels table")
+
+	// Migrate from active_check_channels to host_channels if needed
+	db.Exec(`INSERT OR IGNORE INTO host_channels (host_id, channel_id)
+		SELECT DISTINCT ac.host_id, acc.channel_id
+		FROM active_check_channels acc
+		JOIN active_checks ac ON ac.id = acc.check_id`)
+	db.Exec(`DROP TABLE IF EXISTS active_check_channels`)
 }
 
 // OpenMemoryForTest opens an in-memory SQLite database and registers cleanup.

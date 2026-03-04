@@ -70,6 +70,8 @@ func registerProtectedRoutes(r chi.Router, s *Server) {
 		r.Get("/hosts/{id}/expectations", s.GetHostExpectations)
 		r.Put("/hosts/{id}/expectations", s.SetHostExpectations)
 		r.Get("/hosts/{id}/active-checks", s.ListActiveChecksByHostAPI)
+		r.Get("/hosts/{id}/channels", s.ListHostChannelsAPI)
+		r.Put("/hosts/{id}/channels", s.SetHostChannelsAPI)
 
 		// Service Groups
 		r.Get("/groups", s.ListGroups)
@@ -120,6 +122,13 @@ func registerProtectedRoutes(r chi.Router, s *Server) {
 		r.Get("/tokens", s.ListMyTokens)
 		r.Post("/tokens", s.CreateToken)
 		r.Delete("/tokens/{id}", s.DeleteToken)
+
+		// Notification channels
+		r.Get("/channels", s.ListMyNotificationChannels)
+		r.Post("/channels", s.CreateNotificationChannel)
+		r.Put("/channels/{id}", s.UpdateNotificationChannel)
+		r.Delete("/channels/{id}", s.DeleteNotificationChannel)
+		r.Post("/channels/{id}/test", s.TestNotificationChannel)
 
 		// Discovered hosts
 		r.Get("/discovered", s.ListDiscovered)

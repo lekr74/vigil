@@ -158,3 +158,13 @@ type SentinelExclusion struct {
 	SentinelID int64 `json:"sentinel_id"`
 	CheckID    int64 `json:"check_id"`
 }
+
+type NotificationChannel struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	Type      string    `json:"type"`
+	URL       string    `json:"url,omitempty"`
+	Enabled   bool      `json:"enabled"`
+	Username  string    `json:"username"`
+	CreatedAt time.Time `json:"created_at"`
+}
