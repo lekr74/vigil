@@ -8,9 +8,9 @@
 
 <h2>Notification Channels</h2>
 <p style="color:var(--v-muted);font-size:0.88rem;margin-bottom:1rem">
-    Define reusable notification channels, then attach them to your active checks.
+    Define reusable notification channels, then attach them to your hosts.
 </p>
-<button class="btn-add" onclick="openDialog('add-channel-dialog')" style="margin-bottom:1rem"><span class="icon">+</span> Add Channel</button>
+<button class="btn-add" onclick="openAddChannelDialog()" style="margin-bottom:1rem"><span class="icon">+</span> Add Channel</button>
 
 {{if .Channels}}
 <div class="overflow-auto">
@@ -60,19 +60,20 @@
             <h3>Add Notification Channel</h3>
         </header>
         <form onsubmit="event.preventDefault(); createNotificationChannel(this)">
-            <label>Name <input type="text" name="name" required placeholder="e.g. Ops Slack"></label>
+            <label>Name <input type="text" name="name" required placeholder="e.g. Ops Telegram"></label>
             <label>Type
-                <select name="type">
-                    <option value="slack">Slack</option>
+                <select name="type" onchange="onChannelTypeChange(this.closest('form'), 'add')">
+                    <option value="telegram">Telegram</option>
                     <option value="discord">Discord</option>
-                    <option value="email">Email</option>
-                    <option value="teams">Teams</option>
-                    <option value="generic" selected>Generic / Webhook</option>
+                    <option value="slack">Slack</option>
+                    <option value="email">Email (SMTP)</option>
+                    <option value="teams">Microsoft Teams</option>
+                    <option value="generic">Generic Webhook</option>
                 </select>
             </label>
-            <label>Shoutrrr URL <small><a href="https://containrrr.dev/shoutrrr/services/overview/" target="_blank" rel="noopener">format reference</a></small>
-                <input type="text" name="url" required placeholder="slack://token-a/token-b/token-c">
-            </label>
+            <div id="add-channel-fields">
+                <!-- Dynamically injected by onChannelTypeChange() -->
+            </div>
             <label><input type="checkbox" name="enabled" checked> Enabled</label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('add-channel-dialog')">Cancel</button>
@@ -92,17 +93,19 @@
         <form onsubmit="event.preventDefault(); updateNotificationChannel(this.dataset.channelId, this)">
             <label>Name <input type="text" name="name" required></label>
             <label>Type
-                <select name="type">
-                    <option value="slack">Slack</option>
+                <select name="type" onchange="onChannelTypeChange(this.closest('form'), 'edit')">
+                    <option value="telegram">Telegram</option>
                     <option value="discord">Discord</option>
-                    <option value="email">Email</option>
-                    <option value="teams">Teams</option>
-                    <option value="generic">Generic / Webhook</option>
+                    <option value="slack">Slack</option>
+                    <option value="email">Email (SMTP)</option>
+                    <option value="teams">Microsoft Teams</option>
+                    <option value="generic">Generic Webhook</option>
                 </select>
             </label>
-            <label>Shoutrrr URL <small>leave unchanged to keep current URL</small>
-                <input type="text" name="url" placeholder="Leave empty to keep current URL">
-            </label>
+            <p style="color:var(--v-muted);font-size:0.82rem;margin-bottom:0.5rem">Fill in the fields below to update the URL. Leave empty to keep the current configuration.</p>
+            <div id="edit-channel-fields">
+                <!-- Dynamically injected by onChannelTypeChange() -->
+            </div>
             <label><input type="checkbox" name="enabled"> Enabled</label>
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('edit-channel-dialog')">Cancel</button>

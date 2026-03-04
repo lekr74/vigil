@@ -721,16 +721,130 @@ async function deleteAPIToken(id) {
 }
 
 // ============================================================
-// Notification Channels
+// Notification Channels — Guided forms
 // ============================================================
+
+const _channelConfigs = {
+    telegram: {
+        label: 'Telegram',
+        fields: [
+            { name: 'token', label: 'Bot Token', placeholder: '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11', required: true, help: 'Create a bot via @BotFather on Telegram to get this token.' },
+            { name: 'chat_id', label: 'Chat ID', placeholder: '-1001234567890', required: true, help: 'ID of the chat, group, or channel. Send a message to your bot then check https://api.telegram.org/bot<TOKEN>/getUpdates' },
+        ],
+        buildURL: (f) => `telegram://${f.token}@telegram?chats=${f.chat_id}`,
+    },
+    discord: {
+        label: 'Discord',
+        fields: [
+            { name: 'webhook_url', label: 'Webhook URL', placeholder: 'https://discord.com/api/webhooks/...', required: true, help: 'Server Settings > Integrations > Webhooks > Copy Webhook URL' },
+        ],
+        buildURL: (f) => {
+            const match = f.webhook_url.match(/webhooks\/(\d+)\/(.+?)(?:\?|$)/);
+            if (!match) return f.webhook_url;
+            return `discord://${match[2]}@${match[1]}`;
+        },
+    },
+    slack: {
+        label: 'Slack',
+        fields: [
+            { name: 'webhook_url', label: 'Webhook URL', placeholder: 'https://hooks.slack.com/services/T.../B.../xxx', required: true, help: 'Create an Incoming Webhook in your Slack workspace settings.' },
+        ],
+        buildURL: (f) => {
+            const match = f.webhook_url.match(/services\/(.+)/);
+            if (!match) return f.webhook_url;
+            return `slack://hook:${match[1]}@webhook`;
+        },
+    },
+    email: {
+        label: 'Email (SMTP)',
+        fields: [
+            { name: 'host', label: 'SMTP Server', placeholder: 'smtp.gmail.com', required: true },
+            { name: 'port', label: 'Port', placeholder: '587', required: true, type: 'number' },
+            { name: 'username', label: 'Username', placeholder: 'user@example.com', required: true },
+            { name: 'password', label: 'Password', placeholder: '', required: true, type: 'password' },
+            { name: 'from', label: 'From address', placeholder: 'vigil@example.com', required: true },
+            { name: 'to', label: 'To address(es)', placeholder: 'ops@example.com', required: true, help: 'Separate multiple addresses with commas.' },
+        ],
+        buildURL: (f) => `smtp://${encodeURIComponent(f.username)}:${encodeURIComponent(f.password)}@${f.host}:${f.port}/?from=${encodeURIComponent(f.from)}&to=${encodeURIComponent(f.to)}`,
+    },
+    teams: {
+        label: 'Microsoft Teams',
+        fields: [
+            { name: 'webhook_url', label: 'Webhook URL', placeholder: 'https://xxx.webhook.office.com/webhookb2/...', required: true, help: 'Create an "Incoming Webhook" connector in your Teams channel.' },
+        ],
+        buildURL: (f) => {
+            const match = f.webhook_url.match(/https?:\/\/([^/]+)\/webhookb2\/([^@]+)@([^/]+)\/IncomingWebhook\/([^/]+)\/(.+?)(?:\?|$)/);
+            if (!match) return f.webhook_url;
+            return `teams://${match[2]}@${match[3]}/${match[4]}/${match[5]}?host=${match[1]}`;
+        },
+    },
+    generic: {
+        label: 'Generic Webhook',
+        fields: [
+            { name: 'url', label: 'URL', placeholder: 'https://example.com/webhook', required: true, help: 'Full webhook URL. A POST with the message will be sent.' },
+        ],
+        buildURL: (f) => {
+            const u = f.url.replace(/^https?:\/\//, '');
+            return `generic+https://${u}`;
+        },
+    },
+};
+
+function onChannelTypeChange(form, prefix) {
+    const type = form.type.value;
+    const config = _channelConfigs[type];
+    const container = document.getElementById(`${prefix}-channel-fields`);
+    if (!container || !config) return;
+
+    let html = '';
+    for (const field of config.fields) {
+        const inputType = field.type || 'text';
+        const req = (prefix === 'add' && field.required) ? 'required' : '';
+        html += `<label>${field.label}`;
+        if (field.help) html += ` <small>${field.help}</small>`;
+        html += `<input type="${inputType}" name="cf_${field.name}" placeholder="${field.placeholder || ''}" ${req}>`;
+        html += `</label>`;
+    }
+    container.innerHTML = html;
+}
+
+function buildShoutrrrURL(form, type) {
+    const config = _channelConfigs[type];
+    if (!config) return '';
+    const values = {};
+    let allEmpty = true;
+    for (const field of config.fields) {
+        const input = form.elements[`cf_${field.name}`];
+        const val = input ? input.value.trim() : '';
+        values[field.name] = val;
+        if (val) allEmpty = false;
+    }
+    if (allEmpty) return '';
+    return config.buildURL(values);
+}
+
+function openAddChannelDialog() {
+    const dlg = document.getElementById('add-channel-dialog');
+    const form = dlg.querySelector('form');
+    form.reset();
+    dlg.showModal();
+    onChannelTypeChange(form, 'add');
+}
 
 async function createNotificationChannel(form) {
     const btn = form.querySelector('[type="submit"]');
     setLoading(btn, true);
+    const type = form.type.value;
+    const url = buildShoutrrrURL(form, type);
+    if (!url) {
+        showToast('Please fill in the required fields', 'error');
+        setLoading(btn, false);
+        return;
+    }
     const body = {
         name: form.name.value.trim(),
-        type: form.type.value,
-        url: form.url.value.trim(),
+        type: type,
+        url: url,
         enabled: form.enabled.checked,
     };
     try {
@@ -749,25 +863,22 @@ function openEditChannelDialog(id, name, type, enabled) {
     form.dataset.channelId = id;
     form.name.value = name;
     form.type.value = type;
-    form.url.value = '';
     form.enabled.checked = enabled;
     dlg.showModal();
+    onChannelTypeChange(form, 'edit');
 }
 
 async function updateNotificationChannel(id, form) {
     const btn = form.querySelector('[type="submit"]');
     setLoading(btn, true);
+    const type = form.type.value;
+    const url = buildShoutrrrURL(form, type);
     const body = {
         name: form.name.value.trim(),
-        type: form.type.value,
+        type: type,
         enabled: form.enabled.checked,
     };
-    const url = form.url.value.trim();
-    if (url) {
-        body.url = url;
-    } else {
-        body.url = '***';
-    }
+    body.url = url || '***';
     try {
         await apiCall('PUT', `/api/v1/channels/${id}`, body);
         showToast('Channel updated');
