@@ -1379,6 +1379,39 @@ func ListActiveCheckResults(db *sql.DB, checkID int64, limit int) ([]ActiveCheck
 	return results, nil
 }
 
+// GetLastActiveCheckResultPerSource returns the latest result per source (server + each sentinel) for a check.
+func GetLastActiveCheckResultPerSource(db *sql.DB, checkID int64) ([]ActiveCheckResult, error) {
+	rows, err := db.Query(
+		`SELECT r.id, r.check_id, r.sentinel_id, r.timestamp, r.status, r.latency_ms, r.message, r.details, r.conditions_met
+		 FROM active_check_results r
+		 INNER JOIN (
+		     SELECT COALESCE(sentinel_id, 0) AS src, MAX(id) AS max_id
+		     FROM active_check_results
+		     WHERE check_id = ?
+		     GROUP BY COALESCE(sentinel_id, 0)
+		 ) latest ON r.id = latest.max_id
+		 ORDER BY r.sentinel_id NULLS FIRST`, checkID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("db: get last results per source: %w", err)
+	}
+	defer rows.Close()
+
+	var results []ActiveCheckResult
+	for rows.Next() {
+		var r ActiveCheckResult
+		var detailsStr *string
+		if err := rows.Scan(&r.ID, &r.CheckID, &r.SentinelID, &r.Timestamp, &r.Status, &r.LatencyMs, &r.Message, &detailsStr, &r.ConditionsMet); err != nil {
+			return nil, fmt.Errorf("db: scan result per source: %w", err)
+		}
+		if detailsStr != nil {
+			r.Details = json.RawMessage(*detailsStr)
+		}
+		results = append(results, r)
+	}
+	return results, nil
+}
+
 func PurgeOldActiveCheckResults(db *sql.DB, days, batchSize int) (int64, error) {
 	var totalDeleted int64
 	for {

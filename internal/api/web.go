@@ -111,6 +111,20 @@ func (s *Server) newPageData(r *http.Request, title string, data interface{}) pa
 	}
 }
 
+// buildSentinelMap returns a map of sentinel ID → name for use in templates.
+func (s *Server) buildSentinelMap() map[int64]string {
+	sentinels, _ := db.ListSentinels(s.DB)
+	m := make(map[int64]string, len(sentinels))
+	for _, sent := range sentinels {
+		name := sent.DisplayName
+		if name == "" {
+			name = sent.Name
+		}
+		m[sent.ID] = name
+	}
+	return m
+}
+
 func (s *Server) webLogin(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		Version string
@@ -259,14 +273,16 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 	// Phase 3: plugin-based active checks for this host
 	pluginChecksDefs, _ := db.ListActiveChecksByHost(s.DB, id)
 	type PluginCheckWithResult struct {
-		Check  db.ActiveCheck
-		Result *db.ActiveCheckResult
+		Check   db.ActiveCheck
+		Results []db.ActiveCheckResult // one per source (server + sentinels)
 	}
 	var pluginChecks []PluginCheckWithResult
 	for _, ac := range pluginChecksDefs {
-		result, _ := db.GetLastActiveCheckResult(s.DB, ac.ID)
-		pluginChecks = append(pluginChecks, PluginCheckWithResult{Check: ac, Result: result})
+		results, _ := db.GetLastActiveCheckResultPerSource(s.DB, ac.ID)
+		pluginChecks = append(pluginChecks, PluginCheckWithResult{Check: ac, Results: results})
 	}
+
+	sentinelMap := s.buildSentinelMap()
 
 	data := map[string]any{
 		"Host":          host,
@@ -281,6 +297,7 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"GroupMap":       groupMap,
 		"ProviderLinks": providerLinks,
 		"PluginChecks":  pluginChecks,
+		"SentinelMap":   sentinelMap,
 	}
 
 	renderTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data))
@@ -504,11 +521,14 @@ func (s *Server) webActiveCheckDetail(w http.ResponseWriter, r *http.Request) {
 		hostMap[h.ID] = name
 	}
 
+	sentinelMap := s.buildSentinelMap()
+
 	data := map[string]any{
-		"Check":      check,
-		"LastResult": lastResult,
-		"Results":    results,
-		"HostMap":    hostMap,
+		"Check":       check,
+		"LastResult":  lastResult,
+		"Results":     results,
+		"HostMap":     hostMap,
+		"SentinelMap": sentinelMap,
 	}
 
 	renderTemplate(w, "active_check_detail.html", s.newPageData(r, "Active Check", data))
