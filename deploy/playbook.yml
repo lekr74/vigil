@@ -257,11 +257,12 @@
         mode: "0644"
       notify: Restart prometheus
 
-    - name: Enable prometheus service
+    - name: Enable and restart prometheus service
       systemd:
         name: prometheus
         enabled: true
-        state: started
+        state: restarted
+        daemon_reload: true
 
     # ── Grafana ───────────────────────────────────────────
     - name: Add Grafana GPG key
