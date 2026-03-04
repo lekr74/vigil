@@ -214,6 +214,124 @@
         enabled: true
         daemon_reload: true
 
+    # ── Prometheus ─────────────────────────────────────────
+    - name: Install Prometheus
+      apt:
+        name: prometheus
+        state: present
+
+    - name: Create Prometheus rules directory
+      file:
+        path: /etc/prometheus/rules
+        state: directory
+        owner: prometheus
+        group: prometheus
+        mode: "0755"
+
+    - name: Install Prometheus config
+      copy:
+        src: prometheus.yml
+        dest: /etc/prometheus/prometheus.yml
+        owner: prometheus
+        group: prometheus
+        mode: "0644"
+      notify: Restart prometheus
+
+    - name: Install Prometheus alert rules
+      copy:
+        src: prometheus-alerts.yaml
+        dest: /etc/prometheus/rules/vigil.yml
+        owner: prometheus
+        group: prometheus
+        mode: "0644"
+      notify: Restart prometheus
+
+    - name: Enable prometheus service
+      systemd:
+        name: prometheus
+        enabled: true
+        state: started
+
+    # ── Grafana ───────────────────────────────────────────
+    - name: Install required packages for Grafana repo
+      apt:
+        name:
+          - apt-transport-https
+          - software-properties-common
+        state: present
+
+    - name: Add Grafana GPG key
+      shell: curl -fsSL https://apt.grafana.com/gpg.key | gpg --dearmor -o /usr/share/keyrings/grafana-archive-keyring.gpg
+      args:
+        creates: /usr/share/keyrings/grafana-archive-keyring.gpg
+
+    - name: Add Grafana APT repository
+      apt_repository:
+        repo: "deb [signed-by=/usr/share/keyrings/grafana-archive-keyring.gpg] https://apt.grafana.com stable main"
+        state: present
+        filename: grafana
+
+    - name: Install Grafana OSS
+      apt:
+        name: grafana
+        state: present
+        update_cache: true
+
+    - name: Configure Grafana (anonymous auth for iframes)
+      ini_file:
+        path: /etc/grafana/grafana.ini
+        section: "{{ item.section }}"
+        option: "{{ item.option }}"
+        value: "{{ item.value }}"
+      loop:
+        - { section: "auth.anonymous", option: "enabled", value: "true" }
+        - { section: "auth.anonymous", option: "org_role", value: "Viewer" }
+        - { section: "security", option: "allow_embedding", value: "true" }
+        - { section: "server", option: "root_url", value: "https://vigil.support123.fr/grafana/" }
+        - { section: "server", option: "serve_from_sub_path", value: "true" }
+      notify: Restart grafana
+
+    - name: Install Grafana datasource provisioning
+      copy:
+        src: grafana-provisioning-datasource.yml
+        dest: /etc/grafana/provisioning/datasources/vigil.yml
+        owner: grafana
+        group: grafana
+        mode: "0644"
+      notify: Restart grafana
+
+    - name: Install Grafana dashboard provisioning
+      copy:
+        src: grafana-provisioning-dashboard.yml
+        dest: /etc/grafana/provisioning/dashboards/vigil.yml
+        owner: grafana
+        group: grafana
+        mode: "0644"
+      notify: Restart grafana
+
+    - name: Create Grafana dashboards directory
+      file:
+        path: /var/lib/grafana/dashboards
+        state: directory
+        owner: grafana
+        group: grafana
+        mode: "0755"
+
+    - name: Install Vigil dashboard
+      copy:
+        src: grafana-dashboard.json
+        dest: /var/lib/grafana/dashboards/vigil-active-checks.json
+        owner: grafana
+        group: grafana
+        mode: "0644"
+      notify: Restart grafana
+
+    - name: Enable grafana service
+      systemd:
+        name: grafana-server
+        enabled: true
+        state: started
+
   handlers:
     - name: Restart caddy
       systemd:
@@ -231,3 +349,13 @@
         name: vigil
         state: restarted
         daemon_reload: true
+
+    - name: Restart prometheus
+      systemd:
+        name: prometheus
+        state: restarted
+
+    - name: Restart grafana
+      systemd:
+        name: grafana-server
+        state: restarted

@@ -834,8 +834,73 @@ button.loading::after {
     to { transform: rotate(360deg); }
 }
 
+/* --- Grafana Iframes --- */
+.grafana-panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.grafana-panel iframe {
+    width: 100%;
+    height: 300px;
+    border: 1px solid var(--v-border);
+    border-radius: var(--v-radius);
+    background: var(--v-surface);
+}
+
+/* --- Detail Cards (e.g. active check detail) --- */
+.detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.detail-card {
+    background: var(--v-surface);
+    border: 1px solid var(--v-border);
+    border-radius: var(--v-radius);
+    padding: 1.25rem;
+}
+
+.detail-card h3 {
+    margin-top: 0;
+    margin-bottom: 0.75rem;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.detail-card dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.35rem 0.75rem;
+    margin: 0;
+    font-size: 0.88rem;
+}
+
+.detail-card dt {
+    color: var(--v-muted);
+    font-weight: 500;
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.detail-card dd {
+    margin: 0;
+}
+
 /* --- Responsive --- */
 @media (max-width: 768px) {
+    .grafana-panels {
+        grid-template-columns: 1fr;
+    }
+
+    .detail-grid {
+        grid-template-columns: 1fr;
+    }
     .stat-grid {
         grid-template-columns: repeat(2, 1fr);
     }

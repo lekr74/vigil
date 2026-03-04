@@ -145,15 +145,15 @@ func New(db *sql.DB) *Metrics {
 		ActiveCheckStatus: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "vigil_active_check_status",
 			Help: "Status of active check (0=down, 0.5=degraded, 1=up)",
-		}, []string{"host", "service", "plugin", "target"}),
+		}, []string{"host", "service", "plugin", "target", "source"}),
 		ActiveCheckPluginLatency: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "vigil_active_check_plugin_latency_ms",
 			Help: "Latency of active check plugin in milliseconds",
-		}, []string{"host", "service", "plugin", "target"}),
+		}, []string{"host", "service", "plugin", "target", "source"}),
 		ActiveCheckLastRun: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "vigil_active_check_last_run_timestamp",
 			Help: "Timestamp of last active check run",
-		}, []string{"host", "service", "plugin", "target"}),
+		}, []string{"host", "service", "plugin", "target", "source"}),
 	}
 
 	reg.MustRegister(
@@ -376,14 +376,21 @@ func (m *Metrics) refreshActiveChecks() {
 	m.ActiveCheckPluginLatency.Reset()
 	m.ActiveCheckLastRun.Reset()
 
+	// Get latest result per check per source (server + each sentinel)
 	rows, err := m.db.Query(`
 		SELECT h.hostname, COALESCE(sd.name, ''), ac.plugin_type, ac.target,
-			acr.status, acr.latency_ms, acr.timestamp
+			acr.status, acr.latency_ms, acr.timestamp,
+			COALESCE(s.display_name, s.name, 'server') AS source
 		FROM active_checks ac
 		JOIN hosts h ON h.id = ac.host_id
 		LEFT JOIN service_definitions sd ON sd.id = ac.service_id
-		LEFT JOIN active_check_results acr ON acr.check_id = ac.id
-			AND acr.id = (SELECT MAX(id) FROM active_check_results WHERE check_id = ac.id)
+		JOIN active_check_results acr ON acr.check_id = ac.id
+		JOIN (
+			SELECT check_id, COALESCE(sentinel_id, 0) AS src, MAX(id) AS max_id
+			FROM active_check_results
+			GROUP BY check_id, COALESCE(sentinel_id, 0)
+		) latest ON acr.id = latest.max_id
+		LEFT JOIN sentinels s ON acr.sentinel_id = s.id
 		WHERE ac.enabled = true
 	`)
 	if err != nil {
@@ -393,11 +400,11 @@ func (m *Metrics) refreshActiveChecks() {
 	defer rows.Close()
 
 	for rows.Next() {
-		var hostname, service, plugin, target string
+		var hostname, service, plugin, target, source string
 		var status *string
 		var latencyMs *int
 		var ts *time.Time
-		if err := rows.Scan(&hostname, &service, &plugin, &target, &status, &latencyMs, &ts); err != nil {
+		if err := rows.Scan(&hostname, &service, &plugin, &target, &status, &latencyMs, &ts, &source); err != nil {
 			slog.Error("metrics: failed to scan active check row", "error", err)
 			continue
 		}
@@ -412,13 +419,13 @@ func (m *Metrics) refreshActiveChecks() {
 			default:
 				val = 0.0
 			}
-			m.ActiveCheckStatus.WithLabelValues(hostname, service, plugin, target).Set(val)
+			m.ActiveCheckStatus.WithLabelValues(hostname, service, plugin, target, source).Set(val)
 		}
 		if latencyMs != nil {
-			m.ActiveCheckPluginLatency.WithLabelValues(hostname, service, plugin, target).Set(float64(*latencyMs))
+			m.ActiveCheckPluginLatency.WithLabelValues(hostname, service, plugin, target, source).Set(float64(*latencyMs))
 		}
 		if ts != nil {
-			m.ActiveCheckLastRun.WithLabelValues(hostname, service, plugin, target).Set(float64(ts.Unix()))
+			m.ActiveCheckLastRun.WithLabelValues(hostname, service, plugin, target, source).Set(float64(ts.Unix()))
 		}
 	}
 }

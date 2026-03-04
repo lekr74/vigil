@@ -4,11 +4,15 @@ vigil.support123.fr {
         resolvers 1.1.1.1 8.8.8.8
     }
 
-    reverse_proxy 127.0.0.1:8080
+    handle /grafana/* {
+        reverse_proxy 127.0.0.1:3000
+    }
 
     handle /metrics* {
         reverse_proxy 127.0.0.1:9101
     }
+
+    reverse_proxy 127.0.0.1:8080
 
     log {
         output file /var/log/caddy/vigil.log {

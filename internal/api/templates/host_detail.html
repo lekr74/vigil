@@ -179,6 +179,20 @@
         <p class="empty-hint">Checks will appear here once providers have run</p>
     </div>
     {{end}}{{end}}{{end}}
+
+    {{if $.Config.Grafana.BaseURL}}
+    <h2 class="section-heading">Performance Graphs</h2>
+    <div class="grafana-panels">
+        <div class="grafana-panel">
+            <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/vigil-active-checks/vigil-active-checks?orgId={{$.Config.Grafana.OrgID}}&amp;var-host={{.Host.Hostname}}&amp;panelId=1&amp;theme=dark"
+                frameborder="0"></iframe>
+        </div>
+        <div class="grafana-panel">
+            <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/vigil-active-checks/vigil-active-checks?orgId={{$.Config.Grafana.OrgID}}&amp;var-host={{.Host.Hostname}}&amp;panelId=2&amp;theme=dark"
+                frameborder="0"></iframe>
+        </div>
+    </div>
+    {{end}}
 </div>
 
 <!-- Tab: Expectations -->

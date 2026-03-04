@@ -90,6 +90,14 @@
     <p class="empty-hint">Run the check to see results</p>
 </div>
 {{end}}
+{{if $.Config.Grafana.BaseURL}}
+<h3>Latency Graph</h3>
+<div class="grafana-panel">
+    <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/vigil-active-checks/vigil-active-checks?orgId={{$.Config.Grafana.OrgID}}&amp;var-host={{index $hostMap .Check.HostID}}&amp;panelId=1&amp;theme=dark"
+        frameborder="0"></iframe>
+</div>
+{{end}}
+
 {{end}}
 
 <script>
