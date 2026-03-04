@@ -579,6 +579,43 @@ openDialog = function(id) {
     }
 };
 
+function openAddCheckDialog() {
+    const dlg = document.getElementById('add-ac-dialog');
+    dlg.showModal();
+    const select = dlg.querySelector('[name="plugin_type"]');
+    if (select) onPluginTypeChange(select);
+}
+
+async function createActiveCheckFromHost(form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
+    const body = {
+        host_id: parseInt(form.host_id.value),
+        plugin_type: form.plugin_type.value,
+        target: form.target.value.trim(),
+        check_interval: parseInt(form.check_interval.value) || 300,
+        timeout: parseInt(form.timeout.value) || 10,
+        conditions: form.conditions.value.trim(),
+        enabled: form.enabled.checked
+    };
+    const config = form.config.value.trim();
+    if (config) {
+        try { body.config = JSON.parse(config); }
+        catch(e) { showToast('Invalid JSON config', 'error'); setLoading(btn, false); return; }
+    } else {
+        body.config = {};
+    }
+    try {
+        await apiCall('POST', '/api/v1/active-checks', body);
+        showToast('Active check created');
+        closeDialog('add-ac-dialog');
+        setTimeout(() => location.reload(), 500);
+    } catch (e) {
+        showToast(e.message, 'error');
+        setLoading(btn, false);
+    }
+}
+
 async function createActiveCheck(form) {
     const btn = form.querySelector('[type="submit"]');
     setLoading(btn, true);

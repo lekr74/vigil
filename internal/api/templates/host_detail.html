@@ -118,8 +118,10 @@
     </div>
     {{end}}
 
+    <h2 class="section-heading">Active Checks (Plugins)
+        <button class="outline header-action" onclick="openAddCheckDialog()">+ Add Check</button>
+    </h2>
     {{if .PluginChecks}}
-    <h2 class="section-heading">Active Checks (Plugins)</h2>
     <div class="overflow-auto">
     <table>
         <thead>
@@ -169,6 +171,10 @@
             {{end}}
         </tbody>
     </table>
+    </div>
+    {{else}}
+    <div class="empty-state" style="padding:1.5rem 0">
+        <p class="empty-hint">No active checks configured for this host</p>
     </div>
     {{end}}
 
@@ -261,6 +267,46 @@
             <footer>
                 <button type="button" class="secondary" onclick="closeDialog('edit-host-dialog')">Cancel</button>
                 <button type="submit">Save</button>
+            </footer>
+        </form>
+    </article>
+</dialog>
+
+<!-- Add Active Check Dialog -->
+<dialog id="add-ac-dialog">
+    <article>
+        <header>
+            <button aria-label="Close" rel="prev" onclick="closeDialog('add-ac-dialog')"></button>
+            <h3>Add Active Check</h3>
+        </header>
+        <form onsubmit="event.preventDefault(); createActiveCheckFromHost(this)">
+            {{with .Data}}
+            <input type="hidden" name="host_id" value="{{.Host.ID}}">
+            <label>Plugin Type
+                <select name="plugin_type" required onchange="onPluginTypeChange(this)">
+                    <option value="http">HTTP</option>
+                    <option value="tcp">TCP</option>
+                    <option value="ping">Ping</option>
+                    <option value="dns">DNS</option>
+                    <option value="tls">TLS</option>
+                </select>
+            </label>
+            <label>Target <input type="text" name="target" required value="{{.Host.Hostname}}"></label>
+            <div class="grid">
+                <label>Check Interval <small>seconds</small> <input type="number" name="check_interval" value="300" min="10"></label>
+                <label>Timeout <small>seconds</small> <input type="number" name="timeout" value="10" min="1" max="120"></label>
+            </div>
+            <label>Conditions <small>expr syntax</small>
+                <textarea name="conditions" rows="2" placeholder="Status == 200 && ResponseTime < 500"></textarea>
+            </label>
+            <label>Config <small>JSON — auto-filled per plugin</small>
+                <textarea name="config" rows="5"></textarea>
+            </label>
+            <label><input type="checkbox" name="enabled" checked> Enabled</label>
+            {{end}}
+            <footer>
+                <button type="button" class="secondary" onclick="closeDialog('add-ac-dialog')">Cancel</button>
+                <button type="submit">Create</button>
             </footer>
         </form>
     </article>
