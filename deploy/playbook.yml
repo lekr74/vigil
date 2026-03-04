@@ -199,6 +199,19 @@
               cookie_secret: "{{ oidc_cookie_secret }}"
       notify: Restart vigil
 
+    - name: Remove old standalone grafana block (replaced by ANSIBLE MANAGED block)
+      lineinfile:
+        path: /etc/vigil/config.yaml
+        regexp: "{{ item }}"
+        state: absent
+      loop:
+        - '^grafana:\s*$'
+        - '^\s*#.*base_url:'
+        - '^\s*base_url:'
+        - '^\s*public_dashboard_url:'
+        - '^\s*dashboard_uid:'
+        - '^\s*org_id:'
+
     - name: Configure Grafana integration
       blockinfile:
         path: /etc/vigil/config.yaml
