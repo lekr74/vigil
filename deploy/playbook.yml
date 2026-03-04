@@ -199,6 +199,17 @@
               cookie_secret: "{{ oidc_cookie_secret }}"
       notify: Restart vigil
 
+    - name: Configure Grafana integration
+      blockinfile:
+        path: /etc/vigil/config.yaml
+        marker: "# {mark} ANSIBLE MANAGED - GRAFANA"
+        block: |
+          grafana:
+            base_url: "https://vigil.support123.fr/grafana"
+            dashboard_uid: "vigil-active-checks"
+            org_id: 1
+      notify: Restart vigil
+
     - name: Install vigil systemd service
       copy:
         src: vigil.service
