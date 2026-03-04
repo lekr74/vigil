@@ -310,6 +310,28 @@ func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
 	// Update last_seen
 	go db.UpdateSentinelLastSeen(s.DB, sent.ID)
 
+	// Pre-load active checks for notification processing
+	var checkMap map[int64]db.ActiveCheck
+	if s.Notifier != nil {
+		allChecks, err := db.ListActiveChecks(s.DB)
+		if err == nil {
+			checkMap = make(map[int64]db.ActiveCheck, len(allChecks))
+			for _, ac := range allChecks {
+				checkMap[ac.ID] = ac
+			}
+		}
+		// Also build hostname map
+		hosts, _ := db.ListHosts(s.DB, "", "", "")
+		hostMap := make(map[int64]string, len(hosts))
+		for _, h := range hosts {
+			hostMap[h.ID] = h.Hostname
+		}
+		for id, ac := range checkMap {
+			ac.Hostname = hostMap[ac.HostID]
+			checkMap[id] = ac
+		}
+	}
+
 	inserted := 0
 	for _, res := range body.Results {
 		acr := &db.ActiveCheckResult{
@@ -326,6 +348,13 @@ func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		inserted++
+
+		// Notify on status transitions
+		if s.Notifier != nil {
+			if ac, ok := checkMap[res.CheckID]; ok && ac.NotifyURLs != "" {
+				s.Notifier.Process(ac, *acr, ac.Hostname)
+			}
+		}
 	}
 
 	s.refreshMetrics()

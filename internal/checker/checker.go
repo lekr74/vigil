@@ -14,6 +14,7 @@ import (
 	"github.com/asrinfopro/vigil/internal/crypto"
 	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/asrinfopro/vigil/internal/metrics"
+	"github.com/asrinfopro/vigil/internal/notifications"
 	"github.com/asrinfopro/vigil/internal/providers"
 )
 
@@ -22,17 +23,19 @@ type Checker struct {
 	db            *sql.DB
 	metrics       *metrics.Metrics
 	encryptionKey string
+	notifier      *notifications.Notifier
 
 	mu      sync.Mutex
 	lastRun map[int64]time.Time // serviceID → last run time
 }
 
 // New creates a new Checker.
-func New(database *sql.DB, m *metrics.Metrics, encryptionKey string) *Checker {
+func New(database *sql.DB, m *metrics.Metrics, encryptionKey string, notifier *notifications.Notifier) *Checker {
 	return &Checker{
 		db:            database,
 		metrics:       m,
 		encryptionKey: encryptionKey,
+		notifier:      notifier,
 		lastRun:       make(map[int64]time.Time),
 	}
 }
@@ -264,6 +267,11 @@ func (c *Checker) executeActiveCheck(ctx context.Context, check db.ActiveCheck) 
 	}
 	if err := db.InsertActiveCheckResult(c.db, acResult); err != nil {
 		logger.Error("checker: insert active check result failed", "error", err)
+	}
+
+	// Notify on status transitions
+	if check.NotifyURLs != "" && c.notifier != nil {
+		c.notifier.Process(check, *acResult, check.Hostname)
 	}
 
 	// Update next_run_at

@@ -18,6 +18,7 @@ import (
 	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/asrinfopro/vigil/internal/housekeeping"
 	"github.com/asrinfopro/vigil/internal/metrics"
+	"github.com/asrinfopro/vigil/internal/notifications"
 	_ "github.com/asrinfopro/vigil/internal/activechecks/plugins" // register active check plugins
 	_ "github.com/asrinfopro/vigil/internal/providers"            // register provider factories
 	"github.com/asrinfopro/vigil/internal/version"
@@ -57,8 +58,11 @@ func main() {
 	m := metrics.New(database)
 	m.Refresh()
 
+	// Start notification service
+	notifier := notifications.New(cfg.EncryptionKey)
+
 	// Start checker (provider scheduler)
-	chk := checker.New(database, m, cfg.EncryptionKey)
+	chk := checker.New(database, m, cfg.EncryptionKey, notifier)
 
 	// Initialize OIDC auth (unless dev_mode)
 	var oidcAuth *auth.OIDCAuth
@@ -81,6 +85,7 @@ func main() {
 		Metrics:  m,
 		Checker:  chk,
 		OIDCAuth: oidcAuth,
+		Notifier: notifier,
 	}
 
 	router := api.NewRouter(srv)

@@ -8,6 +8,7 @@ import (
 	"github.com/asrinfopro/vigil/internal/checker"
 	"github.com/asrinfopro/vigil/internal/config"
 	"github.com/asrinfopro/vigil/internal/metrics"
+	"github.com/asrinfopro/vigil/internal/notifications"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
@@ -18,6 +19,7 @@ type Server struct {
 	Metrics  *metrics.Metrics
 	Checker  *checker.Checker
 	OIDCAuth *auth.OIDCAuth
+	Notifier *notifications.Notifier
 }
 
 func NewRouter(s *Server) http.Handler {

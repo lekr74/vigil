@@ -596,7 +596,10 @@ async function createActiveCheckFromHost(form) {
         check_interval: parseInt(form.check_interval.value) || 300,
         timeout: parseInt(form.timeout.value) || 10,
         conditions: form.conditions.value.trim(),
-        enabled: form.enabled.checked
+        enabled: form.enabled.checked,
+        notify_urls: form.notify_urls?.value?.trim() || '',
+        notify_down_threshold: parseInt(form.notify_down_threshold?.value) || 3,
+        notify_up_threshold: parseInt(form.notify_up_threshold?.value) || 1,
     };
     const config = form.config.value.trim();
     if (config) {
@@ -626,7 +629,10 @@ async function createActiveCheck(form) {
         check_interval: parseInt(form.check_interval.value) || 300,
         timeout: parseInt(form.timeout.value) || 10,
         conditions: form.conditions.value.trim(),
-        enabled: form.enabled.checked
+        enabled: form.enabled.checked,
+        notify_urls: form.notify_urls?.value?.trim() || '',
+        notify_down_threshold: parseInt(form.notify_down_threshold?.value) || 3,
+        notify_up_threshold: parseInt(form.notify_up_threshold?.value) || 1,
     };
     const config = form.config.value.trim();
     if (config) {

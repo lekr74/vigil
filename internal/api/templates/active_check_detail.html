@@ -23,6 +23,11 @@
             <dt>Timeout</dt><dd>{{.Check.Timeout}}s</dd>
             <dt>Conditions</dt><dd>{{if .Check.Conditions}}<code>{{.Check.Conditions}}</code>{{else}}<em>none</em>{{end}}</dd>
             <dt>Enabled</dt><dd>{{if .Check.Enabled}}<span class="badge badge-ok">&#x2713; On</span>{{else}}<span class="badge badge-muted">Off</span>{{end}}</dd>
+            <dt>Notifications</dt><dd>{{if .Check.NotifyURLs}}<span class="badge badge-ok">configured</span>{{else}}<em>none</em>{{end}}</dd>
+            {{if .Check.NotifyURLs}}
+            <dt>Alert after</dt><dd>{{.Check.NotifyDownThreshold}} consecutive failure(s)</dd>
+            <dt>Recovery after</dt><dd>{{.Check.NotifyUpThreshold}} consecutive success(es)</dd>
+            {{end}}
         </dl>
     </div>
 

@@ -103,9 +103,24 @@ func (s *Server) CreateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		ac.Config = json.RawMessage("{}")
 	}
 
+	// Notification defaults
+	if ac.NotifyDownThreshold <= 0 {
+		ac.NotifyDownThreshold = 3
+	}
+	if ac.NotifyUpThreshold <= 0 {
+		ac.NotifyUpThreshold = 1
+	}
+
 	// Encrypt config before storing
 	if encrypted, err := crypto.EncryptIfKey(string(ac.Config), s.Config.EncryptionKey); err == nil {
 		ac.Config = json.RawMessage(encrypted)
+	}
+
+	// Encrypt notification URLs
+	if ac.NotifyURLs != "" {
+		if encrypted, err := crypto.EncryptIfKey(ac.NotifyURLs, s.Config.EncryptionKey); err == nil {
+			ac.NotifyURLs = encrypted
+		}
 	}
 
 	if err := db.CreateActiveCheck(s.DB, &ac); err != nil {
@@ -186,10 +201,25 @@ func (s *Server) UpdateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		ac.Timeout = 10
 	}
 
+	// Notification defaults
+	if ac.NotifyDownThreshold <= 0 {
+		ac.NotifyDownThreshold = 3
+	}
+	if ac.NotifyUpThreshold <= 0 {
+		ac.NotifyUpThreshold = 1
+	}
+
 	// Encrypt config before storing
 	if ac.Config != nil {
 		if encrypted, err := crypto.EncryptIfKey(string(ac.Config), s.Config.EncryptionKey); err == nil {
 			ac.Config = json.RawMessage(encrypted)
+		}
+	}
+
+	// Encrypt notification URLs
+	if ac.NotifyURLs != "" {
+		if encrypted, err := crypto.EncryptIfKey(ac.NotifyURLs, s.Config.EncryptionKey); err == nil {
+			ac.NotifyURLs = encrypted
 		}
 	}
 
@@ -201,6 +231,11 @@ func (s *Server) UpdateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		slog.Error("failed to update active check", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
+	}
+
+	// Reset notifier state when config changes
+	if s.Notifier != nil {
+		s.Notifier.Reset(ac.ID)
 	}
 
 	s.audit(r, "update_active_check", ac.Target, fmt.Sprintf("id=%d", id))

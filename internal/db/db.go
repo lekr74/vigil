@@ -341,6 +341,16 @@ func applyMigrations(db *sql.DB) {
 		db.Exec(`ALTER TABLE sentinels ADD COLUMN ip TEXT NOT NULL DEFAULT ''`)
 		slog.Info("migration: added ip to sentinels")
 	}
+
+	// Add notification columns to active_checks
+	count = 0
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('active_checks') WHERE name = 'notify_urls'`).Scan(&count)
+	if count == 0 {
+		db.Exec(`ALTER TABLE active_checks ADD COLUMN notify_urls TEXT NOT NULL DEFAULT ''`)
+		db.Exec(`ALTER TABLE active_checks ADD COLUMN notify_down_threshold INTEGER NOT NULL DEFAULT 3`)
+		db.Exec(`ALTER TABLE active_checks ADD COLUMN notify_up_threshold INTEGER NOT NULL DEFAULT 1`)
+		slog.Info("migration: added notification columns to active_checks")
+	}
 }
 
 // OpenMemoryForTest opens an in-memory SQLite database and registers cleanup.

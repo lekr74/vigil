@@ -132,6 +132,14 @@ type ActiveCheck struct {
 	NextRunAt     time.Time       `json:"next_run_at"`
 	CreatedAt     time.Time       `json:"created_at"`
 	UpdatedAt     time.Time       `json:"updated_at"`
+
+	// Notification settings (per check)
+	NotifyURLs          string `json:"notify_urls"`
+	NotifyDownThreshold int    `json:"notify_down_threshold"`
+	NotifyUpThreshold   int    `json:"notify_up_threshold"`
+
+	// Transient field (not persisted, populated by JOIN)
+	Hostname string `json:"-"`
 }
 
 type ActiveCheckResult struct {

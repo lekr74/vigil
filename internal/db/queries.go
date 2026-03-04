@@ -782,7 +782,7 @@ func DeleteSentinelExclusion(db *sql.DB, sentinelID, checkID int64) error {
 
 func ListActiveChecksForSentinel(db *sql.DB, sentinelID int64) ([]ActiveCheck, error) {
 	rows, err := db.Query(
-		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at
+		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at, notify_urls, notify_down_threshold, notify_up_threshold
 		 FROM active_checks
 		 WHERE enabled = true
 		 AND id NOT IN (SELECT check_id FROM sentinel_exclusions WHERE sentinel_id = ?)
@@ -797,7 +797,7 @@ func ListActiveChecksForSentinel(db *sql.DB, sentinelID int64) ([]ActiveCheck, e
 	for rows.Next() {
 		var c ActiveCheck
 		var configStr string
-		if err := rows.Scan(&c.ID, &c.HostID, &c.ServiceID, &c.PluginType, &c.Target, &configStr, &c.Conditions, &c.CheckInterval, &c.Timeout, &c.Enabled, &c.NextRunAt, &c.CreatedAt, &c.UpdatedAt); err != nil {
+		if err := rows.Scan(&c.ID, &c.HostID, &c.ServiceID, &c.PluginType, &c.Target, &configStr, &c.Conditions, &c.CheckInterval, &c.Timeout, &c.Enabled, &c.NextRunAt, &c.CreatedAt, &c.UpdatedAt, &c.NotifyURLs, &c.NotifyDownThreshold, &c.NotifyUpThreshold); err != nil {
 			return nil, fmt.Errorf("db: scan active check for sentinel: %w", err)
 		}
 		c.Config = json.RawMessage(configStr)
@@ -1153,9 +1153,10 @@ func GetDashboardSummary(db *sql.DB) (*DashboardSummary, error) {
 
 func CreateActiveCheck(db *sql.DB, ac *ActiveCheck) error {
 	result, err := db.Exec(
-		`INSERT INTO active_checks (host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO active_checks (host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, notify_urls, notify_down_threshold, notify_up_threshold)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		ac.HostID, ac.ServiceID, ac.PluginType, ac.Target, string(ac.Config), ac.Conditions, ac.CheckInterval, ac.Timeout, ac.Enabled,
+		ac.NotifyURLs, ac.NotifyDownThreshold, ac.NotifyUpThreshold,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
@@ -1171,9 +1172,9 @@ func GetActiveCheck(db *sql.DB, id int64) (*ActiveCheck, error) {
 	ac := &ActiveCheck{}
 	var configStr string
 	err := db.QueryRow(
-		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at
+		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at, notify_urls, notify_down_threshold, notify_up_threshold
 		 FROM active_checks WHERE id = ?`, id,
-	).Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt)
+	).Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt, &ac.NotifyURLs, &ac.NotifyDownThreshold, &ac.NotifyUpThreshold)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -1186,7 +1187,7 @@ func GetActiveCheck(db *sql.DB, id int64) (*ActiveCheck, error) {
 
 func ListActiveChecks(db *sql.DB) ([]ActiveCheck, error) {
 	rows, err := db.Query(
-		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at
+		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at, notify_urls, notify_down_threshold, notify_up_threshold
 		 FROM active_checks ORDER BY id`,
 	)
 	if err != nil {
@@ -1198,7 +1199,7 @@ func ListActiveChecks(db *sql.DB) ([]ActiveCheck, error) {
 	for rows.Next() {
 		var ac ActiveCheck
 		var configStr string
-		if err := rows.Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt); err != nil {
+		if err := rows.Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt, &ac.NotifyURLs, &ac.NotifyDownThreshold, &ac.NotifyUpThreshold); err != nil {
 			return nil, fmt.Errorf("db: scan active check: %w", err)
 		}
 		ac.Config = json.RawMessage(configStr)
@@ -1209,7 +1210,7 @@ func ListActiveChecks(db *sql.DB) ([]ActiveCheck, error) {
 
 func ListActiveChecksByHost(db *sql.DB, hostID int64) ([]ActiveCheck, error) {
 	rows, err := db.Query(
-		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at
+		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at, notify_urls, notify_down_threshold, notify_up_threshold
 		 FROM active_checks WHERE host_id = ? ORDER BY id`, hostID,
 	)
 	if err != nil {
@@ -1221,7 +1222,7 @@ func ListActiveChecksByHost(db *sql.DB, hostID int64) ([]ActiveCheck, error) {
 	for rows.Next() {
 		var ac ActiveCheck
 		var configStr string
-		if err := rows.Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt); err != nil {
+		if err := rows.Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt, &ac.NotifyURLs, &ac.NotifyDownThreshold, &ac.NotifyUpThreshold); err != nil {
 			return nil, fmt.Errorf("db: scan active check: %w", err)
 		}
 		ac.Config = json.RawMessage(configStr)
@@ -1232,7 +1233,7 @@ func ListActiveChecksByHost(db *sql.DB, hostID int64) ([]ActiveCheck, error) {
 
 func ListActiveChecksByService(db *sql.DB, serviceID int64) ([]ActiveCheck, error) {
 	rows, err := db.Query(
-		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at
+		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at, notify_urls, notify_down_threshold, notify_up_threshold
 		 FROM active_checks WHERE service_id = ? ORDER BY id`, serviceID,
 	)
 	if err != nil {
@@ -1244,7 +1245,7 @@ func ListActiveChecksByService(db *sql.DB, serviceID int64) ([]ActiveCheck, erro
 	for rows.Next() {
 		var ac ActiveCheck
 		var configStr string
-		if err := rows.Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt); err != nil {
+		if err := rows.Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt, &ac.NotifyURLs, &ac.NotifyDownThreshold, &ac.NotifyUpThreshold); err != nil {
 			return nil, fmt.Errorf("db: scan active check: %w", err)
 		}
 		ac.Config = json.RawMessage(configStr)
@@ -1255,8 +1256,10 @@ func ListActiveChecksByService(db *sql.DB, serviceID int64) ([]ActiveCheck, erro
 
 func ListDueActiveChecks(db *sql.DB) ([]ActiveCheck, error) {
 	rows, err := db.Query(
-		`SELECT id, host_id, service_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, next_run_at, created_at, updated_at
-		 FROM active_checks WHERE enabled = true AND next_run_at <= datetime('now') ORDER BY next_run_at`,
+		`SELECT ac.id, ac.host_id, ac.service_id, ac.plugin_type, ac.target, ac.config, ac.conditions, ac.check_interval, ac.timeout, ac.enabled, ac.next_run_at, ac.created_at, ac.updated_at, ac.notify_urls, ac.notify_down_threshold, ac.notify_up_threshold, h.hostname
+		 FROM active_checks ac
+		 JOIN hosts h ON h.id = ac.host_id
+		 WHERE ac.enabled = true AND ac.next_run_at <= datetime('now') ORDER BY ac.next_run_at`,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("db: list due active checks: %w", err)
@@ -1267,7 +1270,7 @@ func ListDueActiveChecks(db *sql.DB) ([]ActiveCheck, error) {
 	for rows.Next() {
 		var ac ActiveCheck
 		var configStr string
-		if err := rows.Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt); err != nil {
+		if err := rows.Scan(&ac.ID, &ac.HostID, &ac.ServiceID, &ac.PluginType, &ac.Target, &configStr, &ac.Conditions, &ac.CheckInterval, &ac.Timeout, &ac.Enabled, &ac.NextRunAt, &ac.CreatedAt, &ac.UpdatedAt, &ac.NotifyURLs, &ac.NotifyDownThreshold, &ac.NotifyUpThreshold, &ac.Hostname); err != nil {
 			return nil, fmt.Errorf("db: scan due active check: %w", err)
 		}
 		ac.Config = json.RawMessage(configStr)
@@ -1278,9 +1281,9 @@ func ListDueActiveChecks(db *sql.DB) ([]ActiveCheck, error) {
 
 func UpdateActiveCheck(db *sql.DB, ac *ActiveCheck) error {
 	result, err := db.Exec(
-		`UPDATE active_checks SET host_id = ?, service_id = ?, plugin_type = ?, target = ?, config = ?, conditions = ?, check_interval = ?, timeout = ?, enabled = ?, updated_at = CURRENT_TIMESTAMP
+		`UPDATE active_checks SET host_id = ?, service_id = ?, plugin_type = ?, target = ?, config = ?, conditions = ?, check_interval = ?, timeout = ?, enabled = ?, notify_urls = ?, notify_down_threshold = ?, notify_up_threshold = ?, updated_at = CURRENT_TIMESTAMP
 		 WHERE id = ?`,
-		ac.HostID, ac.ServiceID, ac.PluginType, ac.Target, string(ac.Config), ac.Conditions, ac.CheckInterval, ac.Timeout, ac.Enabled, ac.ID,
+		ac.HostID, ac.ServiceID, ac.PluginType, ac.Target, string(ac.Config), ac.Conditions, ac.CheckInterval, ac.Timeout, ac.Enabled, ac.NotifyURLs, ac.NotifyDownThreshold, ac.NotifyUpThreshold, ac.ID,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
