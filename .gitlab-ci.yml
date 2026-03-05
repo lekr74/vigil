@@ -1,5 +1,4 @@
 stages:
-  - prepare
   - test
   - build
   - deploy
@@ -7,37 +6,6 @@ stages:
 variables:
   CI_DEPLOY_IMAGE: $CI_REGISTRY_IMAGE/ci-deploy:latest
   CI_DOCS_IMAGE: $CI_REGISTRY_IMAGE/ci-docs:latest
-
-# ── Build CI images (only when Dockerfiles change) ────
-.build-ci-image:
-  stage: prepare
-  image: docker:27
-  services:
-    - docker:27-dind
-  variables:
-    DOCKER_TLS_CERTDIR: "/certs"
-  before_script:
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-  script:
-    - docker pull $IMAGE_NAME || true
-    - docker build --cache-from $IMAGE_NAME -t $IMAGE_NAME -f $DOCKERFILE .
-    - docker push $IMAGE_NAME
-  rules:
-    - changes:
-        - $DOCKERFILE
-    - if: $REBUILD_CI_IMAGES == "true"
-
-build-ci-deploy-image:
-  extends: .build-ci-image
-  variables:
-    IMAGE_NAME: $CI_DEPLOY_IMAGE
-    DOCKERFILE: deploy/ci/Dockerfile.deploy
-
-build-ci-docs-image:
-  extends: .build-ci-image
-  variables:
-    IMAGE_NAME: $CI_DOCS_IMAGE
-    DOCKERFILE: deploy/ci/Dockerfile.docs
 
 # ── Tests ──────────────────────────────────────────────
 test:
@@ -75,6 +43,9 @@ build:
 # Requires CI/CD variables:
 #   SSH_PRIVATE_KEY, DEPLOY_HOST, DEPLOY_USER, CLOUDFLARE_API_TOKEN,
 #   OIDC_CLIENT_ID, OIDC_CLIENT_SECRET, OIDC_COOKIE_SECRET
+#
+# Uses pre-built image from registry (deploy/ci/Dockerfile.deploy).
+# To rebuild: docker build -t $CI_REGISTRY_IMAGE/ci-deploy:latest -f deploy/ci/Dockerfile.deploy . && docker push ...
 deploy:
   stage: deploy
   image: $CI_DEPLOY_IMAGE
@@ -134,6 +105,8 @@ deploy-sentinels:
       when: manual
 
 # ── Documentation (GitLab Pages) ──────────────────────
+# Uses pre-built image from registry (deploy/ci/Dockerfile.docs).
+# To rebuild: docker build -t $CI_REGISTRY_IMAGE/ci-docs:latest -f deploy/ci/Dockerfile.docs . && docker push ...
 pages:
   stage: deploy
   image: $CI_DOCS_IMAGE
