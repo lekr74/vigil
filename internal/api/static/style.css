@@ -1523,6 +1523,47 @@ button.loading::after {
 
 /* ======================== RESPONSIVE ======================== */
 
+/* ---- Hamburger responsive nav (trigger early for many links) ---- */
+@media (max-width: 1100px) {
+  nav {
+    padding: 0 var(--sp-md);
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--nav-height);
+  }
+
+  .nav-hamburger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .nav-links {
+    display: none;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: 0;
+    padding: var(--sp-sm) 0;
+    border-top: 1px solid var(--border);
+    overflow: visible;
+    order: 10;
+  }
+
+  .nav-links.open {
+    display: flex;
+  }
+
+  .nav-links a {
+    font-size: 14px;
+    padding: 10px var(--sp-sm);
+    border-radius: var(--radius-sm);
+  }
+
+  .nav-right {
+    order: 5;
+  }
+}
+
 @media (max-width: 768px) {
   .grafana-panels {
     grid-template-columns: 1fr;
@@ -1553,46 +1594,6 @@ button.loading::after {
   main.container {
     padding: var(--sp-md);
     padding-top: calc(var(--nav-height) + var(--sp-md));
-  }
-
-  /* ---- Hamburger responsive nav ---- */
-  nav {
-    padding: 0 var(--sp-md);
-    flex-wrap: wrap;
-  }
-
-  .nav-hamburger {
-    display: inline-flex;
-  }
-
-  .nav-links {
-    display: none;
-    flex-basis: 100%;
-    flex-direction: column;
-    gap: 0;
-    padding: var(--sp-sm) 0;
-    border-top: 1px solid var(--border);
-    overflow: visible;
-    order: 10;
-  }
-
-  .nav-links.open {
-    display: flex;
-  }
-
-  .nav-links a {
-    font-size: 14px;
-    padding: 10px var(--sp-sm);
-    border-radius: var(--radius-sm);
-  }
-
-  .nav-right {
-    order: 5;
-  }
-
-  nav {
-    height: auto;
-    min-height: var(--nav-height);
   }
 }
 

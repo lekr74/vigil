@@ -953,8 +953,10 @@ function updateThemeIcons(theme) {
     const lightIcon = document.getElementById('theme-icon-light');
     const darkIcon = document.getElementById('theme-icon-dark');
     if (lightIcon && darkIcon) {
-        lightIcon.style.display = theme === 'light' ? '' : 'none';
-        darkIcon.style.display = theme === 'dark' ? '' : 'none';
+        // Show sun icon in dark mode (click to switch to light)
+        // Show moon icon in light mode (click to switch to dark)
+        lightIcon.style.display = theme === 'dark' ? '' : 'none';
+        darkIcon.style.display = theme === 'light' ? '' : 'none';
     }
 }
 
