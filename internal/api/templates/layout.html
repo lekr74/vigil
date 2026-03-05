@@ -37,6 +37,12 @@
             <span class="nav-user"><span class="status-dot"></span> {{.Username}} <a href="/auth/logout" title="Logout">{{icon "vi-logout"}}</a></span>
         </div>
     </nav>
+    <script>
+    function toggleNav(){var l=document.getElementById('nav-links');if(l)l.classList.toggle('open')}
+    function updateThemeIcons(t){var s=document.getElementById('theme-icon-light'),m=document.getElementById('theme-icon-dark');if(s&&m){s.style.display=t==='dark'?'':'none';m.style.display=t==='light'?'':'none'}}
+    function toggleTheme(){var h=document.documentElement,c=h.getAttribute('data-theme')||'dark',n=c==='dark'?'light':'dark';h.setAttribute('data-theme',n);localStorage.setItem('vigil-theme',n);updateThemeIcons(n);document.querySelectorAll('iframe[data-grafana-src]').forEach(function(f){if(f.src)f.src=f.src.replace(/&theme=(dark|light)/,'&theme='+n)})}
+    updateThemeIcons(document.documentElement.getAttribute('data-theme')||'dark');
+    </script>
     <main class="container">
         {{template "content" .}}
     </main>

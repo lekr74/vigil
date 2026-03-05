@@ -945,50 +945,8 @@ async function triggerActiveCheck(id, btn) {
     }
 }
 
-// ============================================================
-// Theme toggle
-// ============================================================
-
-function updateThemeIcons(theme) {
-    const lightIcon = document.getElementById('theme-icon-light');
-    const darkIcon = document.getElementById('theme-icon-dark');
-    if (lightIcon && darkIcon) {
-        // Show sun icon in dark mode (click to switch to light)
-        // Show moon icon in light mode (click to switch to dark)
-        lightIcon.style.display = theme === 'dark' ? '' : 'none';
-        darkIcon.style.display = theme === 'light' ? '' : 'none';
-    }
-}
-
-function toggleTheme() {
-    const html = document.documentElement;
-    const current = html.getAttribute('data-theme') || 'dark';
-    const next = current === 'dark' ? 'light' : 'dark';
-    html.setAttribute('data-theme', next);
-    localStorage.setItem('vigil-theme', next);
-    updateThemeIcons(next);
-    // Update Grafana iframe themes
-    document.querySelectorAll('iframe[data-grafana-src]').forEach(iframe => {
-        if (iframe.src) {
-            iframe.src = iframe.src.replace(/&theme=(dark|light)/, '&theme=' + next);
-        }
-    });
-}
-
-// Theme init: icons sync (theme already applied by inline script in <head>)
-(function() {
-    const theme = document.documentElement.getAttribute('data-theme') || 'dark';
-    updateThemeIcons(theme);
-})();
-
-// ============================================================
-// Hamburger nav toggle
-// ============================================================
-
-function toggleNav() {
-    const links = document.getElementById('nav-links');
-    if (links) links.classList.toggle('open');
-}
+// toggleTheme, updateThemeIcons, toggleNav are defined inline in layout.html
+// so they are available immediately before app.js loads.
 
 // Close hamburger menu when clicking a link
 document.addEventListener('click', (e) => {
