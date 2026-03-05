@@ -77,8 +77,6 @@ func renderTemplate(w http.ResponseWriter, name string, data any) {
 }
 
 func RegisterWebRoutes(r chi.Router, s *Server) {
-	r.Handle("/static/*", http.FileServer(http.FS(staticFS)))
-
 	r.Get("/", s.webDashboard)
 	r.Get("/hosts", s.webHosts)
 	r.Get("/hosts/{id}", s.webHostDetail)
