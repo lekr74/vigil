@@ -8,7 +8,7 @@
 <div class="page-header">
     <h1>Hosts</h1>
     <div class="header-actions">
-        <button class="btn btn-secondary btn-icon" onclick="toggleFilter()" title="Filter">&#x1f50d;</button>
+        <button class="btn btn-secondary btn-icon" onclick="toggleFilter()" title="Filter">{{icon "vi-search"}}</button>
         <button class="btn btn-primary" onclick="openDialog('add-host-dialog')">+ Add</button>
     </div>
 </div>
@@ -47,22 +47,22 @@
             <td><a href="/hosts/{{.ID}}"><strong>{{.Hostname}}</strong></a></td>
             <td>{{.DisplayName}}</td>
             <td>{{if .GroupID}}<span class="badge badge-info">{{index $gm (deref .GroupID)}}</span>{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
-            <td>{{with index $cs .ID}}{{if eq .Present .Expected}}<span class="badge badge-up">&#x2713; {{.Present}}/{{.Expected}}</span>{{else}}<span class="badge badge-degraded">&#x26a0; {{.Present}}/{{.Expected}}</span>{{end}}{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
+            <td>{{with index $cs .ID}}{{if eq .Present .Expected}}<span class="badge badge-up">{{icon "vi-status-up"}} {{.Present}}/{{.Expected}}</span>{{else}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} {{.Present}}/{{.Expected}}</span>{{end}}{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
             <td>
                 {{if .Tags}}<div class="tag-list">{{range $i, $t := split .Tags ", "}}<span class="tag">{{$t}}</span>{{end}}</div>{{end}}
             </td>
             <td><small>{{.CreatedAt.Format "2006-01-02"}}</small></td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-host-dialog', {id: {{.ID}}, hostname: '{{.Hostname}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', tags: '{{.Tags}}', group_id: '{{if .GroupID}}{{deref .GroupID}}{{end}}'})">&#x270e;</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this host? This cannot be undone.', () => deleteHost({{.ID}}))">&#x2715;</button>
+                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-host-dialog', {id: {{.ID}}, hostname: '{{.Hostname}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', tags: '{{.Tags}}', group_id: '{{if .GroupID}}{{deref .GroupID}}{{end}}'})">{{icon "vi-edit"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this host? This cannot be undone.', () => deleteHost({{.ID}}))">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>
         {{else}}
         <tr><td colspan="7">
             <div class="empty-state">
-                <div class="empty-icon">&#x1f5a5;</div>
+                <div class="empty-icon">{{icon "vi-hosts"}}</div>
                 <p>No hosts found</p>
                 <p class="empty-hint">Add your first host to get started</p>
             </div>

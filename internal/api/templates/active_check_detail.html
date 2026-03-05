@@ -8,8 +8,8 @@
     <h1>Active Check #{{.Check.ID}}</h1>
     <div class="header-actions">
         <button class="btn btn-secondary" onclick="openEditActiveCheckDialog()">Edit</button>
-        <button class="btn-icon-sm btn-icon-ok" title="Trigger now" onclick="triggerActiveCheck({{.Check.ID}}, this)">&#x21bb;</button>
-        <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this active check?', () => deleteActiveCheck({{.Check.ID}}))">&#x2715;</button>
+        <button class="btn-icon-sm btn-icon-ok" title="Trigger now" onclick="triggerActiveCheck({{.Check.ID}}, this)">{{icon "vi-trigger"}}</button>
+        <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this active check?', () => deleteActiveCheck({{.Check.ID}}))">{{icon "vi-delete"}}</button>
     </div>
 </div>
 
@@ -23,7 +23,7 @@
             <dt>Interval</dt><dd>{{.Check.CheckInterval}}s</dd>
             <dt>Timeout</dt><dd>{{.Check.Timeout}}s</dd>
             <dt>Conditions</dt><dd>{{if .Check.Conditions}}<code>{{.Check.Conditions}}</code>{{else}}<em>none</em>{{end}}</dd>
-            <dt>Enabled</dt><dd>{{if .Check.Enabled}}<span class="badge badge-up">&#x2713; On</span>{{else}}<span class="badge badge-neutral">Off</span>{{end}}</dd>
+            <dt>Enabled</dt><dd>{{if .Check.Enabled}}<span class="badge badge-up">{{icon "vi-status-up"}} On</span>{{else}}<span class="badge badge-neutral">Off</span>{{end}}</dd>
             <dt>Channels</dt>
             <dd>
                 {{if .HostChannelIDs}}
@@ -44,9 +44,9 @@
         <dl>
             <dt>Status</dt>
             <dd>
-                {{if eq .Status "up"}}<span class="badge badge-up">&#x2713; up</span>
-                {{else if eq .Status "down"}}<span class="badge badge-down">&#x2717; down</span>
-                {{else if eq .Status "degraded"}}<span class="badge badge-degraded">&#x26a0; degraded</span>
+                {{if eq .Status "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
+                {{else if eq .Status "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
+                {{else if eq .Status "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
                 {{else}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}
             </dd>
             <dt>Latency</dt><dd>{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}</dd>
@@ -78,17 +78,17 @@
             <td>{{.Timestamp.Format "2006-01-02 15:04:05"}}</td>
             <td>{{if .SentinelID}}<span class="badge badge-neutral">{{index $sentinelMap (deref .SentinelID)}}</span>{{else}}<span class="badge badge-neutral">Server</span>{{end}}</td>
             <td>
-                {{if eq .Status "up"}}<span class="badge badge-up">&#x2713; up</span>
-                {{else if eq .Status "down"}}<span class="badge badge-down">&#x2717; down</span>
-                {{else if eq .Status "degraded"}}<span class="badge badge-degraded">&#x26a0; degraded</span>
+                {{if eq .Status "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
+                {{else if eq .Status "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
+                {{else if eq .Status "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
                 {{else}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}
             </td>
             <td>{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}</td>
             <td>{{.Message}}</td>
             <td>
                 {{if .ConditionsMet}}
-                    {{if deref_bool .ConditionsMet}}<span class="badge badge-up">&#x2713;</span>
-                    {{else}}<span class="badge badge-down">&#x2717;</span>{{end}}
+                    {{if deref_bool .ConditionsMet}}<span class="badge badge-up">{{icon "vi-status-up"}}</span>
+                    {{else}}<span class="badge badge-down">{{icon "vi-status-down"}}</span>{{end}}
                 {{else}}<span class="badge badge-neutral">-</span>{{end}}
             </td>
         </tr>

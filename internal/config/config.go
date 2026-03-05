@@ -36,6 +36,7 @@ type OIDCConfig struct {
 	ClientSecret string `yaml:"client_secret"`
 	RedirectURL  string `yaml:"redirect_url"`
 	CookieSecret string `yaml:"cookie_secret"` // 64 hex chars (32 bytes)
+	AdminGroup   string `yaml:"admin_group"`    // OIDC group name for admin role (e.g. "vigil-admins")
 }
 
 type GrafanaConfig struct {

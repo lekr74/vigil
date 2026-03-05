@@ -42,7 +42,7 @@
                 <dd>
                     <div class="external-links">
                         {{range .ProviderLinks}}
-                        <a href="{{.URL}}" target="_blank" rel="noopener" class="external-link">&#x2197; {{.ServiceName}}</a>
+                        <a href="{{.URL}}" target="_blank" rel="noopener" class="external-link">{{icon "vi-external-link"}} {{.ServiceName}}</a>
                         {{end}}
                     </div>
                 </dd>
@@ -59,7 +59,7 @@
                 {{range .Aliases}}
                 <li>
                     <span>{{.Alias}} <span class="alias-source">({{.Source}})</span></span>
-                    <button class="btn btn-danger btn-sm" onclick="confirmAction('Delete alias {{.Alias}}?', () => deleteAlias({{.HostID}}, {{.ID}}))">&#x2715;</button>
+                    <button class="btn btn-danger btn-sm" onclick="confirmAction('Delete alias {{.Alias}}?', () => deleteAlias({{.HostID}}, {{.ID}}))">{{icon "vi-dismiss"}}</button>
                 </li>
                 {{end}}
             </ul>
@@ -82,7 +82,7 @@
             {{range .Checks}}
             <tr>
                 <td>{{with index $svcMap .ServiceID}}{{.}}{{else}}Service #{{$.ServiceID}}{{end}}</td>
-                <td>{{if .Present}}<span class="badge badge-up">&#x2713; Present</span>{{else}}<span class="badge badge-down">&#x2717; Absent</span>{{end}}</td>
+                <td>{{if .Present}}<span class="badge badge-up">{{icon "vi-status-up"}} Present</span>{{else}}<span class="badge badge-down">{{icon "vi-status-down"}} Absent</span>{{end}}</td>
                 <td>{{.CheckedAt.Format "2006-01-02 15:04:05"}}</td>
             </tr>
             {{end}}
@@ -103,7 +103,7 @@
             <tr>
                 <td>{{with index $svcMap .ServiceID}}{{.}}{{else}}Service #{{$.ServiceID}}{{end}}</td>
                 <td>Sentinel #{{.SentinelID}}</td>
-                <td>{{if .Success}}<span class="badge badge-up">&#x2713; OK</span>{{else}}<span class="badge badge-down">&#x2717; FAIL</span>{{end}}</td>
+                <td>{{if .Success}}<span class="badge badge-up">{{icon "vi-status-up"}} OK</span>{{else}}<span class="badge badge-down">{{icon "vi-status-down"}} FAIL</span>{{end}}</td>
                 <td>{{printf "%.1f" .LatencyMs}}ms</td>
                 <td>{{.Message}}</td>
                 <td>{{.CheckedAt.Format "2006-01-02 15:04:05"}}</td>
@@ -134,17 +134,17 @@
                     <td class="mono">{{$check.Target}}</td>
                     <td>{{if .SentinelID}}<span class="badge badge-neutral">{{index $sentinelMap (deref .SentinelID)}}</span>{{else}}<span class="badge badge-neutral">Server</span>{{end}}</td>
                     <td>
-                        {{if eq .Status "up"}}<span class="badge badge-up">&#x2713; up</span>
-                        {{else if eq .Status "down"}}<span class="badge badge-down">&#x2717; down</span>
-                        {{else if eq .Status "degraded"}}<span class="badge badge-degraded">&#x26a0; degraded</span>
+                        {{if eq .Status "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
+                        {{else if eq .Status "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
+                        {{else if eq .Status "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
                         {{else}}<span class="badge badge-neutral">-</span>{{end}}
                     </td>
                     <td>{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}</td>
                     <td>{{.Timestamp.Format "15:04:05"}}</td>
                     <td>
                         <div class="actions">
-                            <button class="btn-icon-sm btn-icon-ok" title="Trigger" onclick="triggerActiveCheck({{$check.ID}}, this)">&#x21bb;</button>
-                            <a href="/active-checks/{{$check.ID}}" class="btn-icon-sm" title="Details">&#x1f50e;</a>
+                            <button class="btn-icon-sm btn-icon-ok" title="Trigger" onclick="triggerActiveCheck({{$check.ID}}, this)">{{icon "vi-trigger"}}</button>
+                            <a href="/active-checks/{{$check.ID}}" class="btn-icon-sm" title="Details">{{icon "vi-details"}}</a>
                         </div>
                     </td>
                 </tr>
@@ -159,8 +159,8 @@
                 <td>-</td>
                 <td>
                     <div class="actions">
-                        <button class="btn-icon-sm btn-icon-ok" title="Trigger" onclick="triggerActiveCheck({{$check.ID}}, this)">&#x21bb;</button>
-                        <a href="/active-checks/{{$check.ID}}" class="btn-icon-sm" title="Details">&#x1f50e;</a>
+                        <button class="btn-icon-sm btn-icon-ok" title="Trigger" onclick="triggerActiveCheck({{$check.ID}}, this)">{{icon "vi-trigger"}}</button>
+                        <a href="/active-checks/{{$check.ID}}" class="btn-icon-sm" title="Details">{{icon "vi-details"}}</a>
                     </div>
                 </td>
             </tr>
@@ -177,7 +177,7 @@
 
     {{if not .Checks}}{{if not .ActiveChecks}}{{if not .PluginChecks}}
     <div class="empty-state">
-        <div class="empty-icon">&#x1f50d;</div>
+        <div class="empty-icon">{{icon "vi-search"}}</div>
         <p>No check results yet</p>
         <p class="empty-hint">Checks will appear here once providers have run</p>
     </div>
@@ -223,7 +223,7 @@
     </form>
     {{else}}
     <div class="empty-state">
-        <div class="empty-icon">&#x2699;</div>
+        <div class="empty-icon">{{icon "vi-services"}}</div>
         <p>No services defined yet</p>
         <p class="empty-hint"><a href="/services">Create services</a> first, then configure expectations here</p>
     </div>

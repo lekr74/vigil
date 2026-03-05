@@ -7,30 +7,43 @@
     <h1>Dashboard</h1>
 </div>
 
-<div class="stat-grid">
+<!-- ==================== Stat Cards ==================== -->
+<div class="stat-grid stat-grid-6">
     <div class="stat-card">
-        <div class="stat-icon">&#x1f5a5;</div>
+        <div class="stat-icon">{{icon "vi-hosts"}}</div>
         <div class="stat-value">{{.TotalHosts}}</div>
         <div class="stat-label">Hosts</div>
     </div>
     <div class="stat-card">
-        <div class="stat-icon">&#x2699;</div>
+        <div class="stat-icon">{{icon "vi-services"}}</div>
         <div class="stat-value">{{.TotalServices}}</div>
         <div class="stat-label">Services</div>
     </div>
     <div class="stat-card">
-        <div class="stat-icon">&#x26a0;</div>
+        <div class="stat-icon">{{icon "vi-gaps"}}</div>
         <div class="stat-value {{if gt .TotalGaps 0}}danger{{end}}">{{.TotalGaps}}</div>
         <div class="stat-label">Gaps</div>
     </div>
     <div class="stat-card">
-        <div class="stat-icon">&#x1f4e1;</div>
+        <div class="stat-icon">{{icon "vi-sentinels"}}</div>
         <div class="stat-value">{{.TotalSentinels}}</div>
         <div class="stat-label">Sentinels</div>
     </div>
+    <div class="stat-card">
+        <div class="stat-icon">{{icon "vi-incidents"}}</div>
+        <div class="stat-value {{if gt .FailingActive 0}}danger{{end}}">{{.FailingActive}}</div>
+        <div class="stat-label">Incidents</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-icon">{{icon "vi-uptime"}}</div>
+        <div class="stat-value {{if and (gt $.AvgUptime 0.0) (lt $.AvgUptime 99.0)}}text-degraded{{end}}">{{if gt $.AvgUptime 0.0}}{{$.AvgUptime}}%{{else}}-{{end}}</div>
+        <div class="stat-label">Uptime (24h)</div>
+    </div>
 </div>
+{{end}}
 
-{{if .Groups}}
+<!-- ==================== Service Groups ==================== -->
+{{if .Summary.Groups}}
 <h2 class="section-heading">Service Groups</h2>
 <div class="table-card">
 <table>
@@ -44,7 +57,7 @@
         </tr>
     </thead>
     <tbody>
-        {{range .Groups}}
+        {{range .Summary.Groups}}
         <tr class="clickable" onclick="location.href='/groups/{{.ID}}'">
             <td>{{if .Icon}}{{.Icon}} {{end}}{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
             <td>{{.ServiceCount}}</td>
@@ -52,7 +65,7 @@
             <td>{{if gt .GapCount 0}}<span class="badge badge-down">{{.GapCount}}</span>{{else}}<span class="badge badge-up">0</span>{{end}}</td>
             <td>
                 {{if gt .HostCount 0}}
-                <progress value="{{sub .HostCount .GapCount}}" max="{{.HostCount}}"></progress>
+                <div class="coverage-bar"><div class="coverage-fill" style="width:{{pct (sub .HostCount .GapCount) .HostCount}}%"></div></div>
                 {{else}}<span class="badge badge-neutral">-</span>{{end}}
             </td>
         </tr>
@@ -61,8 +74,152 @@
 </table>
 </div>
 {{end}}
+
+<!-- ==================== Active Checks Overview ==================== -->
+{{if .ChecksWithHistory}}
+<h2 class="section-heading">Active Checks</h2>
+<div class="table-card">
+<table>
+    <thead>
+        <tr>
+            <th class="sortable">Host</th>
+            <th class="sortable">Type</th>
+            <th>Target</th>
+            <th>Status</th>
+            <th>Latency</th>
+            <th>24h Trend</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .ChecksWithHistory}}
+        <tr class="clickable" onclick="location.href='/active-checks/{{.Check.ID}}'">
+            <td><strong>{{.Host}}</strong></td>
+            <td><span class="badge badge-neutral">{{.Check.PluginType}}</span></td>
+            <td><span class="technical">{{.Check.Target}}</span></td>
+            <td>
+                {{if .Last}}
+                    {{if eq .Last.Status "up"}}<span class="badge badge-up">UP</span>
+                    {{else if eq .Last.Status "down"}}<span class="badge badge-down">DOWN</span>
+                    {{else if eq .Last.Status "degraded"}}<span class="badge badge-degraded">DEGRADED</span>
+                    {{else}}<span class="badge badge-neutral">{{.Last.Status}}</span>
+                    {{end}}
+                {{else}}<span class="badge badge-neutral">Pending</span>
+                {{end}}
+            </td>
+            <td>
+                {{if and .Last .Last.LatencyMs}}{{deref_int .Last.LatencyMs}}ms{{else}}-{{end}}
+            </td>
+            <td>{{sparkline .History 120 24}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
 {{end}}
 
+<!-- ==================== Grafana Panels ==================== -->
+{{if $.Config.Grafana.BaseURL}}
+<h2 class="section-heading">Performance Graphs</h2>
+<div class="grafana-panel grafana-panel-wide">
+    <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/{{$.Config.Grafana.DashboardUID}}/{{$.Config.Grafana.DashboardUID}}?orgId={{$.Config.Grafana.OrgID}}&amp;panelId=1&amp;theme=dark&amp;from=now-6h&amp;to=now"
+        frameborder="0"></iframe>
+</div>
+<div class="grafana-panels">
+    <div class="grafana-panel">
+        <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/{{$.Config.Grafana.DashboardUID}}/{{$.Config.Grafana.DashboardUID}}?orgId={{$.Config.Grafana.OrgID}}&amp;panelId=2&amp;theme=dark"
+            frameborder="0"></iframe>
+    </div>
+    <div class="grafana-panel">
+        <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/{{$.Config.Grafana.DashboardUID}}/{{$.Config.Grafana.DashboardUID}}?orgId={{$.Config.Grafana.OrgID}}&amp;panelId=3&amp;theme=dark"
+            frameborder="0"></iframe>
+    </div>
+</div>
+{{end}}
+
+<!-- ==================== Availability (24h) ==================== -->
+{{if .Availability}}
+<h2 class="section-heading">Host Availability (24h)</h2>
+<div class="table-card">
+<table>
+    <thead>
+        <tr>
+            <th class="sortable">Host</th>
+            <th class="sortable">Group</th>
+            <th class="sortable">Uptime</th>
+            <th>Bar</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Availability}}
+        <tr>
+            <td><strong>{{.ServiceName}}</strong></td>
+            <td>{{if .GroupName}}{{.GroupName}}{{else}}<span class="text-muted">-</span>{{end}}</td>
+            <td>
+                <span class="{{if ge .UptimePct 99.5}}text-up{{else if ge .UptimePct 95.0}}text-degraded{{else}}text-down{{end}}">
+                    {{.UptimePct}}%
+                </span>
+            </td>
+            <td>
+                <div class="coverage-bar"><div class="coverage-fill {{if lt .UptimePct 95.0}}fill-down{{else if lt .UptimePct 99.5}}fill-degraded{{end}}" style="width:{{.UptimePct}}%"></div></div>
+            </td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+<!-- ==================== Open Incidents ==================== -->
+{{if .OpenIncidents}}
+<h2 class="section-heading">Open Incidents</h2>
+<div class="incident-list">
+    {{range .OpenIncidents}}
+    <div class="incident-card incident-open">
+        <div class="incident-indicator"></div>
+        <div class="incident-content">
+            <div class="incident-title">{{.Title}}</div>
+            <div class="incident-meta">
+                Started {{.StartedAt.Format "Jan 02 15:04"}} &mdash; Duration: {{incidentDuration .}}
+            </div>
+            {{if .Message}}<div class="incident-message">{{.Message}}</div>{{end}}
+        </div>
+    </div>
+    {{end}}
+</div>
+{{end}}
+
+<!-- ==================== Recent Incidents (7d) ==================== -->
+{{if .RecentIncidents}}
+<h2 class="section-heading">Recent Incidents (7 days)</h2>
+<div class="table-card">
+<table>
+    <thead>
+        <tr>
+            <th>Status</th>
+            <th class="sortable">Title</th>
+            <th class="sortable">Started</th>
+            <th class="sortable">Duration</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .RecentIncidents}}
+        <tr>
+            <td>
+                {{if eq .Status "open"}}<span class="badge badge-down">Open</span>
+                {{else}}<span class="badge badge-up">Resolved</span>
+                {{end}}
+            </td>
+            <td>{{.Title}}</td>
+            <td>{{.StartedAt.Format "Jan 02 15:04"}}</td>
+            <td>{{incidentDuration .}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+<!-- ==================== Active Gaps ==================== -->
 {{with .Gaps}}
 <h2 class="section-heading">Active Gaps</h2>
 <div class="table-card">
@@ -76,27 +233,6 @@
             <td><strong>{{.Hostname}}</strong></td>
             <td>{{.ServiceName}}</td>
             <td>{{.GroupName}}</td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
-</div>
-{{end}}
-
-{{with .FailingActive}}
-<h2 class="section-heading">Failing Active Checks</h2>
-<div class="table-card">
-<table>
-    <thead>
-        <tr><th>Host</th><th>Service</th><th>Sentinel</th><th>Message</th></tr>
-    </thead>
-    <tbody>
-        {{range .}}
-        <tr>
-            <td><a href="/hosts/{{.HostID}}">Host #{{.HostID}}</a></td>
-            <td>Service #{{.ServiceID}}</td>
-            <td>Sentinel #{{.SentinelID}}</td>
-            <td><span class="badge badge-down">{{.Message}}</span></td>
         </tr>
         {{end}}
     </tbody>

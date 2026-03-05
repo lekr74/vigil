@@ -1,0 +1,151 @@
+{{template "layout" .}}
+{{define "content"}}
+
+{{with .Data}}
+<div class="page-header">
+    <h1>Service Status</h1>
+</div>
+
+<!-- ==================== Overall Status Banner ==================== -->
+<div class="status-banner {{if eq .OverallStatus "operational"}}status-ok{{else if eq .OverallStatus "degraded"}}status-warn{{else}}status-crit{{end}}">
+    <div class="status-banner-icon">
+        {{if eq .OverallStatus "operational"}}{{icon "vi-status-up"}}{{else if eq .OverallStatus "degraded"}}{{icon "vi-status-degraded"}}{{else}}{{icon "vi-status-down"}}{{end}}
+    </div>
+    <div class="status-banner-text">
+        {{if eq .OverallStatus "operational"}}All systems operational
+        {{else if eq .OverallStatus "degraded"}}Some services are experiencing issues
+        {{else}}Major outage detected
+        {{end}}
+    </div>
+</div>
+
+<!-- ==================== Service Groups ==================== -->
+{{if .Groups}}
+{{range .Groups}}
+<h2 class="section-heading">{{if .Group.Icon}}{{.Group.Icon}} {{end}}{{if .Group.DisplayName}}{{.Group.DisplayName}}{{else}}{{.Group.Name}}{{end}}</h2>
+<div class="status-services">
+    {{range .Services}}
+    <div class="status-service-row">
+        <div class="status-service-name">
+            <strong>{{if .Service.DisplayName}}{{.Service.DisplayName}}{{else}}{{.Service.Name}}{{end}}</strong>
+        </div>
+        <div class="status-service-indicator">
+            {{$allUp := true}}
+            {{$hasChecks := false}}
+            {{range .Checks}}
+                {{$hasChecks = true}}
+                {{$result := index $.Last .ID}}
+                {{if $result}}
+                    {{if ne $result.Status "up"}}{{$allUp = false}}{{end}}
+                {{end}}
+            {{end}}
+            {{if not $hasChecks}}<span class="badge badge-neutral">No checks</span>
+            {{else if $allUp}}<span class="badge badge-up">Operational</span>
+            {{else}}<span class="badge badge-down">Issue detected</span>
+            {{end}}
+        </div>
+    </div>
+    {{end}}
+</div>
+{{end}}
+{{else}}
+<div class="empty-state">
+    <div class="empty-icon">{{icon "vi-search"}}</div>
+    <p>No public services configured</p>
+    <p class="empty-hint">Mark services and groups as public in Settings to show them here</p>
+</div>
+{{end}}
+
+<!-- ==================== Uptime Table ==================== -->
+{{if or .Avail24h .Avail7d .Avail30d}}
+<h2 class="section-heading">Uptime</h2>
+<div class="table-card">
+<table>
+    <thead>
+        <tr>
+            <th>Host</th>
+            <th>Group</th>
+            <th>24 hours</th>
+            <th>7 days</th>
+            <th>30 days</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Avail24h}}
+        {{$host := .ServiceName}}
+        {{$group := .GroupName}}
+        {{$pct24 := .UptimePct}}
+        <tr>
+            <td><strong>{{$host}}</strong></td>
+            <td>{{if $group}}{{$group}}{{else}}<span class="text-muted">-</span>{{end}}</td>
+            <td><span class="{{if ge $pct24 99.5}}text-up{{else if ge $pct24 95.0}}text-degraded{{else}}text-down{{end}}">{{$pct24}}%</span></td>
+            <td>
+                {{range $.Avail7d}}{{if eq .ServiceName $host}}<span class="{{if ge .UptimePct 99.5}}text-up{{else if ge .UptimePct 95.0}}text-degraded{{else}}text-down{{end}}">{{.UptimePct}}%</span>{{end}}{{end}}
+            </td>
+            <td>
+                {{range $.Avail30d}}{{if eq .ServiceName $host}}<span class="{{if ge .UptimePct 99.5}}text-up{{else if ge .UptimePct 95.0}}text-degraded{{else}}text-down{{end}}">{{.UptimePct}}%</span>{{end}}{{end}}
+            </td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+<!-- ==================== Grafana Panels ==================== -->
+{{if $.Config.Grafana.BaseURL}}
+<h2 class="section-heading">Response Time</h2>
+<div class="grafana-panel grafana-panel-wide">
+    <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/{{$.Config.Grafana.DashboardUID}}/{{$.Config.Grafana.DashboardUID}}?orgId={{$.Config.Grafana.OrgID}}&amp;panelId=1&amp;theme=dark&amp;from=now-24h&amp;to=now"
+        frameborder="0"></iframe>
+</div>
+{{end}}
+
+<!-- ==================== Open Incidents ==================== -->
+{{if .OpenIncidents}}
+<h2 class="section-heading">Current Incidents</h2>
+<div class="incident-list">
+    {{range .OpenIncidents}}
+    <div class="incident-card incident-open">
+        <div class="incident-indicator"></div>
+        <div class="incident-content">
+            <div class="incident-title">{{.Title}}</div>
+            <div class="incident-meta">
+                Started {{.StartedAt.Format "Jan 02 15:04"}} &mdash; Duration: {{incidentDuration .}}
+            </div>
+            {{if .Message}}<div class="incident-message">{{.Message}}</div>{{end}}
+        </div>
+    </div>
+    {{end}}
+</div>
+{{end}}
+
+<!-- ==================== Past Incidents ==================== -->
+{{if .RecentIncidents}}
+<h2 class="section-heading">Past Incidents (7 days)</h2>
+<div class="table-card">
+<table>
+    <thead>
+        <tr>
+            <th>Title</th>
+            <th>Started</th>
+            <th>Resolved</th>
+            <th>Duration</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .RecentIncidents}}
+        <tr>
+            <td>{{.Title}}</td>
+            <td>{{.StartedAt.Format "Jan 02 15:04"}}</td>
+            <td>{{if .ResolvedAt}}{{.ResolvedAt.Format "Jan 02 15:04"}}{{else}}<span class="badge badge-down">Ongoing</span>{{end}}</td>
+            <td>{{incidentDuration .}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+{{end}}
+{{end}}

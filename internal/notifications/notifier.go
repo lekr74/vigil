@@ -109,11 +109,9 @@ func (n *Notifier) resolveURLs(check db.ActiveCheck) []string {
 }
 
 // Process evaluates a check result and sends notifications if thresholds are reached.
+// It also opens/resolves incidents for status transitions.
 func (n *Notifier) Process(check db.ActiveCheck, result db.ActiveCheckResult, hostname string) {
 	urls := n.resolveURLs(check)
-	if len(urls) == 0 {
-		return
-	}
 
 	sentinelID := int64(0)
 	if result.SentinelID != nil {
@@ -152,13 +150,18 @@ func (n *Notifier) Process(check db.ActiveCheck, result db.ActiveCheckResult, ho
 			state.Notified = true
 			n.mu.Unlock()
 
+			// Open incident
+			n.openIncident(check, result, hostname)
+
 			sourceName := "server"
 			if result.SentinelID != nil {
 				sourceName = fmt.Sprintf("sentinel #%d", *result.SentinelID)
 			}
 			msg := fmt.Sprintf("🔴 ALERT: %s — %s check on %s is %s\nSource: %s\nMessage: %s",
 				hostname, check.PluginType, check.Target, strings.ToUpper(result.Status), sourceName, result.Message)
-			n.dispatchToURLs(urls, msg)
+			if len(urls) > 0 {
+				n.dispatchToURLs(urls, msg)
+			}
 			return
 		}
 	} else {
@@ -170,6 +173,9 @@ func (n *Notifier) Process(check db.ActiveCheck, result db.ActiveCheckResult, ho
 			state.Notified = false
 			n.mu.Unlock()
 
+			// Resolve incident
+			n.resolveIncident(check)
+
 			sourceName := "server"
 			if result.SentinelID != nil {
 				sourceName = fmt.Sprintf("sentinel #%d", *result.SentinelID)
@@ -180,12 +186,40 @@ func (n *Notifier) Process(check db.ActiveCheck, result db.ActiveCheckResult, ho
 			}
 			msg := fmt.Sprintf("🟢 RECOVERY: %s — %s check on %s is back UP\nSource: %s%s",
 				hostname, check.PluginType, check.Target, sourceName, latency)
-			n.dispatchToURLs(urls, msg)
+			if len(urls) > 0 {
+				n.dispatchToURLs(urls, msg)
+			}
 			return
 		}
 	}
 
 	n.mu.Unlock()
+}
+
+func (n *Notifier) openIncident(check db.ActiveCheck, result db.ActiveCheckResult, hostname string) {
+	if n.database == nil {
+		return
+	}
+	inc := &db.Incident{
+		Type:      "active_check",
+		CheckID:   &check.ID,
+		HostID:    &check.HostID,
+		ServiceID: check.ServiceID,
+		Title:     fmt.Sprintf("%s — %s check on %s is %s", hostname, check.PluginType, check.Target, strings.ToUpper(result.Status)),
+		Message:   result.Message,
+	}
+	if err := db.OpenIncident(n.database, inc); err != nil {
+		slog.Error("notifications: failed to open incident", "check_id", check.ID, "error", err)
+	}
+}
+
+func (n *Notifier) resolveIncident(check db.ActiveCheck) {
+	if n.database == nil {
+		return
+	}
+	if err := db.ResolveIncidents(n.database, check.ID); err != nil {
+		slog.Error("notifications: failed to resolve incidents", "check_id", check.ID, "error", err)
+	}
 }
 
 // Reset clears state for a check (e.g. when notification config changes).

@@ -24,7 +24,7 @@
     <tbody>
         {{range .Sentinels}}
         <tr>
-            <td>{{if .Enabled}}<span class="badge badge-up">&#x2713; Online</span>{{else}}<span class="badge badge-neutral">Offline</span>{{end}}</td>
+            <td>{{if .Enabled}}<span class="badge badge-up">{{icon "vi-status-up"}} Online</span>{{else}}<span class="badge badge-neutral">Offline</span>{{end}}</td>
             <td><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></td>
             <td>{{if .Location}}{{.Location}}{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
             <td>{{if .IP}}<code>{{.IP}}</code>{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
@@ -32,8 +32,8 @@
             <td>{{if .LastSeen}}{{.LastSeen.Format "2006-01-02 15:04"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-sentinel-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', location: '{{.Location}}', ip: '{{.IP}}', enabled: {{.Enabled}}})">&#x270e;</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete sentinel {{.Name}}?', () => deleteSentinel({{.ID}}))">&#x2715;</button>
+                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-sentinel-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', location: '{{.Location}}', ip: '{{.IP}}', enabled: {{.Enabled}}})">{{icon "vi-edit"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete sentinel {{.Name}}?', () => deleteSentinel({{.ID}}))">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>
@@ -43,7 +43,7 @@
 </div>
 {{else}}
 <div class="empty-state">
-    <div class="empty-icon">&#x1f4e1;</div>
+    <div class="empty-icon">{{icon "vi-sentinels"}}</div>
     <p>No sentinels registered</p>
     <p class="empty-hint">Sentinels are distributed probes that run active checks</p>
 </div>
@@ -91,10 +91,10 @@
     <div class="dialog-header"><h3>Sentinel Created</h3></div>
     <div class="dialog-body">
         <div id="sentinel-push-ok" style="display:none; margin-bottom: var(--sp-md);">
-            <span class="badge badge-up">&#x2713; Auto-registered</span> The sentinel was automatically configured via its IP.
+            <span class="badge badge-up">{{icon "vi-status-up"}} Auto-registered</span> The sentinel was automatically configured via its IP.
         </div>
         <div id="sentinel-push-fail">
-            <p><span class="badge badge-degraded">&#x26a0; Important</span> Paste this token into your sentinel's setup page. It will not be shown again.</p>
+            <p><span class="badge badge-degraded">{{icon "vi-status-degraded"}} Important</span> Paste this token into your sentinel's setup page. It will not be shown again.</p>
             <div class="token-display" id="sentinel-token-value"></div>
             <p style="margin-top: var(--sp-sm); font-size: 13px; color: var(--text-muted);">Start the sentinel binary, then open <code>http://&lt;sentinel-host&gt;:8080</code> and paste this token.</p>
         </div>

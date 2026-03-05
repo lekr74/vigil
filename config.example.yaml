@@ -13,6 +13,10 @@ auth:
     client_secret: ""
     redirect_url: "https://vigil.example.com/auth/callback"
     cookie_secret: ""  # 64 hex chars (32 bytes) — generate with: openssl rand -hex 32
+    # admin_group: OIDC group for admin access. Users in this group get full access.
+    # Users NOT in this group can only see the /status page (viewer role).
+    # If empty or omitted, ALL authenticated users are admins (backward compatible).
+    # admin_group: "vigil-admins"
 
 grafana:
   # Set base_url to enable embedded Grafana panels in host/check detail pages

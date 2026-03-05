@@ -22,6 +22,12 @@ import (
 type contextKey string
 
 const UsernameKey contextKey = "username"
+const RoleKey contextKey = "role"
+
+const (
+	RoleAdmin  = "admin"
+	RoleViewer = "viewer"
+)
 
 const (
 	sessionCookieName = "vigil_session"
@@ -44,12 +50,26 @@ func Username(ctx context.Context) string {
 	return ""
 }
 
+// Role extracts the role from the request context ("admin" or "viewer").
+func Role(ctx context.Context) string {
+	if v, ok := ctx.Value(RoleKey).(string); ok {
+		return v
+	}
+	return RoleViewer
+}
+
+// IsAdmin returns true if the user has the admin role.
+func IsAdmin(ctx context.Context) bool {
+	return Role(ctx) == RoleAdmin
+}
+
 // OIDCAuth handles OAuth2/OIDC authentication with Authentik.
 type OIDCAuth struct {
 	oauth2Config oauth2.Config
 	verifier     *oidc.IDTokenVerifier
 	cookieSecret string   // hex key for crypto.Encrypt/Decrypt
 	secure       bool     // true if redirect_url is https
+	adminGroup   string   // OIDC group name for admin role
 	DB           *sql.DB  // for API token lookup
 }
 
@@ -87,6 +107,7 @@ func NewOIDCAuth(ctx context.Context, cfg config.OIDCConfig) (*OIDCAuth, error) 
 		verifier:     verifier,
 		cookieSecret: cfg.CookieSecret,
 		secure:       strings.HasPrefix(cfg.RedirectURL, "https://"),
+		adminGroup:   cfg.AdminGroup,
 	}, nil
 }
 
@@ -246,7 +267,7 @@ func (a *OIDCAuth) HandleLogout(w http.ResponseWriter, r *http.Request) {
 // Middleware checks for a valid Bearer token or session cookie and injects the username into context.
 func (a *OIDCAuth) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Check Bearer token first (for API clients)
+		// Check Bearer token first (for API clients — always admin role)
 		if authHeader := r.Header.Get("Authorization"); strings.HasPrefix(authHeader, "Bearer ") {
 			token := strings.TrimPrefix(authHeader, "Bearer ")
 			hash := sha256Hex(token)
@@ -259,6 +280,7 @@ func (a *OIDCAuth) Middleware(next http.Handler) http.Handler {
 			}
 			go db.UpdateAPITokenLastUsed(a.DB, apiToken.ID)
 			ctx := context.WithValue(r.Context(), UsernameKey, apiToken.Username)
+			ctx = context.WithValue(ctx, RoleKey, RoleAdmin)
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}
@@ -292,6 +314,22 @@ func (a *OIDCAuth) Middleware(next http.Handler) http.Handler {
 		}
 
 		ctx := context.WithValue(r.Context(), UsernameKey, session.Username)
+
+		// Determine role from OIDC groups
+		role := RoleViewer
+		if a.adminGroup == "" {
+			// No admin_group configured → everyone is admin (backward compatible)
+			role = RoleAdmin
+		} else {
+			for _, g := range session.Groups {
+				if g == a.adminGroup {
+					role = RoleAdmin
+					break
+				}
+			}
+		}
+		ctx = context.WithValue(ctx, RoleKey, role)
+
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -305,11 +343,30 @@ func (a *OIDCAuth) handleUnauthorized(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/auth/login", http.StatusFound)
 }
 
-// DevMiddleware injects a dev username without any authentication.
+// DevMiddleware injects a dev username without any authentication (always admin).
 func DevMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), UsernameKey, "dev")
+		ctx = context.WithValue(ctx, RoleKey, RoleAdmin)
 		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// AdminOnly is a middleware that restricts access to admin users.
+// Viewers are redirected to /status (web) or get 403 (API).
+func AdminOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !IsAdmin(r.Context()) {
+			if strings.HasPrefix(r.URL.Path, "/api/") {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusForbidden)
+				w.Write([]byte(`{"error": "admin access required"}`))
+				return
+			}
+			http.Redirect(w, r, "/status", http.StatusFound)
+			return
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 

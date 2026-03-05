@@ -174,8 +174,8 @@ func CreateServiceGroup(db *sql.DB, g *ServiceGroup) error {
 func GetServiceGroup(db *sql.DB, id int64) (*ServiceGroup, error) {
 	g := &ServiceGroup{}
 	err := db.QueryRow(
-		"SELECT id, name, display_name, description, icon, sort_order, created_at FROM service_groups WHERE id = ?", id,
-	).Scan(&g.ID, &g.Name, &g.DisplayName, &g.Description, &g.Icon, &g.SortOrder, &g.CreatedAt)
+		"SELECT id, name, display_name, description, icon, sort_order, public, created_at FROM service_groups WHERE id = ?", id,
+	).Scan(&g.ID, &g.Name, &g.DisplayName, &g.Description, &g.Icon, &g.SortOrder, &g.Public, &g.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -186,7 +186,7 @@ func GetServiceGroup(db *sql.DB, id int64) (*ServiceGroup, error) {
 }
 
 func ListServiceGroups(db *sql.DB) ([]ServiceGroup, error) {
-	rows, err := db.Query("SELECT id, name, display_name, description, icon, sort_order, created_at FROM service_groups ORDER BY sort_order, name")
+	rows, err := db.Query("SELECT id, name, display_name, description, icon, sort_order, public, created_at FROM service_groups ORDER BY sort_order, name")
 	if err != nil {
 		return nil, fmt.Errorf("db: list groups: %w", err)
 	}
@@ -195,7 +195,7 @@ func ListServiceGroups(db *sql.DB) ([]ServiceGroup, error) {
 	var groups []ServiceGroup
 	for rows.Next() {
 		var g ServiceGroup
-		if err := rows.Scan(&g.ID, &g.Name, &g.DisplayName, &g.Description, &g.Icon, &g.SortOrder, &g.CreatedAt); err != nil {
+		if err := rows.Scan(&g.ID, &g.Name, &g.DisplayName, &g.Description, &g.Icon, &g.SortOrder, &g.Public, &g.CreatedAt); err != nil {
 			return nil, fmt.Errorf("db: scan group: %w", err)
 		}
 		groups = append(groups, g)
@@ -205,8 +205,8 @@ func ListServiceGroups(db *sql.DB) ([]ServiceGroup, error) {
 
 func UpdateServiceGroup(db *sql.DB, g *ServiceGroup) error {
 	result, err := db.Exec(
-		"UPDATE service_groups SET name = ?, display_name = ?, description = ?, icon = ?, sort_order = ? WHERE id = ?",
-		g.Name, g.DisplayName, g.Description, g.Icon, g.SortOrder, g.ID,
+		"UPDATE service_groups SET name = ?, display_name = ?, description = ?, icon = ?, sort_order = ?, public = ? WHERE id = ?",
+		g.Name, g.DisplayName, g.Description, g.Icon, g.SortOrder, g.Public, g.ID,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
@@ -255,8 +255,8 @@ func CreateServiceDefinition(db *sql.DB, s *ServiceDefinition) error {
 func GetServiceDefinition(db *sql.DB, id int64) (*ServiceDefinition, error) {
 	s := &ServiceDefinition{}
 	err := db.QueryRow(
-		"SELECT id, name, type, category, group_id, display_name, config, enabled, mandatory, check_interval, created_at FROM service_definitions WHERE id = ?", id,
-	).Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.Mandatory, &s.CheckInterval, &s.CreatedAt)
+		"SELECT id, name, type, category, group_id, display_name, config, enabled, mandatory, public, check_interval, created_at FROM service_definitions WHERE id = ?", id,
+	).Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.Mandatory, &s.Public, &s.CheckInterval, &s.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -267,7 +267,7 @@ func GetServiceDefinition(db *sql.DB, id int64) (*ServiceDefinition, error) {
 }
 
 func ListServiceDefinitions(db *sql.DB, category string, groupID *int64) ([]ServiceDefinition, error) {
-	query := "SELECT id, name, type, category, group_id, display_name, config, enabled, mandatory, check_interval, created_at FROM service_definitions"
+	query := "SELECT id, name, type, category, group_id, display_name, config, enabled, mandatory, public, check_interval, created_at FROM service_definitions"
 	var conditions []string
 	var args []any
 
@@ -293,7 +293,7 @@ func ListServiceDefinitions(db *sql.DB, category string, groupID *int64) ([]Serv
 	var services []ServiceDefinition
 	for rows.Next() {
 		var s ServiceDefinition
-		if err := rows.Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.Mandatory, &s.CheckInterval, &s.CreatedAt); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.Mandatory, &s.Public, &s.CheckInterval, &s.CreatedAt); err != nil {
 			return nil, fmt.Errorf("db: scan service: %w", err)
 		}
 		services = append(services, s)
@@ -303,8 +303,8 @@ func ListServiceDefinitions(db *sql.DB, category string, groupID *int64) ([]Serv
 
 func UpdateServiceDefinition(db *sql.DB, s *ServiceDefinition) error {
 	result, err := db.Exec(
-		"UPDATE service_definitions SET name = ?, type = ?, category = ?, group_id = ?, display_name = ?, config = ?, enabled = ?, mandatory = ?, check_interval = ? WHERE id = ?",
-		s.Name, s.Type, s.Category, s.GroupID, s.DisplayName, s.Config, s.Enabled, s.Mandatory, s.CheckInterval, s.ID,
+		"UPDATE service_definitions SET name = ?, type = ?, category = ?, group_id = ?, display_name = ?, config = ?, enabled = ?, mandatory = ?, public = ?, check_interval = ? WHERE id = ?",
+		s.Name, s.Type, s.Category, s.GroupID, s.DisplayName, s.Config, s.Enabled, s.Mandatory, s.Public, s.CheckInterval, s.ID,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
@@ -978,7 +978,7 @@ func FindHostByIdentifier(db *sql.DB, identifier string) (*Host, error) {
 
 func ListEnabledProviderServices(db *sql.DB) ([]ServiceDefinition, error) {
 	rows, err := db.Query(
-		"SELECT id, name, type, category, group_id, display_name, config, enabled, mandatory, check_interval, created_at FROM service_definitions WHERE category = 'provider' AND enabled = true ORDER BY name",
+		"SELECT id, name, type, category, group_id, display_name, config, enabled, mandatory, public, check_interval, created_at FROM service_definitions WHERE category = 'provider' AND enabled = true ORDER BY name",
 	)
 	if err != nil {
 		return nil, fmt.Errorf("db: list enabled provider services: %w", err)
@@ -988,7 +988,7 @@ func ListEnabledProviderServices(db *sql.DB) ([]ServiceDefinition, error) {
 	var services []ServiceDefinition
 	for rows.Next() {
 		var s ServiceDefinition
-		if err := rows.Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.Mandatory, &s.CheckInterval, &s.CreatedAt); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.Type, &s.Category, &s.GroupID, &s.DisplayName, &s.Config, &s.Enabled, &s.Mandatory, &s.Public, &s.CheckInterval, &s.CreatedAt); err != nil {
 			return nil, fmt.Errorf("db: scan provider service: %w", err)
 		}
 		services = append(services, s)
@@ -1637,4 +1637,150 @@ func ListChannelURLsForHost(database *sql.DB, hostID int64) ([]string, error) {
 		urls = append(urls, url)
 	}
 	return urls, nil
+}
+
+// ============================================================
+// INCIDENTS
+// ============================================================
+
+func OpenIncident(database *sql.DB, inc *Incident) error {
+	result, err := database.Exec(
+		`INSERT INTO incidents (type, check_id, host_id, service_id, status, title, message) VALUES (?, ?, ?, ?, 'open', ?, ?)`,
+		inc.Type, inc.CheckID, inc.HostID, inc.ServiceID, inc.Title, inc.Message,
+	)
+	if err != nil {
+		return fmt.Errorf("db: open incident: %w", err)
+	}
+	inc.ID, _ = result.LastInsertId()
+	return nil
+}
+
+func ResolveIncidents(database *sql.DB, checkID int64) error {
+	_, err := database.Exec(
+		`UPDATE incidents SET status = 'resolved', resolved_at = CURRENT_TIMESTAMP WHERE check_id = ? AND status = 'open'`,
+		checkID,
+	)
+	if err != nil {
+		return fmt.Errorf("db: resolve incidents: %w", err)
+	}
+	return nil
+}
+
+func GetOpenIncidents(database *sql.DB) ([]Incident, error) {
+	rows, err := database.Query(
+		`SELECT id, type, check_id, host_id, service_id, status, title, message, started_at, resolved_at
+		 FROM incidents WHERE status = 'open' ORDER BY started_at DESC`,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("db: get open incidents: %w", err)
+	}
+	defer rows.Close()
+	return scanIncidents(rows)
+}
+
+func ListIncidents(database *sql.DB, since time.Time, status string) ([]Incident, error) {
+	query := `SELECT id, type, check_id, host_id, service_id, status, title, message, started_at, resolved_at
+		FROM incidents WHERE started_at >= ?`
+	args := []any{since}
+	if status != "" {
+		query += " AND status = ?"
+		args = append(args, status)
+	}
+	query += " ORDER BY started_at DESC LIMIT 100"
+	rows, err := database.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("db: list incidents: %w", err)
+	}
+	defer rows.Close()
+	return scanIncidents(rows)
+}
+
+func scanIncidents(rows *sql.Rows) ([]Incident, error) {
+	var incidents []Incident
+	for rows.Next() {
+		var inc Incident
+		if err := rows.Scan(&inc.ID, &inc.Type, &inc.CheckID, &inc.HostID, &inc.ServiceID, &inc.Status, &inc.Title, &inc.Message, &inc.StartedAt, &inc.ResolvedAt); err != nil {
+			return nil, fmt.Errorf("db: scan incident: %w", err)
+		}
+		incidents = append(incidents, inc)
+	}
+	return incidents, nil
+}
+
+// ============================================================
+// HISTORICAL DATA & AVAILABILITY
+// ============================================================
+
+func GetActiveCheckHistory(database *sql.DB, checkID int64, since time.Time) ([]ActiveCheckHistoryPoint, error) {
+	rows, err := database.Query(
+		`SELECT timestamp, status, latency_ms FROM active_check_results
+		 WHERE check_id = ? AND timestamp >= ? ORDER BY timestamp ASC LIMIT 500`,
+		checkID, since,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("db: get active check history: %w", err)
+	}
+	defer rows.Close()
+
+	var points []ActiveCheckHistoryPoint
+	for rows.Next() {
+		var p ActiveCheckHistoryPoint
+		if err := rows.Scan(&p.Timestamp, &p.Status, &p.LatencyMs); err != nil {
+			return nil, fmt.Errorf("db: scan history point: %w", err)
+		}
+		points = append(points, p)
+	}
+	return points, nil
+}
+
+func GetServiceAvailability(database *sql.DB, since time.Time) ([]ServiceAvailability, error) {
+	rows, err := database.Query(`
+		SELECT ac.host_id, COALESCE(h.hostname, ''), COALESCE(sg.name, ''),
+			ROUND(100.0 * SUM(CASE WHEN r.status = 'up' THEN 1 ELSE 0 END) / COUNT(*), 2)
+		FROM active_check_results r
+		JOIN active_checks ac ON ac.id = r.check_id
+		JOIN hosts h ON h.id = ac.host_id
+		LEFT JOIN service_groups sg ON sg.id = h.group_id
+		WHERE r.timestamp >= ? AND ac.enabled = true
+		GROUP BY ac.host_id
+		ORDER BY h.hostname
+	`, since)
+	if err != nil {
+		return nil, fmt.Errorf("db: get service availability: %w", err)
+	}
+	defer rows.Close()
+
+	var avail []ServiceAvailability
+	for rows.Next() {
+		var sa ServiceAvailability
+		if err := rows.Scan(&sa.ServiceID, &sa.ServiceName, &sa.GroupName, &sa.UptimePct); err != nil {
+			return nil, fmt.Errorf("db: scan availability: %w", err)
+		}
+		avail = append(avail, sa)
+	}
+	return avail, nil
+}
+
+// ============================================================
+// PUBLIC STATUS PAGE
+// ============================================================
+
+func ListPublicGroups(database *sql.DB) ([]ServiceGroup, error) {
+	rows, err := database.Query(
+		"SELECT id, name, display_name, description, icon, sort_order, public, created_at FROM service_groups WHERE public = true ORDER BY sort_order, name",
+	)
+	if err != nil {
+		return nil, fmt.Errorf("db: list public groups: %w", err)
+	}
+	defer rows.Close()
+
+	var groups []ServiceGroup
+	for rows.Next() {
+		var g ServiceGroup
+		if err := rows.Scan(&g.ID, &g.Name, &g.DisplayName, &g.Description, &g.Icon, &g.SortOrder, &g.Public, &g.CreatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan public group: %w", err)
+		}
+		groups = append(groups, g)
+	}
+	return groups, nil
 }

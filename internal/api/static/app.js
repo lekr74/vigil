@@ -949,14 +949,22 @@ async function triggerActiveCheck(id, btn) {
 // Theme toggle
 // ============================================================
 
+function updateThemeIcons(theme) {
+    const lightIcon = document.getElementById('theme-icon-light');
+    const darkIcon = document.getElementById('theme-icon-dark');
+    if (lightIcon && darkIcon) {
+        lightIcon.style.display = theme === 'light' ? '' : 'none';
+        darkIcon.style.display = theme === 'dark' ? '' : 'none';
+    }
+}
+
 function toggleTheme() {
     const html = document.documentElement;
     const current = html.getAttribute('data-theme') || 'dark';
     const next = current === 'dark' ? 'light' : 'dark';
     html.setAttribute('data-theme', next);
     localStorage.setItem('vigil-theme', next);
-    const icon = document.querySelector('.theme-icon');
-    if (icon) icon.textContent = next === 'dark' ? '\u263E' : '\u2600';
+    updateThemeIcons(next);
 }
 
 // Theme init: respect saved preference or system preference
@@ -968,6 +976,41 @@ function toggleTheme() {
         document.documentElement.setAttribute('data-theme', 'light');
     }
     const theme = document.documentElement.getAttribute('data-theme') || 'dark';
-    const icon = document.querySelector('.theme-icon');
-    if (icon) icon.textContent = theme === 'dark' ? '\u263E' : '\u2600';
+    updateThemeIcons(theme);
 })();
+
+// ============================================================
+// Status Page visibility toggles
+// ============================================================
+
+async function togglePublicGroup(id, isPublic) {
+    try {
+        const resp = await fetch(`/api/v1/groups/${id}/services`);
+        // We need the group data, so use a different endpoint
+        const groupResp = await fetch(`/api/v1/groups`);
+        const groups = await groupResp.json();
+        const group = groups.find(g => g.id === id);
+        if (!group) throw new Error('Group not found');
+        group.public = isPublic;
+        await apiCall('PUT', `/api/v1/groups/${id}`, group);
+        showToast(isPublic ? 'Group set to public' : 'Group set to private');
+        setTimeout(() => location.reload(), 500);
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function togglePublicService(id, isPublic) {
+    try {
+        const servicesResp = await fetch(`/api/v1/services`);
+        const services = await servicesResp.json();
+        const service = services.find(s => s.id === id);
+        if (!service) throw new Error('Service not found');
+        service.public = isPublic;
+        await apiCall('PUT', `/api/v1/services/${id}`, service);
+        showToast(isPublic ? 'Service set to public' : 'Service set to private');
+        setTimeout(() => location.reload(), 500);
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}

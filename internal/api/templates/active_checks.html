@@ -8,7 +8,7 @@
 <div class="page-header">
     <h1>Active Checks</h1>
     <div class="header-actions">
-        <button class="btn btn-secondary btn-icon" onclick="toggleFilter()" title="Filter">&#x1f50d;</button>
+        <button class="btn btn-secondary btn-icon" onclick="toggleFilter()" title="Filter">{{icon "vi-search"}}</button>
         <button class="btn btn-primary" onclick="openDialog('add-ac-dialog')">+ Add</button>
     </div>
 </div>
@@ -57,9 +57,9 @@
             <td class="mono">{{.Target}}</td>
             <td>
                 {{with (index $lastResults .ID)}}
-                    {{if eq .Status "up"}}<span class="badge badge-up">&#x2713; up</span>
-                    {{else if eq .Status "down"}}<span class="badge badge-down">&#x2717; down</span>
-                    {{else if eq .Status "degraded"}}<span class="badge badge-degraded">&#x26a0; degraded</span>
+                    {{if eq .Status "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
+                    {{else if eq .Status "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
+                    {{else if eq .Status "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
                     {{else}}<span class="badge badge-neutral">-</span>{{end}}
                 {{else}}<span class="badge badge-neutral">pending</span>
                 {{end}}
@@ -73,9 +73,9 @@
             <td>{{.CheckInterval}}s</td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm btn-icon-ok" title="Trigger" onclick="triggerActiveCheck({{.ID}}, this)">&#x21bb;</button>
-                    <a href="/active-checks/{{.ID}}" class="btn-icon-sm" title="Details">&#x1f50e;</a>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this active check?', () => deleteActiveCheck({{.ID}}))">&#x2715;</button>
+                    <button class="btn-icon-sm btn-icon-ok" title="Trigger" onclick="triggerActiveCheck({{.ID}}, this)">{{icon "vi-trigger"}}</button>
+                    <a href="/active-checks/{{.ID}}" class="btn-icon-sm" title="Details">{{icon "vi-details"}}</a>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this active check?', () => deleteActiveCheck({{.ID}}))">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>
@@ -85,7 +85,7 @@
 </div>
 {{else}}
 <div class="empty-state">
-    <div class="empty-icon">&#x26a1;</div>
+    <div class="empty-icon">{{icon "vi-active-checks"}}</div>
     <p>No active checks defined yet</p>
     <p class="empty-hint">Add a check to actively monitor your services</p>
 </div>

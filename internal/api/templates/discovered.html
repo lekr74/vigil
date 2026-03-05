@@ -29,8 +29,8 @@
             <td><small>{{.FirstSeen.Format "2006-01-02 15:04"}}</small></td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm btn-icon-ok" title="Adopt" onclick="confirmAction('Adopt host {{.Identifier}}?', () => adoptHost({{.ID}}))">&#x2713;</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Dismiss" onclick="confirmAction('Dismiss {{.Identifier}}?', () => dismissHost({{.ID}}))">&#x2715;</button>
+                    <button class="btn-icon-sm btn-icon-ok" title="Adopt" onclick="confirmAction('Adopt host {{.Identifier}}?', () => adoptHost({{.ID}}))">{{icon "vi-adopt"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Dismiss" onclick="confirmAction('Dismiss {{.Identifier}}?', () => dismissHost({{.ID}}))">{{icon "vi-dismiss"}}</button>
                 </div>
             </td>
         </tr>
@@ -40,7 +40,7 @@
 </div>
 {{else}}
 <div class="empty-state">
-    <div class="empty-icon">&#x1f50d;</div>
+    <div class="empty-icon">{{icon "vi-discovered"}}</div>
     <p>No discovered hosts</p>
     <p class="empty-hint">When providers find unknown hosts, they'll appear here</p>
 </div>

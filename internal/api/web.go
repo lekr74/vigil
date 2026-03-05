@@ -3,11 +3,14 @@ package api
 import (
 	"embed"
 	"encoding/json"
+	"fmt"
 	"html/template"
 	"log/slog"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/asrinfopro/vigil/internal/auth"
 	"github.com/asrinfopro/vigil/internal/crypto"
@@ -24,6 +27,45 @@ var staticFS embed.FS
 
 var tmplMap map[string]*template.Template
 
+// iconSVGs maps icon names to their SVG inner content (no outer <svg> tag).
+var iconSVGs = map[string]string{
+	"vi-hosts":            `<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="16" x2="12" y2="20"/><circle cx="12" cy="10" r="1.5" fill="currentColor" stroke="none"/>`,
+	"vi-services":         `<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 4.7"/><circle cx="12" cy="3.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="20.5" r="1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="19.8" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="16.5" r="1" fill="currentColor" stroke="none"/><circle cx="19.8" cy="16.5" r="1" fill="currentColor" stroke="none"/>`,
+	"vi-gaps":             `<path d="M12 3L2 20h20L12 3z"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="0.75" fill="currentColor" stroke="none"/>`,
+	"vi-sentinels":        `<circle cx="12" cy="14" r="2"/><line x1="12" y1="16" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/><path d="M7.5 9.5a6.5 6.5 0 0 1 9 0"/><path d="M4.5 6.5a11 11 0 0 1 15 0"/>`,
+	"vi-active-checks":   `<polyline points="2 13 6 13 8.5 8 11 18 13.5 6 16 13 18 13 22 13"/>`,
+	"vi-groups":           `<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>`,
+	"vi-discovered":       `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/><line x1="12" y1="12" x2="18" y2="6"/><circle cx="15.5" cy="8.5" r="1.5" fill="currentColor" stroke="none" opacity="0.6"/>`,
+	"vi-tokens":           `<circle cx="9" cy="12" r="5"/><circle cx="9" cy="12" r="2"/><line x1="14" y1="12" x2="21" y2="12"/><line x1="18" y1="9.5" x2="18" y2="12"/><line x1="20" y1="10" x2="20" y2="12"/>`,
+	"vi-settings":         `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="8" cy="7" r="2" fill="currentColor" stroke="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor" stroke="currentColor"/><circle cx="10" cy="17" r="2" fill="currentColor" stroke="currentColor"/>`,
+	"vi-dashboard":        `<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/>`,
+	"vi-http":             `<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M4.5 7.5h15"/><path d="M4.5 16.5h15"/>`,
+	"vi-tcp":              `<rect x="6" y="8" width="12" height="8" rx="1.5"/><line x1="9" y1="11" x2="9" y2="13"/><line x1="12" y1="11" x2="12" y2="13"/><line x1="15" y1="11" x2="15" y2="13"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>`,
+	"vi-ping":             `<circle cx="12" cy="18" r="2" fill="currentColor" stroke="none"/><path d="M8.5 14a5 5 0 0 1 7 0"/><path d="M5.5 11a9 9 0 0 1 13 0"/><path d="M2.5 8a13 13 0 0 1 19 0"/>`,
+	"vi-dns":              `<rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="9" y1="13" x2="13" y2="13"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/>`,
+	"vi-tls":              `<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/>`,
+	"vi-status-up":        `<circle cx="12" cy="12" r="9"/><polyline points="8 12 11 15 16 9"/>`,
+	"vi-status-down":      `<circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/>`,
+	"vi-status-degraded":  `<circle cx="12" cy="12" r="9"/><line x1="8" y1="12" x2="16" y2="12"/>`,
+	"vi-trigger":          `<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>`,
+	"vi-edit":             `<path d="M15.5 4.5l4 4L8 20H4v-4L15.5 4.5z"/>`,
+	"vi-delete":           `<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="10" x2="10" y2="17"/><line x1="14" y1="10" x2="14" y2="17"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>`,
+	"vi-sun":              `<circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.22" y1="4.22" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.78" y2="19.78"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.22" y1="19.78" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.78" y2="4.22"/>`,
+	"vi-moon":             `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>`,
+	"vi-add":              `<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>`,
+	"vi-notifications":    `<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>`,
+	"vi-search":           `<circle cx="11" cy="11" r="7"/><line x1="16" y1="16" x2="21" y2="21"/>`,
+	"vi-status":           `<circle cx="12" cy="12" r="9"/><polyline points="8 12 11 15 16 9"/>`,
+	"vi-logout":           `<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>`,
+	"vi-incidents":        `<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>`,
+	"vi-uptime":           `<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>`,
+	"vi-details":          `<circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>`,
+	"vi-adopt":            `<polyline points="20 6 9 17 4 12"/>`,
+	"vi-dismiss":          `<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>`,
+	"vi-test":             `<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>`,
+	"vi-external-link":    `<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>`,
+}
+
 var funcMap = template.FuncMap{
 	"sub":        func(a, b int) int { return a - b },
 	"hasPrefix":  strings.HasPrefix,
@@ -31,6 +73,76 @@ var funcMap = template.FuncMap{
 	"deref":      func(p *int64) int64 { if p != nil { return *p }; return 0 },
 	"deref_int":  func(p *int) int { if p != nil { return *p }; return 0 },
 	"deref_bool": func(p *bool) bool { if p != nil { return *p }; return false },
+	"icon": func(name string) template.HTML {
+		inner, ok := iconSVGs[name]
+		if !ok {
+			return template.HTML(`<!-- unknown icon: ` + name + ` -->`)
+		}
+		return template.HTML(`<svg class="vi ` + name + `" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">` + inner + `</svg>`)
+	},
+	"pct": func(num, denom int) float64 {
+		if denom == 0 {
+			return 0
+		}
+		return math.Round(float64(num)*1000/float64(denom)) / 10
+	},
+	"json": func(v any) template.JS {
+		b, _ := json.Marshal(v)
+		return template.JS(b)
+	},
+	"sparkline": func(points []db.ActiveCheckHistoryPoint, width, height int) template.HTML {
+		if len(points) == 0 {
+			return template.HTML(fmt.Sprintf(`<svg width="%d" height="%d" class="sparkline"></svg>`, width, height))
+		}
+		var coords []string
+		maxLatency := 1
+		for _, p := range points {
+			if p.LatencyMs != nil && *p.LatencyMs > maxLatency {
+				maxLatency = *p.LatencyMs
+			}
+		}
+		for i, p := range points {
+			x := float64(i) / float64(len(points)-1) * float64(width)
+			val := 0
+			if p.LatencyMs != nil {
+				val = *p.LatencyMs
+			}
+			y := float64(height) - (float64(val)/float64(maxLatency))*float64(height-2) - 1
+			coords = append(coords, fmt.Sprintf("%.1f,%.1f", x, y))
+		}
+		// Determine color based on last status
+		color := "var(--color-up)"
+		if last := points[len(points)-1]; last.Status == "down" {
+			color = "var(--color-down)"
+		} else if last.Status == "degraded" {
+			color = "var(--color-degraded)"
+		}
+		return template.HTML(fmt.Sprintf(
+			`<svg width="%d" height="%d" class="sparkline"><polyline fill="none" stroke="%s" stroke-width="1.5" points="%s"/></svg>`,
+			width, height, color, strings.Join(coords, " "),
+		))
+	},
+	"incidentDuration": func(inc db.Incident) string {
+		end := time.Now()
+		if inc.ResolvedAt != nil {
+			end = *inc.ResolvedAt
+		}
+		d := end.Sub(inc.StartedAt)
+		if d < time.Minute {
+			return fmt.Sprintf("%ds", int(d.Seconds()))
+		}
+		if d < time.Hour {
+			return fmt.Sprintf("%dm", int(d.Minutes()))
+		}
+		if d < 24*time.Hour {
+			h := int(d.Hours())
+			m := int(d.Minutes()) % 60
+			return fmt.Sprintf("%dh %dm", h, m)
+		}
+		days := int(d.Hours()) / 24
+		h := int(d.Hours()) % 24
+		return fmt.Sprintf("%dd %dh", days, h)
+	},
 }
 
 func init() {
@@ -46,8 +158,8 @@ func init() {
 		"discovered.html",
 		"active_checks.html",
 		"active_check_detail.html",
-		"tokens.html",
 		"settings.html",
+		"status.html",
 	}
 	for _, page := range pages {
 		tmplMap[page] = template.Must(
@@ -76,8 +188,9 @@ func renderTemplate(w http.ResponseWriter, name string, data any) {
 	}
 }
 
-func RegisterWebRoutes(r chi.Router, s *Server) {
-	r.Get("/", s.webDashboard)
+// RegisterAdminWebRoutes registers web routes that require admin role.
+// The / and /status routes are registered separately in router.go (accessible to all authenticated users).
+func RegisterAdminWebRoutes(r chi.Router, s *Server) {
 	r.Get("/hosts", s.webHosts)
 	r.Get("/hosts/{id}", s.webHostDetail)
 	r.Get("/groups", s.webGroups)
@@ -87,13 +200,13 @@ func RegisterWebRoutes(r chi.Router, s *Server) {
 	r.Get("/discovered", s.webDiscovered)
 	r.Get("/active-checks", s.webActiveChecks)
 	r.Get("/active-checks/{id}", s.webActiveCheckDetail)
-	r.Get("/tokens", s.webTokens)
 	r.Get("/settings", s.webSettings)
 }
 
 type pageData struct {
 	Title       string
 	Username    string
+	IsAdmin     bool
 	Version     string
 	CurrentPath string
 	Config      interface{}
@@ -104,6 +217,7 @@ func (s *Server) newPageData(r *http.Request, title string, data interface{}) pa
 	return pageData{
 		Title:       title,
 		Username:    auth.Username(r.Context()),
+		IsAdmin:     auth.IsAdmin(r.Context()),
 		Version:     version.Version,
 		CurrentPath: r.URL.Path,
 		Config:      s.Config,
@@ -150,10 +264,67 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 	gaps, _ := db.GetGaps(s.DB)
 	failingActive, _ := db.GetFailingActiveChecks(s.DB)
 
+	// Incidents
+	openIncidents, _ := db.GetOpenIncidents(s.DB)
+	recentIncidents, _ := db.ListIncidents(s.DB, time.Now().Add(-7*24*time.Hour), "")
+
+	// Availability (24h)
+	availability24h, _ := db.GetServiceAvailability(s.DB, time.Now().Add(-24*time.Hour))
+
+	// Compute average uptime
+	avgUptime := 0.0
+	if len(availability24h) > 0 {
+		total := 0.0
+		for _, a := range availability24h {
+			total += a.UptimePct
+		}
+		avgUptime = math.Round(total/float64(len(availability24h))*10) / 10
+	}
+
+	// Active checks with 24h sparkline history
+	type CheckWithHistory struct {
+		Check   db.ActiveCheck
+		Host    string
+		Last    *db.ActiveCheckResult
+		History []db.ActiveCheckHistoryPoint
+	}
+	allChecks, _ := db.ListActiveChecks(s.DB)
+	hosts, _ := db.ListHosts(s.DB, "", "", "")
+	hostMap := make(map[int64]string)
+	for _, h := range hosts {
+		name := h.DisplayName
+		if name == "" {
+			name = h.Hostname
+		}
+		hostMap[h.ID] = name
+	}
+
+	var checksWithHistory []CheckWithHistory
+	since24h := time.Now().Add(-24 * time.Hour)
+	for _, ac := range allChecks {
+		if !ac.Enabled {
+			continue
+		}
+		last, _ := db.GetLastActiveCheckResult(s.DB, ac.ID)
+		history, _ := db.GetActiveCheckHistory(s.DB, ac.ID, since24h)
+		checksWithHistory = append(checksWithHistory, CheckWithHistory{
+			Check:   ac,
+			Host:    hostMap[ac.HostID],
+			Last:    last,
+			History: history,
+		})
+	}
+
 	data := map[string]any{
-		"Summary":       summary,
-		"Gaps":          gaps,
-		"FailingActive": failingActive,
+		"Summary":           summary,
+		"Gaps":              gaps,
+		"FailingActive":     failingActive,
+		"OpenIncidents":     openIncidents,
+		"RecentIncidents":   recentIncidents,
+		"Availability":      availability24h,
+		"AvgUptime":         avgUptime,
+		"ChecksWithHistory": checksWithHistory,
+		"HostMap":           hostMap,
 	}
 
 	renderTemplate(w, "dashboard.html", s.newPageData(r, "Dashboard", data))
@@ -576,16 +747,6 @@ func (s *Server) webSettings(w http.ResponseWriter, r *http.Request) {
 		channels = []db.NotificationChannel{}
 	}
 
-	data := map[string]any{
-		"Channels": channels,
-	}
-
-	renderTemplate(w, "settings.html", s.newPageData(r, "Settings", data))
-}
-
-func (s *Server) webTokens(w http.ResponseWriter, r *http.Request) {
-	username := auth.Username(r.Context())
-
 	tokens, err := db.ListAPITokens(s.DB, username)
 	if err != nil {
 		slog.Error("web: failed to list tokens", "error", err)
@@ -596,9 +757,97 @@ func (s *Server) webTokens(w http.ResponseWriter, r *http.Request) {
 		tokens = []db.APIToken{}
 	}
 
-	data := map[string]any{
-		"Tokens": tokens,
+	groups, _ := db.ListServiceGroups(s.DB)
+	if groups == nil {
+		groups = []db.ServiceGroup{}
+	}
+	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
+	if services == nil {
+		services = []db.ServiceDefinition{}
 	}
 
-	renderTemplate(w, "tokens.html", s.newPageData(r, "API Tokens", data))
+	data := map[string]any{
+		"Channels": channels,
+		"Tokens":   tokens,
+		"Groups":   groups,
+		"Services": services,
+	}
+
+	renderTemplate(w, "settings.html", s.newPageData(r, "Settings", data))
+}
+
+func (s *Server) webStatus(w http.ResponseWriter, r *http.Request) {
+	// Services & groups marked as public
+	publicGroups, _ := db.ListPublicGroups(s.DB)
+
+	// Build group ID → public services map
+	type ServiceStatus struct {
+		Service db.ServiceDefinition
+		Checks  []db.ActiveCheck
+		Last    map[int64]*db.ActiveCheckResult // checkID → last result
+	}
+	type GroupWithServices struct {
+		Group    db.ServiceGroup
+		Services []ServiceStatus
+	}
+
+	var groups []GroupWithServices
+	for _, g := range publicGroups {
+		services, _ := db.ListServiceDefinitions(s.DB, "", &g.ID)
+		var svcStatuses []ServiceStatus
+		for _, svc := range services {
+			if !svc.Public {
+				continue
+			}
+			checks, _ := db.ListActiveChecksByService(s.DB, svc.ID)
+			lastMap := make(map[int64]*db.ActiveCheckResult)
+			for _, c := range checks {
+				result, _ := db.GetLastActiveCheckResult(s.DB, c.ID)
+				if result != nil {
+					lastMap[c.ID] = result
+				}
+			}
+			svcStatuses = append(svcStatuses, ServiceStatus{
+				Service: svc,
+				Checks:  checks,
+				Last:    lastMap,
+			})
+		}
+		if len(svcStatuses) > 0 {
+			groups = append(groups, GroupWithServices{Group: g, Services: svcStatuses})
+		}
+	}
+
+	// Availability (24h, 7d, 30d)
+	avail24h, _ := db.GetServiceAvailability(s.DB, time.Now().Add(-24*time.Hour))
+	avail7d, _ := db.GetServiceAvailability(s.DB, time.Now().Add(-7*24*time.Hour))
+	avail30d, _ := db.GetServiceAvailability(s.DB, time.Now().Add(-30*24*time.Hour))
+
+	// Open incidents
+	openIncidents, _ := db.GetOpenIncidents(s.DB)
+	recentIncidents, _ := db.ListIncidents(s.DB, time.Now().Add(-7*24*time.Hour), "resolved")
+
+	// Overall status
+	overallStatus := "operational"
+	if len(openIncidents) > 0 {
+		overallStatus = "degraded"
+		for _, inc := range openIncidents {
+			if strings.Contains(strings.ToLower(inc.Title), "down") {
+				overallStatus = "down"
+				break
+			}
+		}
+	}
+
+	data := map[string]any{
+		"Groups":          groups,
+		"Avail24h":        avail24h,
+		"Avail7d":         avail7d,
+		"Avail30d":        avail30d,
+		"OpenIncidents":   openIncidents,
+		"RecentIncidents": recentIncidents,
+		"OverallStatus":   overallStatus,
+	}
+
+	renderTemplate(w, "status.html", s.newPageData(r, "Status", data))
 }

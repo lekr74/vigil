@@ -197,6 +197,7 @@
               client_secret: "{{ oidc_client_secret }}"
               redirect_url: "https://vigil.support123.fr/auth/callback"
               cookie_secret: "{{ oidc_cookie_secret }}"
+              admin_group: "vigil-admins"
       notify: Restart vigil
 
     - name: Remove old standalone grafana block (replaced by ANSIBLE MANAGED block)

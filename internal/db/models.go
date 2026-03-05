@@ -23,6 +23,7 @@ type ServiceGroup struct {
 	Description string    `json:"description,omitempty"`
 	Icon        string    `json:"icon,omitempty"`
 	SortOrder   int       `json:"sort_order"`
+	Public      bool      `json:"public"`
 	CreatedAt   time.Time `json:"created_at"`
 }
 
@@ -36,6 +37,7 @@ type ServiceDefinition struct {
 	Config        string    `json:"config,omitempty"`
 	Enabled       bool      `json:"enabled"`
 	Mandatory     bool      `json:"mandatory"`
+	Public        bool      `json:"public"`
 	CheckInterval int       `json:"check_interval"`
 	CreatedAt     time.Time `json:"created_at"`
 }
@@ -167,4 +169,30 @@ type NotificationChannel struct {
 	Enabled   bool      `json:"enabled"`
 	Username  string    `json:"username"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type Incident struct {
+	ID         int64      `json:"id"`
+	Type       string     `json:"type"`
+	CheckID    *int64     `json:"check_id,omitempty"`
+	HostID     *int64     `json:"host_id,omitempty"`
+	ServiceID  *int64     `json:"service_id,omitempty"`
+	Status     string     `json:"status"`
+	Title      string     `json:"title"`
+	Message    string     `json:"message,omitempty"`
+	StartedAt  time.Time  `json:"started_at"`
+	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
+}
+
+type ServiceAvailability struct {
+	ServiceID   int64   `json:"service_id"`
+	ServiceName string  `json:"service_name"`
+	GroupName   string  `json:"group_name,omitempty"`
+	UptimePct   float64 `json:"uptime_pct"`
+}
+
+type ActiveCheckHistoryPoint struct {
+	Timestamp time.Time `json:"timestamp"`
+	Status    string    `json:"status"`
+	LatencyMs *int      `json:"latency_ms"`
 }

@@ -13,21 +13,26 @@
     <nav>
         <a href="/" class="nav-brand">Vigil</a>
         <div class="nav-links">
-            <a href="/" {{if eq .CurrentPath "/"}}class="active"{{end}}>Dashboard</a>
-            <a href="/hosts" {{if hasPrefix .CurrentPath "/hosts"}}class="active"{{end}}>Hosts</a>
-            <a href="/groups" {{if hasPrefix .CurrentPath "/groups"}}class="active"{{end}}>Groups</a>
-            <a href="/services" {{if eq .CurrentPath "/services"}}class="active"{{end}}>Services</a>
-            <a href="/sentinels" {{if eq .CurrentPath "/sentinels"}}class="active"{{end}}>Sentinels</a>
-            <a href="/discovered" {{if eq .CurrentPath "/discovered"}}class="active"{{end}}>Discovered</a>
-            <a href="/active-checks" {{if hasPrefix .CurrentPath "/active-checks"}}class="active"{{end}}>Active Checks</a>
-            <a href="/tokens" {{if eq .CurrentPath "/tokens"}}class="active"{{end}}>Tokens</a>
-            <a href="/settings" {{if eq .CurrentPath "/settings"}}class="active"{{end}}>Settings</a>
+            {{if .IsAdmin}}
+            <a href="/" {{if eq .CurrentPath "/"}}class="active"{{end}}>{{icon "vi-dashboard"}} Dashboard</a>
+            <a href="/hosts" {{if hasPrefix .CurrentPath "/hosts"}}class="active"{{end}}>{{icon "vi-hosts"}} Hosts</a>
+            <a href="/groups" {{if hasPrefix .CurrentPath "/groups"}}class="active"{{end}}>{{icon "vi-groups"}} Groups</a>
+            <a href="/services" {{if eq .CurrentPath "/services"}}class="active"{{end}}>{{icon "vi-services"}} Services</a>
+            <a href="/sentinels" {{if eq .CurrentPath "/sentinels"}}class="active"{{end}}>{{icon "vi-sentinels"}} Sentinels</a>
+            <a href="/discovered" {{if eq .CurrentPath "/discovered"}}class="active"{{end}}>{{icon "vi-discovered"}} Discovered</a>
+            <a href="/active-checks" {{if hasPrefix .CurrentPath "/active-checks"}}class="active"{{end}}>{{icon "vi-active-checks"}} Active Checks</a>
+            {{end}}
+            <a href="/status" {{if eq .CurrentPath "/status"}}class="active"{{end}}>{{icon "vi-status-up"}} Status</a>
+            {{if .IsAdmin}}
+            <a href="/settings" {{if eq .CurrentPath "/settings"}}class="active"{{end}}>{{icon "vi-settings"}} Settings</a>
+            {{end}}
         </div>
         <div class="nav-right">
             <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
-                <span class="theme-icon">&#9790;</span>
+                <span class="theme-icon" id="theme-icon-light" style="display:none">{{icon "vi-sun"}}</span>
+                <span class="theme-icon" id="theme-icon-dark">{{icon "vi-moon"}}</span>
             </button>
-            <span class="nav-user"><span class="status-dot"></span> {{.Username}} <a href="/auth/logout" title="Logout">&#x2197;</a></span>
+            <span class="nav-user"><span class="status-dot"></span> {{.Username}} <a href="/auth/logout" title="Logout">{{icon "vi-logout"}}</a></span>
         </div>
     </nav>
     <main class="container">

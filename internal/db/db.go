@@ -380,6 +380,39 @@ func applyMigrations(db *sql.DB) {
 		FROM active_check_channels acc
 		JOIN active_checks ac ON ac.id = acc.check_id`)
 	db.Exec(`DROP TABLE IF EXISTS active_check_channels`)
+
+	// Create incidents table
+	db.Exec(`CREATE TABLE IF NOT EXISTS incidents (
+		id          INTEGER PRIMARY KEY AUTOINCREMENT,
+		type        TEXT NOT NULL,
+		check_id    INTEGER REFERENCES active_checks(id) ON DELETE CASCADE,
+		host_id     INTEGER REFERENCES hosts(id) ON DELETE CASCADE,
+		service_id  INTEGER REFERENCES service_definitions(id) ON DELETE SET NULL,
+		status      TEXT NOT NULL DEFAULT 'open',
+		title       TEXT NOT NULL,
+		message     TEXT,
+		started_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		resolved_at TIMESTAMP
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_incidents_status ON incidents(status)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_incidents_started_at ON incidents(started_at)`)
+	slog.Info("migration: ensured incidents table")
+
+	// Add public column to service_groups
+	count = 0
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('service_groups') WHERE name = 'public'`).Scan(&count)
+	if count == 0 {
+		db.Exec(`ALTER TABLE service_groups ADD COLUMN public BOOLEAN NOT NULL DEFAULT false`)
+		slog.Info("migration: added public column to service_groups")
+	}
+
+	// Add public column to service_definitions
+	count = 0
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('service_definitions') WHERE name = 'public'`).Scan(&count)
+	if count == 0 {
+		db.Exec(`ALTER TABLE service_definitions ADD COLUMN public BOOLEAN NOT NULL DEFAULT false`)
+		slog.Info("migration: added public column to service_definitions")
+	}
 }
 
 // OpenMemoryForTest opens an in-memory SQLite database and registers cleanup.

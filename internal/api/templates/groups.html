@@ -34,8 +34,8 @@
             </td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-group-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', icon: '{{.Icon}}', sort_order: {{.SortOrder}}})">&#x270e;</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete group {{.Name}}?', () => deleteGroup({{.ID}}))">&#x2715;</button>
+                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-group-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', icon: '{{.Icon}}', sort_order: {{.SortOrder}}})">{{icon "vi-edit"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete group {{.Name}}?', () => deleteGroup({{.ID}}))">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>
@@ -45,7 +45,7 @@
 </div>
 {{else}}
 <div class="empty-state">
-    <div class="empty-icon">&#x1f4c1;</div>
+    <div class="empty-icon">{{icon "vi-groups"}}</div>
     <p>No groups defined yet</p>
     <p class="empty-hint">Groups help organize your services</p>
 </div>

@@ -480,12 +480,12 @@ func TestWebDiscovered(t *testing.T) {
 	}
 }
 
-func TestWebTokens(t *testing.T) {
+func TestWebSettingsIncludesTokens(t *testing.T) {
 	ts, _ := setupTestServer(t)
 
-	resp, _ := http.Get(ts.URL + "/tokens")
+	resp, _ := http.Get(ts.URL + "/settings")
 	if resp.StatusCode != http.StatusOK {
-		t.Errorf("tokens page status = %d, want %d", resp.StatusCode, http.StatusOK)
+		t.Errorf("settings page status = %d, want %d", resp.StatusCode, http.StatusOK)
 	}
 }
 
