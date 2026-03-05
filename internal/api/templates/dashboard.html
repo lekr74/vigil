@@ -2,6 +2,7 @@
 {{define "content"}}
 
 {{with .Data}}
+{{$d := .}}
 {{with .Summary}}
 <div class="page-header">
     <h1>Dashboard</h1>
@@ -36,7 +37,7 @@
     </div>
     <div class="stat-card">
         <div class="stat-icon">{{icon "vi-uptime"}}</div>
-        <div class="stat-value {{if and (gt $.AvgUptime 0.0) (lt $.AvgUptime 99.0)}}text-degraded{{end}}">{{if gt $.AvgUptime 0.0}}{{$.AvgUptime}}%{{else}}-{{end}}</div>
+        <div class="stat-value {{if and (gt $d.AvgUptime 0.0) (lt $d.AvgUptime 99.0)}}text-degraded{{end}}">{{if gt $d.AvgUptime 0.0}}{{$d.AvgUptime}}%{{else}}-{{end}}</div>
         <div class="stat-label">Uptime (24h)</div>
     </div>
 </div>
