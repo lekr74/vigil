@@ -537,8 +537,17 @@ func (s *Server) webSentinels(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	checks, _ := db.ListActiveChecks(s.DB)
+	hosts, _ := db.ListHosts(s.DB, "", "", "")
+	hostMap := make(map[int64]string, len(hosts))
+	for _, h := range hosts {
+		hostMap[h.ID] = h.Hostname
+	}
+
 	data := map[string]any{
-		"Sentinels": sentinels,
+		"Sentinels":    sentinels,
+		"ActiveChecks": checks,
+		"HostMap":      hostMap,
 	}
 
 	renderTemplate(w, "sentinels.html", s.newPageData(r, "Sentinels", data))

@@ -488,6 +488,62 @@ async function deleteSentinel(id) {
     }
 }
 
+// Sentinel Exclusions
+let _currentExclSentinelId = null;
+
+async function openExclusionsDialog(sentinelId, sentinelName) {
+    _currentExclSentinelId = sentinelId;
+    document.getElementById('excl-sentinel-name').textContent = sentinelName;
+
+    const exclusions = await apiCall('GET', `/api/v1/sentinels/${sentinelId}/exclusions`);
+    const excludedSet = new Set(exclusions);
+
+    const container = document.getElementById('excl-checks-list');
+    if (typeof _allChecks === 'undefined' || _allChecks.length === 0) {
+        container.innerHTML = '<p class="text-muted">No active checks configured</p>';
+    } else {
+        container.innerHTML = _allChecks.map(c =>
+            `<label style="display:flex;align-items:center;gap:var(--sp-sm);padding:var(--sp-xs) 0">
+                <input type="checkbox" class="excl-cb" data-check-id="${c.id}" ${excludedSet.has(c.id) ? 'checked' : ''}>
+                <strong>${c.host}</strong> &mdash; <span class="badge badge-neutral">${c.type}</span> <code>${c.target}</code>
+            </label>`
+        ).join('');
+    }
+
+    document.getElementById('exclusions-dialog').showModal();
+}
+
+async function saveExclusions() {
+    const btn = document.getElementById('excl-save-btn');
+    setLoading(btn, true);
+    try {
+        const current = await apiCall('GET', `/api/v1/sentinels/${_currentExclSentinelId}/exclusions`);
+        const currentSet = new Set(current);
+
+        const desired = new Set();
+        document.querySelectorAll('.excl-cb:checked').forEach(cb => {
+            desired.add(parseInt(cb.dataset.checkId));
+        });
+
+        const toAdd = [...desired].filter(id => !currentSet.has(id));
+        const toRemove = [...currentSet].filter(id => !desired.has(id));
+
+        for (const checkId of toAdd) {
+            await apiCall('POST', `/api/v1/sentinels/${_currentExclSentinelId}/exclusions`, { check_id: checkId });
+        }
+        for (const checkId of toRemove) {
+            await apiCall('DELETE', `/api/v1/sentinels/${_currentExclSentinelId}/exclusions/${checkId}`);
+        }
+
+        showToast('Exclusions saved');
+        closeDialog('exclusions-dialog');
+    } catch (e) {
+        showToast(e.message, 'error');
+    } finally {
+        setLoading(btn, false);
+    }
+}
+
 // ============================================================
 // Discovered hosts
 // ============================================================
