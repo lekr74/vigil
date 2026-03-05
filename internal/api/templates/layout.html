@@ -8,7 +8,7 @@
     <title>Vigil — {{.Title}}</title>
     <link rel="icon" type="image/png" href="/static/vigil-icon.png">
     <link href="https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="stylesheet" href="/static/style.css?v={{.Version}}">
 </head>
 <body>
     <nav>
@@ -53,7 +53,7 @@
             <button class="btn btn-danger" id="confirm-ok">Confirm</button>
         </div>
     </dialog>
-    <script src="/static/app.js"></script>
+    <script src="/static/app.js?v={{.Version}}"></script>
 </body>
 </html>
 {{end}}
