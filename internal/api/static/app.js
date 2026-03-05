@@ -37,7 +37,8 @@ async function apiCall(method, url, body = null) {
     };
     if (body) opts.body = JSON.stringify(body);
     const resp = await fetch(url, opts);
-    const data = resp.status === 204 ? null : await resp.json();
+    const text = await resp.text();
+    const data = text ? JSON.parse(text) : null;
     if (!resp.ok) {
         const msg = data?.error || `Request failed (${resp.status})`;
         throw new Error(msg);
