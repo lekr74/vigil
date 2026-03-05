@@ -97,7 +97,7 @@ func NewOIDCAuth(ctx context.Context, cfg config.OIDCConfig) (*OIDCAuth, error) 
 		ClientSecret: cfg.ClientSecret,
 		RedirectURL:  cfg.RedirectURL,
 		Endpoint:     provider.Endpoint(),
-		Scopes:       []string{oidc.ScopeOpenID, "profile", "email"},
+		Scopes:       []string{oidc.ScopeOpenID, "profile", "email", "groups"},
 	}
 
 	verifier := provider.Verifier(&oidc.Config{ClientID: cfg.ClientID})
