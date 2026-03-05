@@ -63,6 +63,7 @@
 <table>
     <thead>
         <tr>
+            {{if $.Config.Grafana.BaseURL}}<th style="width:30px"></th>{{end}}
             <th>Host</th>
             <th>Group</th>
             <th>24 hours</th>
@@ -76,8 +77,9 @@
         {{$hostID := .ServiceID}}
         {{$group := .GroupName}}
         {{$pct24 := .UptimePct}}
-        <tr>
-            <td><strong>{{if $.IsAdmin}}<a href="/hosts/{{$hostID}}">{{$host}}</a>{{else}}{{$host}}{{end}}</strong></td>
+        <tr {{if $.Config.Grafana.BaseURL}}class="expandable-row" data-host-id="{{$hostID}}"{{end}}>
+            {{if $.Config.Grafana.BaseURL}}<td class="expand-toggle"><span class="expand-icon">{{icon "vi-chevron-down"}}</span></td>{{end}}
+            <td><strong>{{if $.IsAdmin}}<a href="/hosts/{{$hostID}}" onclick="event.stopPropagation()">{{$host}}</a>{{else}}{{$host}}{{end}}</strong></td>
             <td>{{if $group}}{{$group}}{{else}}<span class="text-muted">-</span>{{end}}</td>
             <td><span class="{{if ge $pct24 99.5}}text-up{{else if ge $pct24 95.0}}text-degraded{{else}}text-down{{end}}">{{$pct24}}%</span></td>
             <td>
@@ -87,18 +89,19 @@
                 {{range $.Avail30d}}{{if eq .ServiceName $host}}<span class="{{if ge .UptimePct 99.5}}text-up{{else if ge .UptimePct 95.0}}text-degraded{{else}}text-down{{end}}">{{.UptimePct}}%</span>{{end}}{{end}}
             </td>
         </tr>
+        {{if $.Config.Grafana.BaseURL}}
+        <tr class="grafana-detail-row" id="grafana-row-{{$hostID}}" style="display:none">
+            <td colspan="{{if $.Config.Grafana.BaseURL}}6{{else}}5{{end}}">
+                <div class="grafana-panel grafana-panel-wide">
+                    <iframe data-grafana-src="{{$.Config.Grafana.BaseURL}}/d-solo/{{$.Config.Grafana.DashboardUID}}/{{$.Config.Grafana.DashboardUID}}?orgId={{$.Config.Grafana.OrgID}}&amp;panelId=1&amp;var-host={{$host}}&amp;from=now-24h&amp;to=now"
+                        frameborder="0"></iframe>
+                </div>
+            </td>
+        </tr>
+        {{end}}
         {{end}}
     </tbody>
 </table>
-</div>
-{{end}}
-
-<!-- ==================== Grafana Panels ==================== -->
-{{if $.Config.Grafana.BaseURL}}
-<h2 class="section-heading">Response Time</h2>
-<div class="grafana-panel grafana-panel-wide">
-    <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/{{$.Config.Grafana.DashboardUID}}/{{$.Config.Grafana.DashboardUID}}?orgId={{$.Config.Grafana.OrgID}}&amp;panelId=1&amp;theme=dark&amp;from=now-24h&amp;to=now"
-        frameborder="0"></iframe>
 </div>
 {{end}}
 

@@ -269,6 +269,28 @@ nav {
   color: var(--accent);
 }
 
+/* Hamburger menu button — hidden on desktop */
+.nav-hamburger {
+  display: none;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 6px;
+  line-height: 1;
+  margin-left: auto;
+  margin-right: var(--sp-sm);
+}
+.nav-hamburger:hover {
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+}
+.nav-hamburger .vi {
+  width: 20px;
+  height: 20px;
+}
+
 .nav-links {
   display: flex;
   align-items: center;
@@ -1524,19 +1546,6 @@ button.loading::after {
     width: 100%;
   }
 
-  nav {
-    padding: 0 var(--sp-md);
-  }
-
-  .nav-links {
-    overflow-x: auto;
-  }
-
-  .nav-links a {
-    font-size: 12px;
-    padding: 4px 8px;
-  }
-
   .info-grid {
     grid-template-columns: 1fr;
   }
@@ -1544,6 +1553,46 @@ button.loading::after {
   main.container {
     padding: var(--sp-md);
     padding-top: calc(var(--nav-height) + var(--sp-md));
+  }
+
+  /* ---- Hamburger responsive nav ---- */
+  nav {
+    padding: 0 var(--sp-md);
+    flex-wrap: wrap;
+  }
+
+  .nav-hamburger {
+    display: inline-flex;
+  }
+
+  .nav-links {
+    display: none;
+    flex-basis: 100%;
+    flex-direction: column;
+    gap: 0;
+    padding: var(--sp-sm) 0;
+    border-top: 1px solid var(--border);
+    overflow: visible;
+    order: 10;
+  }
+
+  .nav-links.open {
+    display: flex;
+  }
+
+  .nav-links a {
+    font-size: 14px;
+    padding: 10px var(--sp-sm);
+    border-radius: var(--radius-sm);
+  }
+
+  .nav-right {
+    order: 5;
+  }
+
+  nav {
+    height: auto;
+    min-height: var(--nav-height);
   }
 }
 
@@ -1708,4 +1757,43 @@ button.loading::after {
 
 .status-service-indicator {
   flex-shrink: 0;
+}
+
+/* Expandable uptime rows */
+.expandable-row {
+  cursor: pointer;
+}
+
+.expand-toggle {
+  width: 30px;
+  text-align: center;
+  padding: 12px 4px !important;
+}
+
+.expand-icon {
+  display: inline-flex;
+  transition: transform var(--transition-fast);
+}
+
+.expand-icon .vi {
+  width: 14px;
+  height: 14px;
+}
+
+.expandable-row.expanded .expand-icon {
+  transform: rotate(180deg);
+}
+
+.grafana-detail-row td {
+  padding: 0 !important;
+  border-bottom: 1px solid var(--border);
+}
+
+.grafana-detail-row .grafana-panel-wide {
+  margin: var(--sp-sm) var(--sp-md);
+}
+
+.grafana-detail-row .grafana-panel-wide iframe {
+  height: 250px;
+  border-radius: var(--radius-md);
 }

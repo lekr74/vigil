@@ -13,7 +13,8 @@
 <body>
     <nav>
         <a href="/" class="nav-brand">Vigil</a>
-        <div class="nav-links">
+        <button class="nav-hamburger" onclick="toggleNav()" aria-label="Toggle menu">{{icon "vi-menu"}}</button>
+        <div class="nav-links" id="nav-links">
             {{if .IsAdmin}}
             <a href="/" {{if eq .CurrentPath "/"}}class="active"{{end}}>{{icon "vi-dashboard"}} Dashboard</a>
             <a href="/hosts" {{if hasPrefix .CurrentPath "/hosts"}}class="active"{{end}}>{{icon "vi-hosts"}} Hosts</a>

@@ -965,6 +965,12 @@ function toggleTheme() {
     html.setAttribute('data-theme', next);
     localStorage.setItem('vigil-theme', next);
     updateThemeIcons(next);
+    // Update Grafana iframe themes
+    document.querySelectorAll('iframe[data-grafana-src]').forEach(iframe => {
+        if (iframe.src) {
+            iframe.src = iframe.src.replace(/&theme=(dark|light)/, '&theme=' + next);
+        }
+    });
 }
 
 // Theme init: icons sync (theme already applied by inline script in <head>)
@@ -972,6 +978,50 @@ function toggleTheme() {
     const theme = document.documentElement.getAttribute('data-theme') || 'dark';
     updateThemeIcons(theme);
 })();
+
+// ============================================================
+// Hamburger nav toggle
+// ============================================================
+
+function toggleNav() {
+    const links = document.getElementById('nav-links');
+    if (links) links.classList.toggle('open');
+}
+
+// Close hamburger menu when clicking a link
+document.addEventListener('click', (e) => {
+    if (e.target.closest('.nav-links a')) {
+        const links = document.getElementById('nav-links');
+        if (links) links.classList.remove('open');
+    }
+});
+
+// ============================================================
+// Expandable uptime rows (Grafana panels)
+// ============================================================
+
+document.addEventListener('click', (e) => {
+    const row = e.target.closest('.expandable-row');
+    if (!row) return;
+    // Don't expand if clicking a link
+    if (e.target.closest('a')) return;
+
+    const hostId = row.dataset.hostId;
+    const detailRow = document.getElementById('grafana-row-' + hostId);
+    if (!detailRow) return;
+
+    const isExpanded = row.classList.toggle('expanded');
+    detailRow.style.display = isExpanded ? '' : 'none';
+
+    // Lazy-load the iframe src on first expand (with correct theme)
+    if (isExpanded) {
+        const iframe = detailRow.querySelector('iframe[data-grafana-src]');
+        if (iframe && !iframe.src) {
+            const theme = document.documentElement.getAttribute('data-theme') || 'dark';
+            iframe.src = iframe.dataset.grafanaSrc + '&theme=' + theme;
+        }
+    }
+});
 
 // ============================================================
 // Status Page visibility toggles
