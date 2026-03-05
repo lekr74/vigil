@@ -967,14 +967,8 @@ function toggleTheme() {
     updateThemeIcons(next);
 }
 
-// Theme init: respect saved preference or system preference
+// Theme init: icons sync (theme already applied by inline script in <head>)
 (function() {
-    const saved = localStorage.getItem('vigil-theme');
-    if (saved) {
-        document.documentElement.setAttribute('data-theme', saved);
-    } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
-        document.documentElement.setAttribute('data-theme', 'light');
-    }
     const theme = document.documentElement.getAttribute('data-theme') || 'dark';
     updateThemeIcons(theme);
 })();

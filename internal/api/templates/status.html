@@ -73,10 +73,11 @@
     <tbody>
         {{range .Avail24h}}
         {{$host := .ServiceName}}
+        {{$hostID := .ServiceID}}
         {{$group := .GroupName}}
         {{$pct24 := .UptimePct}}
         <tr>
-            <td><strong>{{$host}}</strong></td>
+            <td><strong>{{if $.IsAdmin}}<a href="/hosts/{{$hostID}}">{{$host}}</a>{{else}}{{$host}}{{end}}</strong></td>
             <td>{{if $group}}{{$group}}{{else}}<span class="text-muted">-</span>{{end}}</td>
             <td><span class="{{if ge $pct24 99.5}}text-up{{else if ge $pct24 95.0}}text-degraded{{else}}text-down{{end}}">{{$pct24}}%</span></td>
             <td>
