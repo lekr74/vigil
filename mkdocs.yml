@@ -51,6 +51,7 @@ nav:
   - Getting Started:
       - Installation: getting-started/installation.md
       - Configuration: getting-started/configuration.md
+      - Authentication & Roles: getting-started/authentication.md
       - API Tokens: getting-started/api-tokens.md
   - Active Checks:
       - Overview: active-checks/overview.md

@@ -62,6 +62,8 @@ The database is created automatically on first run with WAL mode, foreign keys, 
 
 OIDC authentication (Authentik, Authelia, Keycloak, etc.). When configured, `dev_mode` should be `false`.
 
+See the [Authentication & Roles](authentication.md) guide for a full walkthrough with Authentik.
+
 | Key | Default | Description |
 |-----|---------|-------------|
 | `issuer_url` | — | OIDC provider issuer URL |
@@ -69,6 +71,7 @@ OIDC authentication (Authentik, Authelia, Keycloak, etc.). When configured, `dev
 | `client_secret` | — | OAuth2 client secret |
 | `redirect_url` | — | Callback URL (e.g. `https://vigil.example.com/auth/callback`) |
 | `cookie_secret` | — | 64 hex characters (32 bytes) for session cookie encryption |
+| `admin_group` | — | OIDC group name for admin access. Users in this group get full access. Users not in this group can only view the status page (viewer role). If empty, all users are admins. |
 
 ### `encryption_key`
 
