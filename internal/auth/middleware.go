@@ -157,6 +157,7 @@ func (a *OIDCAuth) HandleCallback(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   -1,
 		HttpOnly: true,
 		Secure:   a.secure,
+		SameSite: http.SameSiteLaxMode,
 	})
 
 	// Check for error from provider
@@ -261,6 +262,7 @@ func (a *OIDCAuth) HandleLogout(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   -1,
 		HttpOnly: true,
 		Secure:   a.secure,
+		SameSite: http.SameSiteLaxMode,
 	})
 	http.Redirect(w, r, "/auth/login", http.StatusFound)
 }
@@ -274,6 +276,10 @@ func (a *OIDCAuth) Middleware(next http.Handler) http.Handler {
 			hash := sha256Hex(token)
 			apiToken, err := db.GetAPITokenByHash(a.DB, hash)
 			if err != nil || apiToken == nil {
+				slog.Warn("auth: invalid api token",
+					"ip", r.RemoteAddr,
+					"forwarded_for", r.Header.Get("X-Forwarded-For"),
+				)
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusUnauthorized)
 				w.Write([]byte(`{"error": "invalid token"}`))
@@ -298,10 +304,13 @@ func (a *OIDCAuth) Middleware(next http.Handler) http.Handler {
 			slog.Warn("auth: invalid session cookie", "error", err)
 			// Clear the bad cookie
 			http.SetCookie(w, &http.Cookie{
-				Name:   sessionCookieName,
-				Value:  "",
-				Path:   "/",
-				MaxAge: -1,
+				Name:     sessionCookieName,
+				Value:    "",
+				Path:     "/",
+				MaxAge:   -1,
+				HttpOnly: true,
+				Secure:   a.secure,
+				SameSite: http.SameSiteLaxMode,
 			})
 			a.handleUnauthorized(w, r)
 			return
