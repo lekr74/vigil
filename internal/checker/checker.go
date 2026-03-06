@@ -16,6 +16,7 @@ import (
 	"github.com/asrinfopro/vigil/internal/metrics"
 	"github.com/asrinfopro/vigil/internal/notifications"
 	"github.com/asrinfopro/vigil/internal/providers"
+	"golang.org/x/sync/semaphore"
 )
 
 // Checker runs provider checks on a schedule.
@@ -24,6 +25,7 @@ type Checker struct {
 	metrics       *metrics.Metrics
 	encryptionKey string
 	notifier      *notifications.Notifier
+	sem           *semaphore.Weighted
 
 	mu      sync.Mutex
 	lastRun map[int64]time.Time // serviceID → last run time
@@ -36,6 +38,7 @@ func New(database *sql.DB, m *metrics.Metrics, encryptionKey string, notifier *n
 		metrics:       m,
 		encryptionKey: encryptionKey,
 		notifier:      notifier,
+		sem:           semaphore.NewWeighted(50),
 		lastRun:       make(map[int64]time.Time),
 	}
 }
@@ -204,7 +207,14 @@ func (c *Checker) runActiveChecks(ctx context.Context) {
 	}
 
 	for _, check := range checks {
-		go c.executeActiveCheck(ctx, check)
+		if !c.sem.TryAcquire(1) {
+			slog.Warn("checker: max concurrent checks reached, skipping", "check_id", check.ID)
+			continue
+		}
+		go func(check db.ActiveCheck) {
+			defer c.sem.Release(1)
+			c.executeActiveCheck(ctx, check)
+		}(check)
 	}
 }
 
