@@ -1,0 +1,272 @@
+/* ============================================================
+   Vigil — mkdocs-material theme override
+   Matches Vigil's dark UI color scheme
+   ============================================================ */
+
+/* --- Dark mode (default) --- */
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #0d111b;
+  --md-default-fg-color: #e2e6f0;
+  --md-default-fg-color--light: #a0aabe;
+  --md-default-fg-color--lighter: #6b7690;
+  --md-default-fg-color--lightest: #252d3f;
+
+  --md-primary-fg-color: #00ce91;
+  --md-primary-fg-color--light: #14e8a5;
+  --md-primary-fg-color--dark: #00a874;
+  --md-primary-bg-color: #0d111b;
+  --md-primary-bg-color--light: #131825;
+
+  --md-accent-fg-color: #00ce91;
+  --md-accent-fg-color--transparent: rgba(0, 206, 145, 0.12);
+  --md-accent-bg-color: #0d111b;
+
+  --md-typeset-color: #e2e6f0;
+
+  --md-typeset-a-color: #00ce91;
+
+  --md-code-bg-color: #131825;
+  --md-code-fg-color: #e2e6f0;
+  --md-code-hl-color: rgba(0, 206, 145, 0.12);
+
+  --md-footer-bg-color: #0d111b;
+  --md-footer-bg-color--dark: #0a0e16;
+  --md-footer-fg-color: #a0aabe;
+  --md-footer-fg-color--light: #6b7690;
+  --md-footer-fg-color--lighter: #252d3f;
+
+  /* Admonitions */
+  --md-admonition-bg-color: #131825;
+
+  /* Sidebar / navigation */
+  --md-typeset-table-color: rgba(37, 45, 63, 0.5);
+}
+
+/* Header */
+[data-md-color-scheme="slate"] .md-header {
+  background-color: #131825;
+  border-bottom: 1px solid #252d3f;
+}
+
+/* Navigation sidebar */
+[data-md-color-scheme="slate"] .md-sidebar {
+  background-color: #0d111b;
+}
+
+/* Navigation items */
+[data-md-color-scheme="slate"] .md-nav__link--active,
+[data-md-color-scheme="slate"] .md-nav__link:focus,
+[data-md-color-scheme="slate"] .md-nav__link:hover {
+  color: #00ce91;
+}
+
+/* Tabs */
+[data-md-color-scheme="slate"] .md-tabs {
+  background-color: #131825;
+}
+
+/* Search */
+[data-md-color-scheme="slate"] .md-search__form {
+  background-color: #1a2030;
+}
+
+[data-md-color-scheme="slate"] .md-search__input {
+  color: #e2e6f0;
+}
+
+/* Code blocks */
+[data-md-color-scheme="slate"] .md-typeset code {
+  background-color: #1a2030;
+  color: #00ce91;
+  border-radius: 4px;
+}
+
+[data-md-color-scheme="slate"] .md-typeset pre > code {
+  color: #e2e6f0;
+}
+
+/* Tables */
+[data-md-color-scheme="slate"] .md-typeset table:not([class]) {
+  border: 1px solid #252d3f;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+[data-md-color-scheme="slate"] .md-typeset table:not([class]) th {
+  background-color: #131825;
+  color: #a0aabe;
+  border-bottom: 1px solid #252d3f;
+  font-weight: 500;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+}
+
+[data-md-color-scheme="slate"] .md-typeset table:not([class]) td {
+  border-bottom: 1px solid rgba(37, 45, 63, 0.5);
+}
+
+[data-md-color-scheme="slate"] .md-typeset table:not([class]) tr:hover td {
+  background-color: #1a2030;
+}
+
+/* Admonitions */
+[data-md-color-scheme="slate"] .md-typeset .admonition,
+[data-md-color-scheme="slate"] .md-typeset details {
+  border-radius: 8px;
+  border: 1px solid #252d3f;
+  background-color: #131825;
+}
+
+/* Content area card-like sections */
+[data-md-color-scheme="slate"] .md-content {
+  background-color: #0d111b;
+}
+
+/* --- Light mode --- */
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #059669;
+  --md-primary-fg-color--light: #047857;
+  --md-primary-fg-color--dark: #065f46;
+  --md-primary-bg-color: #ffffff;
+  --md-primary-bg-color--light: #f4f5f8;
+
+  --md-accent-fg-color: #059669;
+  --md-accent-fg-color--transparent: rgba(5, 150, 105, 0.1);
+
+  --md-typeset-a-color: #059669;
+
+  --md-code-bg-color: #f4f5f8;
+}
+
+[data-md-color-scheme="default"] .md-typeset code {
+  color: #059669;
+}
+
+[data-md-color-scheme="default"] .md-typeset table:not([class]) th {
+  background-color: #f4f5f8;
+  color: #4b5568;
+  font-weight: 500;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+}
+
+/* --- Typography (both themes) --- */
+:root {
+  --md-text-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --md-code-font: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+}
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-typeset h4 {
+  font-family: "Jura", "Segoe UI", sans-serif;
+  font-weight: 600;
+}
+
+.md-typeset h1 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Header site name with Jura */
+.md-header__title {
+  font-family: "Jura", "Segoe UI", sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* Smooth transitions */
+.md-nav__link,
+.md-typeset a {
+  transition: color 150ms ease;
+}
+
+/* ======================== HERO (Home page) ======================== */
+
+.hero {
+  text-align: center;
+  padding: 2rem 0 1rem;
+}
+
+.hero-logo {
+  margin-bottom: 0.5rem;
+}
+
+.hero-logo img {
+  max-width: 400px;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 4px 24px rgba(0, 206, 145, 0.15));
+}
+
+.hero-tagline {
+  font-family: "Jura", "Segoe UI", sans-serif;
+  font-size: 1.3rem;
+  font-weight: 400;
+  color: var(--md-default-fg-color--light);
+  margin: 0 0 2rem;
+  letter-spacing: 0.02em;
+}
+
+.hero-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.hero-buttons .md-button {
+  font-family: "Jura", "Segoe UI", sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.7em 2em;
+  border-radius: 8px;
+}
+
+.hero-buttons .md-button--primary {
+  background-color: var(--md-primary-fg-color);
+  border-color: var(--md-primary-fg-color);
+  color: #0d111b;
+}
+
+.hero-buttons .md-button--primary:hover {
+  background-color: var(--md-primary-fg-color--light);
+  border-color: var(--md-primary-fg-color--light);
+}
+
+/* ======================== GRID CARDS ======================== */
+
+.grid.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+[data-md-color-scheme="slate"] .grid.cards > ul > li,
+[data-md-color-scheme="slate"] .md-typeset .grid.cards > ul > li {
+  background-color: #131825;
+  border: 1px solid #252d3f;
+  border-radius: 8px;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+[data-md-color-scheme="slate"] .grid.cards > ul > li:hover,
+[data-md-color-scheme="slate"] .md-typeset .grid.cards > ul > li:hover {
+  border-color: #00ce91;
+  box-shadow: 0 0 20px rgba(0, 206, 145, 0.08);
+}
+
+[data-md-color-scheme="default"] .grid.cards > ul > li:hover,
+[data-md-color-scheme="default"] .md-typeset .grid.cards > ul > li:hover {
+  border-color: #059669;
+}
+
+/* Card icon color */
+.grid.cards .twemoji,
+.grid.cards .lg {
+  color: var(--md-primary-fg-color);
+}

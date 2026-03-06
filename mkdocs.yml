@@ -10,15 +10,15 @@ theme:
   palette:
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: cyan
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
-      accent: cyan
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
@@ -29,8 +29,15 @@ theme:
     - navigation.expand
     - toc.integrate
     - content.code.copy
+  font: false
+  logo: assets/vigil-icon.png
+  favicon: assets/vigil-icon.png
   icon:
     repo: fontawesome/brands/gitlab
+
+extra_css:
+  - https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap
+  - stylesheets/extra.css
 
 markdown_extensions:
   - admonition
@@ -57,10 +64,13 @@ nav:
       - Overview: active-checks/overview.md
       - Plugin Reference: active-checks/plugins.md
       - Conditions: active-checks/conditions.md
+  - Monitoring:
+      - Grafana Dashboard: monitoring/grafana.md
   - Notifications:
       - Overview: notifications/overview.md
   - Sentinels:
       - Overview: sentinels/overview.md
+  - Deployment: deployment.md
   - Architecture:
       - Overview: architecture/overview.md
   - API Reference:

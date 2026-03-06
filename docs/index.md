@@ -1,34 +1,69 @@
-# Vigil
+---
+hide:
+  - navigation
+  - toc
+---
 
-**Infrastructure Service Tracker** — a lightweight source-of-truth for hosts, services, and compliance gaps.
+<div class="hero" markdown>
 
-## What is Vigil?
+<div class="hero-logo">
+  <img src="assets/vigil-logo.png" alt="Vigil" width="400">
+</div>
 
-Vigil tracks which **services** should be running on which **hosts**, detects **gaps** (missing services), and provides a central dashboard for infrastructure compliance.
+<p class="hero-tagline">Source-of-truth for hosts, services, and compliance gaps</p>
 
-Key concepts:
+<div class="hero-buttons" markdown>
 
-- **Hosts** — servers, VMs, or any infrastructure node identified by hostname
-- **Services** — service definitions grouped into logical categories (passive or active checks)
-- **Expectations** — the mapping of which services are expected on which hosts
-- **Gaps** — hosts where an expected service is not present
-- **Sentinels** — remote agents that perform active checks from various locations
-- **Discovered Hosts** — hosts detected by providers but not yet tracked
+[Get Started](getting-started/installation.md){ .md-button .md-button--primary }
+[API Reference](api/rest.md){ .md-button }
 
-## Features
+</div>
 
-- Single-binary Go server with embedded SQLite database
-- REST API for full CRUD on all entities
-- Web UI with dark-themed dashboard (Pico CSS)
-- Prometheus metrics endpoint on a separate port
-- **OIDC authentication** (Authentik, Authelia, Keycloak) + API tokens for automation
-- **Sentinel agents** for distributed active checks from multiple locations
-- **Active check plugins** — built-in HTTP, TCP, Ping, DNS, and TLS checks with condition expressions
-- **Notification channels** — Telegram, Discord, Slack, Email, Teams, or any webhook with per-host assignment
-- **Automated deployment** — one-click sentinel deployment via GitLab CI/CD integration
-- **Settings page** — manage integrations, notification channels, API tokens, and status page visibility
-- Encryption at rest for sensitive data (notification URLs, configs, tokens)
-- Automatic housekeeping (audit log pruning, stale discovery cleanup, result retention)
+</div>
+
+---
+
+<div class="grid cards" markdown>
+
+-   :material-server-network:{ .lg .middle } **Host & Service Tracking**
+
+    ---
+
+    Track which services should be running on which hosts. Detect gaps where expected services are missing. Single source of truth for your infrastructure compliance.
+
+-   :material-check-network:{ .lg .middle } **Active Check Plugins**
+
+    ---
+
+    Built-in **HTTP**, **TCP**, **Ping**, **DNS**, and **TLS** plugins with customizable condition expressions. Monitor response times, certificate expiry, packet loss, and more.
+
+-   :material-satellite-uplink:{ .lg .middle } **Sentinel Agents**
+
+    ---
+
+    Deploy distributed probes across multiple locations. Sentinels pull their configuration from Vigil and execute active checks locally, providing multi-site visibility.
+
+-   :material-bell-ring:{ .lg .middle } **Notifications**
+
+    ---
+
+    Get alerted on Telegram, Discord, Slack, Email, or Teams when checks fail. Per-host channel assignment with configurable thresholds.
+
+-   :material-chart-line:{ .lg .middle } **Prometheus Metrics**
+
+    ---
+
+    All check results exported as Prometheus gauges. Pre-built Grafana dashboard included for latency, status, and freshness visualization.
+
+-   :material-rocket-launch:{ .lg .middle } **Automated Deployment**
+
+    ---
+
+    One-click sentinel deployment via GitLab CI/CD. Cross-compile for amd64 and arm64, generate Ansible inventory dynamically, deploy automatically.
+
+</div>
+
+---
 
 ## Quick Start
 
@@ -41,3 +76,24 @@ make build
 ```
 
 Then open [http://localhost:8080](http://localhost:8080).
+
+## Architecture at a Glance
+
+```
+                    ┌─────────────┐
+                    │   Web UI    │
+                    │   :8080     │
+                    └──────┬──────┘
+                           │
+  ┌────────────────────────┼────────────────────────┐
+  │                   REST API                      │
+  │                  /api/v1/*                       │
+  └───────┬────────────────┬────────────────┬───────┘
+          │                │                │
+  ┌───────▼──────┐  ┌──────▼──────┐  ┌──────▼──────┐
+  │    SQLite    │  │  Prometheus │  │  Sentinels  │
+  │    (WAL)     │  │   :9101     │  │  (remote)   │
+  └──────────────┘  └─────────────┘  └─────────────┘
+```
+
+Single Go binary. No external database. Embedded SQLite with WAL mode.
