@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
@@ -96,6 +97,10 @@ func (p *HTTPPlugin) Execute(ctx context.Context, target string, rawConfig json.
 			continue
 		}
 		req.Header.Set(k, v)
+	}
+
+	if cfg.InsecureSkipVerify {
+		slog.Warn("active check: TLS verification disabled", "target", target)
 	}
 
 	transport := &http.Transport{

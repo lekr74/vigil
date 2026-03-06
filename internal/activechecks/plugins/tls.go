@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net"
 	"time"
 
@@ -90,6 +91,10 @@ func (p *TLSPlugin) Execute(ctx context.Context, target string, rawConfig json.R
 	}
 
 	dialer := &net.Dialer{Timeout: timeout}
+	if !cfg.CheckChain {
+		slog.Warn("active check: TLS chain verification disabled", "target", target)
+	}
+
 	tlsConf := &tls.Config{
 		ServerName:         host,
 		InsecureSkipVerify: !cfg.CheckChain,
