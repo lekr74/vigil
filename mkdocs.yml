@@ -1,6 +1,6 @@
 site_name: Vigil
 site_description: Infrastructure Service Tracker — source-of-truth for hosts, services, and compliance gaps
-site_url: https://lekr.gitlab.io/vigil
+site_url: https://lekr.git.support123.fr/vigil
 
 repo_url: https://git.support123.fr/lekr/vigil
 repo_name: lekr/vigil
