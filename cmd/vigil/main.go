@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"time"
 	"os/signal"
 	"syscall"
 
@@ -105,8 +106,11 @@ func main() {
 
 	// Start metrics server on separate port
 	metricsSrv := &http.Server{
-		Addr:    cfg.Server.MetricsListen,
-		Handler: m.Handler(),
+		Addr:         cfg.Server.MetricsListen,
+		Handler:      m.Handler(),
+		ReadTimeout:  10 * time.Second,
+		WriteTimeout: 10 * time.Second,
+		IdleTimeout:  30 * time.Second,
 	}
 	go func() {
 		slog.Info("metrics server starting", "addr", cfg.Server.MetricsListen)
@@ -117,8 +121,11 @@ func main() {
 
 	// Start main HTTP server
 	mainSrv := &http.Server{
-		Addr:    cfg.Server.Listen,
-		Handler: router,
+		Addr:         cfg.Server.Listen,
+		Handler:      router,
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 30 * time.Second,
+		IdleTimeout:  60 * time.Second,
 	}
 
 	go func() {
