@@ -100,6 +100,11 @@ function openEditDialog(dialogId, data) {
     dlg.showModal();
 }
 
+function handleEdit(btn, dialogId) {
+    const data = JSON.parse(btn.dataset.edit);
+    openEditDialog(dialogId, data);
+}
+
 // Close dialog on backdrop click
 document.addEventListener('click', (e) => {
     if (e.target.tagName === 'DIALOG') {

@@ -37,10 +37,10 @@
             <td>{{if .LastSeen}}{{.LastSeen.Format "2006-01-02 15:04"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
             <td>
                 <div class="actions">
-                    {{if $.Data.DeployConfigured}}<button class="btn-icon-sm btn-icon-ok" title="Deploy" onclick="deploySentinel({{.ID}}, '{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}')">{{icon "vi-trigger"}}</button>{{end}}
-                    <button class="btn-icon-sm" title="Exclusions" onclick="openExclusionsDialog({{.ID}}, '{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}')">{{icon "vi-status-down"}}</button>
-                    <button class="btn-icon-sm" title="Edit" onclick='openEditDialog("edit-sentinel-dialog", {{json .}})'>{{icon "vi-edit"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete sentinel {{.Name}}?', () => deleteSentinel({{.ID}}))">{{icon "vi-delete"}}</button>
+                    {{if $.Data.DeployConfigured}}<button class="btn-icon-sm btn-icon-ok" title="Deploy" data-name="{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}" onclick="deploySentinel({{.ID}}, this.dataset.name)">{{icon "vi-trigger"}}</button>{{end}}
+                    <button class="btn-icon-sm" title="Exclusions" data-name="{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}" onclick="openExclusionsDialog({{.ID}}, this.dataset.name)">{{icon "vi-status-down"}}</button>
+                    <button class="btn-icon-sm" title="Edit" data-edit="{{json .}}" onclick="handleEdit(this, 'edit-sentinel-dialog')">{{icon "vi-edit"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" onclick="confirmAction('Delete sentinel ' + this.dataset.name + '?', () => deleteSentinel({{.ID}}))">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>
@@ -58,7 +58,10 @@
 
 {{$hm := .HostMap}}
 <script>
-var _allChecks = [{{range .ActiveChecks}}{id:{{.ID}},host:"{{index $hm .HostID}}",type:"{{.PluginType}}",target:"{{.Target}}"},{{end}}];
+var _allChecks = JSON.parse(document.getElementById('sentinel-checks-data').textContent);
+</script>
+<script type="application/json" id="sentinel-checks-data">
+[{{range $i, $c := .ActiveChecks}}{{if $i}},{{end}}{"id":{{$c.ID}},"host":"{{index $hm $c.HostID}}","type":"{{$c.PluginType}}","target":"{{$c.Target}}"}{{end}}]
 </script>
 {{end}}
 

@@ -8,7 +8,7 @@
         <p class="page-subtitle">{{.Group.Description}}</p>
     </div>
     <div class="header-actions">
-        <button class="btn btn-secondary" onclick="openEditDialog('edit-group-dialog', {name: '{{.Group.Name}}', display_name: '{{.Group.DisplayName}}', description: '{{.Group.Description}}', icon: '{{.Group.Icon}}', sort_order: {{.Group.SortOrder}}})">Edit</button>
+        <button class="btn btn-secondary" data-edit="{{json .Group}}" onclick="handleEdit(this, 'edit-group-dialog')">Edit</button>
         <button class="btn btn-danger" onclick="deleteGroup({{.Group.ID}})">Delete</button>
     </div>
 </div>

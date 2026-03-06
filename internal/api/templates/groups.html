@@ -34,8 +34,8 @@
             </td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-group-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', icon: '{{.Icon}}', sort_order: {{.SortOrder}}})">{{icon "vi-edit"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete group {{.Name}}?', () => deleteGroup({{.ID}}))">{{icon "vi-delete"}}</button>
+                    <button class="btn-icon-sm" title="Edit" data-edit="{{json .}}" onclick="handleEdit(this, 'edit-group-dialog')">{{icon "vi-edit"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" onclick="confirmAction('Delete group ' + this.dataset.name + '?', () => deleteGroup({{.ID}}))">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>

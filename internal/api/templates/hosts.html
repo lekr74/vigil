@@ -54,8 +54,8 @@
             <td><small>{{.CreatedAt.Format "2006-01-02"}}</small></td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-host-dialog', {id: {{.ID}}, hostname: '{{.Hostname}}', display_name: '{{.DisplayName}}', description: '{{.Description}}', tags: '{{.Tags}}', group_id: '{{if .GroupID}}{{deref .GroupID}}{{end}}'})">{{icon "vi-edit"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this host? This cannot be undone.', () => deleteHost({{.ID}}))">{{icon "vi-delete"}}</button>
+                    <button class="btn-icon-sm" title="Edit" data-edit="{{json .}}" onclick="handleEdit(this, 'edit-host-dialog')">{{icon "vi-edit"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Hostname}}" onclick="confirmAction('Delete host ' + this.dataset.name + '? This cannot be undone.', () => deleteHost({{.ID}}))">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>
