@@ -53,6 +53,15 @@ func (p *DNSPlugin) Execute(ctx context.Context, target string, rawConfig json.R
 			return nil, fmt.Errorf("invalid DNS config: %w", err)
 		}
 	}
+	if cfg.Resolver != "" {
+		resolverHost := cfg.Resolver
+		if h, _, err := net.SplitHostPort(resolverHost); err == nil {
+			resolverHost = h
+		}
+		if err := activechecks.IsAllowedTarget(resolverHost); err != nil {
+			return nil, fmt.Errorf("resolver %s: SSRF blocked: %w", cfg.Resolver, err)
+		}
+	}
 
 	recordType := strings.ToUpper(cfg.RecordType)
 	if recordType == "" {

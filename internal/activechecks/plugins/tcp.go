@@ -40,6 +40,14 @@ func (p *TCPPlugin) DefaultConfig() json.RawMessage {
 }
 
 func (p *TCPPlugin) Execute(ctx context.Context, target string, rawConfig json.RawMessage) (*activechecks.CheckResult, error) {
+	host, _, _ := net.SplitHostPort(target)
+	if host == "" {
+		host = target
+	}
+	if err := activechecks.IsAllowedTarget(host); err != nil {
+		return nil, fmt.Errorf("SSRF blocked: %w", err)
+	}
+
 	var cfg TCPConfig
 	if len(rawConfig) > 0 {
 		if err := json.Unmarshal(rawConfig, &cfg); err != nil {

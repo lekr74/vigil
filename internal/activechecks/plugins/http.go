@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -47,11 +48,23 @@ func (p *HTTPPlugin) Validate(config json.RawMessage) error {
 	return nil
 }
 
+func httpHost(target string) string {
+	u, err := url.Parse(target)
+	if err != nil {
+		return target
+	}
+	return u.Hostname()
+}
+
 func (p *HTTPPlugin) DefaultConfig() json.RawMessage {
 	return json.RawMessage(`{"method":"GET","headers":{},"body":"","follow_redirects":true,"insecure_skip_verify":false}`)
 }
 
 func (p *HTTPPlugin) Execute(ctx context.Context, target string, rawConfig json.RawMessage) (*activechecks.CheckResult, error) {
+	if err := activechecks.IsAllowedTarget(httpHost(target)); err != nil {
+		return nil, fmt.Errorf("SSRF blocked: %w", err)
+	}
+
 	var cfg HTTPConfig
 	if len(rawConfig) > 0 {
 		if err := json.Unmarshal(rawConfig, &cfg); err != nil {

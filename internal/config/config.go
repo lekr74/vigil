@@ -14,7 +14,8 @@ type Config struct {
 	Grafana       GrafanaConfig      `yaml:"grafana"`
 	Housekeeping  HousekeepingConfig `yaml:"housekeeping"`
 	GitLab        GitLabConfig       `yaml:"gitlab"`
-	EncryptionKey string             `yaml:"encryption_key"`
+	EncryptionKey       string             `yaml:"encryption_key"`
+	AllowPrivateTargets bool               `yaml:"allow_private_targets"`
 }
 
 type ServerConfig struct {

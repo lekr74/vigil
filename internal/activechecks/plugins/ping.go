@@ -42,6 +42,10 @@ func (p *PingPlugin) DefaultConfig() json.RawMessage {
 }
 
 func (p *PingPlugin) Execute(ctx context.Context, target string, rawConfig json.RawMessage) (*activechecks.CheckResult, error) {
+	if err := activechecks.IsAllowedTarget(target); err != nil {
+		return nil, fmt.Errorf("SSRF blocked: %w", err)
+	}
+
 	var cfg PingConfig
 	if len(rawConfig) > 0 {
 		if err := json.Unmarshal(rawConfig, &cfg); err != nil {

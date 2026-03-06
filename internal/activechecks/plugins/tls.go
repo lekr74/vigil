@@ -59,6 +59,15 @@ func (p *TLSPlugin) Execute(ctx context.Context, target string, rawConfig json.R
 		cfg.CriticalDays = 7
 	}
 
+	// SSRF check
+	ssrfHost := target
+	if h, _, err := net.SplitHostPort(target); err == nil {
+		ssrfHost = h
+	}
+	if err := activechecks.IsAllowedTarget(ssrfHost); err != nil {
+		return nil, fmt.Errorf("SSRF blocked: %w", err)
+	}
+
 	result := &activechecks.CheckResult{
 		Timestamp: time.Now(),
 		Details:   make(map[string]any),

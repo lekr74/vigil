@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/asrinfopro/vigil/internal/activechecks"
 	"github.com/asrinfopro/vigil/internal/api"
 	"github.com/asrinfopro/vigil/internal/auth"
 	"github.com/asrinfopro/vigil/internal/checker"
@@ -35,6 +36,8 @@ func main() {
 		slog.Error("failed to load config", "error", err)
 		os.Exit(1)
 	}
+
+	activechecks.AllowPrivateTargets = cfg.AllowPrivateTargets
 
 	database, err := db.Open(cfg.Database.Path)
 	if err != nil {
