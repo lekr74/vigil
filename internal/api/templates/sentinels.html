@@ -6,7 +6,6 @@
     <h1>Sentinels</h1>
     <div style="display:flex;gap:var(--sp-sm)">
         {{if .DeployConfigured}}<button class="btn btn-secondary" onclick="deployAllSentinels()">Deploy All</button>{{end}}
-        <button class="btn btn-secondary" onclick="openDialog('gitlab-config-dialog')">GitLab</button>
         <button class="btn btn-primary" onclick="openDialog('add-sentinel-dialog')">+ Add</button>
     </div>
 </div>
@@ -151,21 +150,6 @@ var _allChecks = [{{range .ActiveChecks}}{id:{{.ID}},host:"{{index $hm .HostID}}
     <div class="dialog-footer">
         <button class="btn btn-primary" onclick="closeDialog('deploy-result-dialog')">OK</button>
     </div>
-</dialog>
-
-<!-- GitLab Config Dialog -->
-<dialog id="gitlab-config-dialog">
-    <div class="dialog-header"><h3>GitLab Deployment</h3></div>
-    <form onsubmit="event.preventDefault(); saveGitLabConfig(this)">
-        <div class="dialog-body">
-            <div class="form-group"><label>Trigger Token</label><input type="password" name="trigger_token" placeholder="glptt-xxxxx"></div>
-            <p class="text-muted">CI/CD Trigger Token from GitLab. Create one in Settings &gt; CI/CD &gt; Pipeline trigger tokens.</p>
-        </div>
-        <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('gitlab-config-dialog')">Cancel</button>
-            <button type="submit" class="btn btn-primary">Save</button>
-        </div>
-    </form>
 </dialog>
 
 {{end}}

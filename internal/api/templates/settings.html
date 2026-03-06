@@ -9,6 +9,7 @@
 <div class="tabs">
     <button class="tab-btn active" data-tab="channels">Notification Channels</button>
     <button class="tab-btn" data-tab="tokens">API Tokens</button>
+    <button class="tab-btn" data-tab="integrations">Integrations</button>
     <button class="tab-btn" data-tab="status-page">Status Page</button>
 </div>
 
@@ -105,6 +106,50 @@
     <p class="empty-hint">Create a token to access the Vigil API from scripts or CLI tools</p>
 </div>
 {{end}}
+
+</div>
+
+<!-- ==================== Integrations Tab ==================== -->
+<div id="tab-integrations" class="tab-panel">
+
+<h3>GitLab CI/CD</h3>
+<p style="color:var(--text-muted);font-size:14px;margin-bottom:var(--sp-md)">
+    Connect Vigil to your GitLab instance to enable automated sentinel deployment via CI/CD pipelines.
+</p>
+
+<div class="table-card" style="margin-bottom:var(--sp-lg)">
+<table>
+    <tbody>
+        <tr>
+            <td style="width:200px"><strong>GitLab URL</strong></td>
+            <td>{{if .GitLabURL}}<code>{{.GitLabURL}}</code>{{else}}<span class="badge badge-neutral">Not configured</span> <small class="text-muted">(set <code>gitlab.url</code> in config.yaml)</small>{{end}}</td>
+        </tr>
+        <tr>
+            <td><strong>Project</strong></td>
+            <td>{{if .GitLabProject}}<code>{{.GitLabProject}}</code>{{else}}<span class="badge badge-neutral">Not configured</span> <small class="text-muted">(set <code>gitlab.project_id</code> in config.yaml)</small>{{end}}</td>
+        </tr>
+        <tr>
+            <td><strong>Trigger Token</strong></td>
+            <td>
+                {{if .GitLabTriggerConfigured}}<span class="badge badge-up">{{icon "vi-status-up"}} Configured</span>{{else}}<span class="badge badge-neutral">Not set</span>{{end}}
+                <button class="btn btn-secondary" style="margin-left:var(--sp-sm)" onclick="openDialog('gitlab-config-dialog')">{{if .GitLabTriggerConfigured}}Update{{else}}Configure{{end}}</button>
+            </td>
+        </tr>
+        <tr>
+            <td><strong>Deploy Status</strong></td>
+            <td>
+                {{if .DeployConfigured}}<span class="badge badge-up">{{icon "vi-status-up"}} Ready</span> <small class="text-muted">You can deploy sentinels from the <a href="/sentinels">Sentinels</a> page.</small>
+                {{else}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} Incomplete</span> <small class="text-muted">Configure all fields above to enable deployment.</small>{{end}}
+            </td>
+        </tr>
+    </tbody>
+</table>
+</div>
+
+<p class="text-muted" style="font-size:13px">
+    The trigger token can be created in GitLab under <strong>Settings &gt; CI/CD &gt; Pipeline trigger tokens</strong>.<br>
+    It only has permission to trigger pipelines — no code or admin access.
+</p>
 
 </div>
 
@@ -263,6 +308,21 @@
         <button class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('api-token-value').textContent); showToast('Token copied!')">Copy Token</button>
         <button class="btn btn-secondary" onclick="closeDialog('api-token-dialog'); location.reload()">Close</button>
     </div>
+</dialog>
+
+<!-- GitLab Config Dialog -->
+<dialog id="gitlab-config-dialog">
+    <div class="dialog-header"><h3>GitLab Trigger Token</h3></div>
+    <form onsubmit="event.preventDefault(); saveGitLabConfig(this)">
+        <div class="dialog-body">
+            <div class="form-group"><label>Trigger Token</label><input type="password" name="trigger_token" required placeholder="glptt-xxxxx"></div>
+            <p class="text-muted">CI/CD Trigger Token from GitLab. Create one in Settings &gt; CI/CD &gt; Pipeline trigger tokens.</p>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeDialog('gitlab-config-dialog')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+    </form>
 </dialog>
 
 {{end}}

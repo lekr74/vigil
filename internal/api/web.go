@@ -782,11 +782,26 @@ func (s *Server) webSettings(w http.ResponseWriter, r *http.Request) {
 		services = []db.ServiceDefinition{}
 	}
 
+	// GitLab integration status
+	gitlabURL := ""
+	gitlabProject := ""
+	if s.Config != nil {
+		gitlabURL = s.Config.GitLab.URL
+		gitlabProject = s.Config.GitLab.ProjectID
+	}
+	triggerToken, _ := db.GetSetting(s.DB, "gitlab_trigger_token")
+	gitlabTriggerConfigured := triggerToken != ""
+	deployConfigured := gitlabURL != "" && gitlabProject != "" && gitlabTriggerConfigured
+
 	data := map[string]any{
-		"Channels": channels,
-		"Tokens":   tokens,
-		"Groups":   groups,
-		"Services": services,
+		"Channels":                channels,
+		"Tokens":                  tokens,
+		"Groups":                  groups,
+		"Services":                services,
+		"GitLabURL":               gitlabURL,
+		"GitLabProject":           gitlabProject,
+		"GitLabTriggerConfigured": gitlabTriggerConfigured,
+		"DeployConfigured":        deployConfigured,
 	}
 
 	renderTemplate(w, "settings.html", s.newPageData(r, "Settings", data))
