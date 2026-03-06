@@ -1,8 +1,13 @@
 ---
+title: Vigil
 hide:
   - navigation
   - toc
 ---
+
+<style>
+.md-typeset h1 { display: none; }
+</style>
 
 <div class="hero" markdown>
 
