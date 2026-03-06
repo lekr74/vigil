@@ -105,6 +105,7 @@ deploy-sentinels:
       " | while read host; do
         ssh-keyscan -H "$host" >> ~/.ssh/known_hosts 2>/dev/null
       done
+    - umask 0077
     - |
       # Generate Ansible inventory from SENTINEL_DATA
       python3 -c "
@@ -121,9 +122,9 @@ deploy-sentinels:
           }
       yaml.dump(inv, open('/tmp/sentinel-inventory.yml', 'w'), default_flow_style=False)
       "
-    - cat /tmp/sentinel-inventory.yml
     - export VIGIL_URL="${VIGIL_URL:-https://vigil.support123.fr}"
     - ansible-playbook -i /tmp/sentinel-inventory.yml deploy/playbook-sentinel.yml
+    - shred -u /tmp/sentinel-inventory.yml || rm -f /tmp/sentinel-inventory.yml
   needs:
     - build-sentinels
   rules:
