@@ -229,6 +229,16 @@
             org_id: 1
       notify: Restart vigil
 
+    - name: Configure GitLab integration
+      blockinfile:
+        path: /etc/vigil/config.yaml
+        marker: "# {mark} ANSIBLE MANAGED - GITLAB"
+        block: |
+          gitlab:
+            url: "https://git.support123.fr"
+            project_id: "lekr/vigil"
+      notify: Restart vigil
+
     - name: Install vigil systemd service
       copy:
         src: vigil.service

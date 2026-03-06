@@ -4,7 +4,11 @@
 {{with .Data}}
 <div class="page-header">
     <h1>Sentinels</h1>
-    <button class="btn btn-primary" onclick="openDialog('add-sentinel-dialog')">+ Add</button>
+    <div style="display:flex;gap:var(--sp-sm)">
+        {{if .DeployConfigured}}<button class="btn btn-secondary" onclick="deployAllSentinels()">Deploy All</button>{{end}}
+        <button class="btn btn-secondary" onclick="openDialog('gitlab-config-dialog')">GitLab</button>
+        <button class="btn btn-primary" onclick="openDialog('add-sentinel-dialog')">+ Add</button>
+    </div>
 </div>
 
 {{if .Sentinels}}
@@ -16,7 +20,8 @@
             <th>Name</th>
             <th>Location</th>
             <th>IP</th>
-            <th>Owner</th>
+            <th>SSH</th>
+            <th>Arch</th>
             <th>Last Seen</th>
             <th>Actions</th>
         </tr>
@@ -28,12 +33,14 @@
             <td><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></td>
             <td>{{if .Location}}{{.Location}}{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
             <td>{{if .IP}}<code>{{.IP}}</code>{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
-            <td>{{if .Username}}{{.Username}}{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
+            <td>{{if .SSHUser}}<code>{{.SSHUser}}</code>{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
+            <td><span class="badge badge-neutral">{{if .Arch}}{{.Arch}}{{else}}amd64{{end}}</span></td>
             <td>{{if .LastSeen}}{{.LastSeen.Format "2006-01-02 15:04"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
             <td>
                 <div class="actions">
+                    {{if $.DeployConfigured}}<button class="btn-icon-sm btn-icon-ok" title="Deploy" onclick="deploySentinel({{.ID}}, '{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}')">{{icon "vi-trigger"}}</button>{{end}}
                     <button class="btn-icon-sm" title="Exclusions" onclick="openExclusionsDialog({{.ID}}, '{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}')">{{icon "vi-status-down"}}</button>
-                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-sentinel-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', location: '{{.Location}}', ip: '{{.IP}}', enabled: {{.Enabled}}})">{{icon "vi-edit"}}</button>
+                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-sentinel-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', location: '{{.Location}}', ip: '{{.IP}}', ssh_user: '{{.SSHUser}}', arch: '{{.Arch}}', enabled: {{.Enabled}}})">{{icon "vi-edit"}}</button>
                     <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete sentinel {{.Name}}?', () => deleteSentinel({{.ID}}))">{{icon "vi-delete"}}</button>
                 </div>
             </td>
@@ -77,7 +84,12 @@ var _allChecks = [{{range .ActiveChecks}}{id:{{.ID}},host:"{{index $hm .HostID}}
             <div class="form-group"><label>Name</label><input type="text" name="name" required placeholder="e.g. sentinel-paris-01"></div>
             <div class="form-group"><label>Display Name</label><input type="text" name="display_name" placeholder="Paris DC Sentinel"></div>
             <div class="form-group"><label>Location</label><input type="text" name="location" placeholder="e.g. Paris DC1"></div>
-            <div class="form-group"><label>IP Address</label><input type="text" name="ip" placeholder="e.g. 10.0.1.42 (optional, for auto-registration)"></div>
+            <div class="form-group"><label>IP Address</label><input type="text" name="ip" placeholder="e.g. 10.0.1.42"></div>
+            <div class="form-group"><label>SSH User</label><input type="text" name="ssh_user" value="root" placeholder="root"></div>
+            <div class="form-group">
+                <label>Architecture</label>
+                <select name="arch"><option value="amd64">amd64</option><option value="arm64">arm64</option></select>
+            </div>
         </div>
         <div class="dialog-footer">
             <button type="button" class="btn btn-secondary" onclick="closeDialog('add-sentinel-dialog')">Cancel</button>
@@ -96,6 +108,11 @@ var _allChecks = [{{range .ActiveChecks}}{id:{{.ID}},host:"{{index $hm .HostID}}
             <div class="form-group"><label>Display Name</label><input type="text" name="display_name"></div>
             <div class="form-group"><label>Location</label><input type="text" name="location"></div>
             <div class="form-group"><label>IP Address</label><input type="text" name="ip"></div>
+            <div class="form-group"><label>SSH User</label><input type="text" name="ssh_user"></div>
+            <div class="form-group">
+                <label>Architecture</label>
+                <select name="arch"><option value="amd64">amd64</option><option value="arm64">arm64</option></select>
+            </div>
             <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="enabled" checked> Enabled</label>
         </div>
         <div class="dialog-footer">
@@ -122,6 +139,33 @@ var _allChecks = [{{range .ActiveChecks}}{id:{{.ID}},host:"{{index $hm .HostID}}
         <button class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('sentinel-token-value').textContent); showToast('Token copied!')">Copy Token</button>
         <button class="btn btn-secondary" onclick="closeDialog('sentinel-token-dialog'); location.reload()">Close</button>
     </div>
+</dialog>
+
+<!-- Deploy Result Dialog -->
+<dialog id="deploy-result-dialog">
+    <div class="dialog-header"><h3>Deployment Triggered</h3></div>
+    <div class="dialog-body">
+        <p>Pipeline <strong id="deploy-pipeline-id"></strong> triggered for <strong id="deploy-sentinel-count"></strong> sentinel(s).</p>
+        <p><a id="deploy-pipeline-url" href="#" target="_blank">View pipeline in GitLab</a></p>
+    </div>
+    <div class="dialog-footer">
+        <button class="btn btn-primary" onclick="closeDialog('deploy-result-dialog')">OK</button>
+    </div>
+</dialog>
+
+<!-- GitLab Config Dialog -->
+<dialog id="gitlab-config-dialog">
+    <div class="dialog-header"><h3>GitLab Deployment</h3></div>
+    <form onsubmit="event.preventDefault(); saveGitLabConfig(this)">
+        <div class="dialog-body">
+            <div class="form-group"><label>Trigger Token</label><input type="password" name="trigger_token" placeholder="glptt-xxxxx"></div>
+            <p class="text-muted">CI/CD Trigger Token from GitLab. Create one in Settings &gt; CI/CD &gt; Pipeline trigger tokens.</p>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeDialog('gitlab-config-dialog')">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+    </form>
 </dialog>
 
 {{end}}

@@ -7,11 +7,14 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/asrinfopro/vigil/internal/auth"
 	"github.com/asrinfopro/vigil/internal/crypto"
 	"github.com/asrinfopro/vigil/internal/db"
+	"github.com/asrinfopro/vigil/internal/gitlab"
+	"github.com/go-chi/chi/v5"
 )
 
 func (s *Server) ListSentinels(w http.ResponseWriter, r *http.Request) {
@@ -44,6 +47,12 @@ func (s *Server) CreateSentinel(w http.ResponseWriter, r *http.Request) {
 	sent.Username = username
 	sent.AuthToken = ""
 	sent.Enabled = true
+	if sent.SSHUser == "" {
+		sent.SSHUser = "root"
+	}
+	if sent.Arch == "" {
+		sent.Arch = "amd64"
+	}
 
 	if err := db.CreateSentinel(s.DB, &sent); err != nil {
 		if err.Error() == "conflict: sentinel name already exists" {
@@ -66,6 +75,13 @@ func (s *Server) CreateSentinel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Store encrypted deploy token for automated deployment
+	if s.Config != nil && s.Config.EncryptionKey != "" {
+		if encToken, err := crypto.Encrypt(token, s.Config.EncryptionKey); err == nil {
+			db.UpdateSentinelDeployToken(s.DB, sent.ID, encToken)
+		}
+	}
+
 	s.audit(r, "create_sentinel", sent.Name, fmt.Sprintf("id=%d", sent.ID))
 	s.audit(r, "create_api_token", tokenName, "auto-created for sentinel")
 	s.refreshMetrics()
@@ -82,6 +98,8 @@ func (s *Server) CreateSentinel(w http.ResponseWriter, r *http.Request) {
 		"display_name": sent.DisplayName,
 		"location":     sent.Location,
 		"ip":           sent.IP,
+		"ssh_user":     sent.SSHUser,
+		"arch":         sent.Arch,
 		"username":     sent.Username,
 		"enabled":      sent.Enabled,
 		"token":        token,
@@ -200,6 +218,132 @@ func (s *Server) DeleteSentinel(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, "delete_sentinel", sent.Name, fmt.Sprintf("id=%d", id))
 	s.refreshMetrics()
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// DeploySentinels triggers a GitLab CI pipeline to deploy sentinel(s).
+// POST /api/v1/sentinels/deploy — deploy all enabled sentinels
+// POST /api/v1/sentinels/{id}/deploy — deploy a single sentinel
+func (s *Server) DeploySentinels(w http.ResponseWriter, r *http.Request) {
+	if s.Config == nil || s.Config.GitLab.URL == "" {
+		writeError(w, http.StatusServiceUnavailable, "GitLab deployment not configured (set gitlab.url and gitlab.project_id in config)")
+		return
+	}
+
+	encKey := s.Config.EncryptionKey
+
+	// Get GitLab trigger token from settings
+	encTriggerToken, err := db.GetSetting(s.DB, "gitlab_trigger_token")
+	if err != nil || encTriggerToken == "" {
+		writeError(w, http.StatusServiceUnavailable, "GitLab trigger token not configured")
+		return
+	}
+	triggerToken, err := crypto.DecryptIfNeeded(encTriggerToken, encKey)
+	if err != nil {
+		slog.Error("failed to decrypt GitLab trigger token", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to decrypt trigger token")
+		return
+	}
+
+	// Single sentinel or all?
+	var sentinels []db.Sentinel
+	idStr := chi.URLParam(r, "id")
+	if idStr != "" {
+		id, err := strconv.ParseInt(idStr, 10, 64)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid id")
+			return
+		}
+		sent, err := db.GetSentinel(s.DB, id)
+		if err != nil {
+			slog.Error("failed to get sentinel for deploy", "error", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		if sent == nil {
+			writeError(w, http.StatusNotFound, "sentinel not found")
+			return
+		}
+		if sent.IP == "" || sent.DeployToken == "" {
+			writeError(w, http.StatusBadRequest, "sentinel missing IP or deploy token")
+			return
+		}
+		sentinels = []db.Sentinel{*sent}
+	} else {
+		var err error
+		sentinels, err = db.ListDeployableSentinels(s.DB)
+		if err != nil {
+			slog.Error("failed to list deployable sentinels", "error", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+	}
+
+	if len(sentinels) == 0 {
+		writeError(w, http.StatusBadRequest, "no deployable sentinels (need IP and deploy token)")
+		return
+	}
+
+	// Build SENTINEL_DATA JSON
+	type sentinelDeployData struct {
+		Name  string `json:"name"`
+		Host  string `json:"host"`
+		User  string `json:"user"`
+		Arch  string `json:"arch"`
+		Token string `json:"token"`
+	}
+	var deployData []sentinelDeployData
+	for _, sent := range sentinels {
+		rawToken, err := crypto.DecryptIfNeeded(sent.DeployToken, encKey)
+		if err != nil {
+			slog.Error("failed to decrypt deploy token", "sentinel", sent.Name, "error", err)
+			continue
+		}
+		user := sent.SSHUser
+		if user == "" {
+			user = "root"
+		}
+		arch := sent.Arch
+		if arch == "" {
+			arch = "amd64"
+		}
+		deployData = append(deployData, sentinelDeployData{
+			Name:  sent.Name,
+			Host:  sent.IP,
+			User:  user,
+			Arch:  arch,
+			Token: rawToken,
+		})
+	}
+
+	if len(deployData) == 0 {
+		writeError(w, http.StatusBadRequest, "no sentinels with valid deploy tokens")
+		return
+	}
+
+	dataJSON, _ := json.Marshal(deployData)
+
+	ref := s.Config.GitLab.Ref
+	if ref == "" {
+		ref = "main"
+	}
+	glClient := gitlab.New(s.Config.GitLab.URL, s.Config.GitLab.ProjectID, triggerToken)
+	pipeline, err := glClient.TriggerPipeline(ref, map[string]string{
+		"DEPLOY_SENTINELS": "true",
+		"SENTINEL_DATA":    string(dataJSON),
+	})
+	if err != nil {
+		slog.Error("failed to trigger GitLab pipeline", "error", err)
+		writeError(w, http.StatusBadGateway, "failed to trigger deployment pipeline: "+err.Error())
+		return
+	}
+
+	s.audit(r, "deploy_sentinels", "", fmt.Sprintf("pipeline_id=%d sentinels=%d", pipeline.ID, len(deployData)))
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"pipeline_id":  pipeline.ID,
+		"pipeline_url": pipeline.WebURL,
+		"sentinels":    len(deployData),
+	})
 }
 
 // ---------------------------------------------------------------------------

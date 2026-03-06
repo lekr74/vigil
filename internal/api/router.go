@@ -130,11 +130,17 @@ func registerProtectedRoutes(r chi.Router, s *Server) {
 			// Sentinels
 			r.Get("/sentinels", s.ListSentinels)
 			r.Post("/sentinels", s.CreateSentinel)
+			r.Post("/sentinels/deploy", s.DeploySentinels)
 			r.Put("/sentinels/{id}", s.UpdateSentinel)
 			r.Delete("/sentinels/{id}", s.DeleteSentinel)
+			r.Post("/sentinels/{id}/deploy", s.DeploySentinels)
 			r.Get("/sentinels/{id}/exclusions", s.ListSentinelExclusions)
 			r.Post("/sentinels/{id}/exclusions", s.CreateSentinelExclusion)
 			r.Delete("/sentinels/{id}/exclusions/{check_id}", s.DeleteSentinelExclusion)
+
+			// Settings
+			r.Get("/settings/{key}", s.GetSettingStatus)
+			r.Put("/settings/{key}", s.UpdateSetting)
 
 			// API tokens
 			r.Get("/tokens", s.ListMyTokens)

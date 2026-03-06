@@ -439,6 +439,8 @@ async function createSentinel(form) {
         display_name: form.display_name.value.trim(),
         location: form.location.value.trim(),
         ip: form.ip.value.trim(),
+        ssh_user: form.ssh_user.value.trim() || 'root',
+        arch: form.arch.value || 'amd64',
     };
     try {
         const data = await apiCall('POST', '/api/v1/sentinels', body);
@@ -467,6 +469,8 @@ async function updateSentinel(id, form) {
         display_name: form.display_name.value.trim(),
         location: form.location.value.trim(),
         ip: form.ip.value.trim(),
+        ssh_user: form.ssh_user.value.trim(),
+        arch: form.arch.value,
         enabled: form.enabled.checked,
     };
     try {
@@ -538,6 +542,52 @@ async function saveExclusions() {
 
         showToast('Exclusions saved');
         closeDialog('exclusions-dialog');
+    } catch (e) {
+        showToast(e.message, 'error');
+    } finally {
+        setLoading(btn, false);
+    }
+}
+
+// Sentinel Deploy
+async function deploySentinel(id, name) {
+    if (!confirm(`Deploy sentinel "${name}"? This will trigger a GitLab CI pipeline.`)) return;
+    try {
+        const data = await apiCall('POST', `/api/v1/sentinels/${id}/deploy`);
+        showDeployResult(data);
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function deployAllSentinels() {
+    if (!confirm('Deploy ALL enabled sentinels? This will trigger a GitLab CI pipeline.')) return;
+    try {
+        const data = await apiCall('POST', '/api/v1/sentinels/deploy');
+        showDeployResult(data);
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+function showDeployResult(data) {
+    document.getElementById('deploy-pipeline-id').textContent = '#' + data.pipeline_id;
+    document.getElementById('deploy-sentinel-count').textContent = data.sentinels;
+    document.getElementById('deploy-pipeline-url').href = data.pipeline_url;
+    document.getElementById('deploy-result-dialog').showModal();
+}
+
+// GitLab Config
+async function saveGitLabConfig(form) {
+    const btn = form.querySelector('[type="submit"]');
+    setLoading(btn, true);
+    try {
+        await apiCall('PUT', '/api/v1/settings/gitlab_trigger_token', {
+            value: form.trigger_token.value.trim()
+        });
+        showToast('GitLab trigger token saved');
+        closeDialog('gitlab-config-dialog');
+        setTimeout(() => location.reload(), 500);
     } catch (e) {
         showToast(e.message, 'error');
     } finally {

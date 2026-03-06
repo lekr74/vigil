@@ -413,6 +413,37 @@ func applyMigrations(db *sql.DB) {
 		db.Exec(`ALTER TABLE service_definitions ADD COLUMN public BOOLEAN NOT NULL DEFAULT false`)
 		slog.Info("migration: added public column to service_definitions")
 	}
+
+	// Add ssh_user column to sentinels
+	count = 0
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('sentinels') WHERE name = 'ssh_user'`).Scan(&count)
+	if count == 0 {
+		db.Exec(`ALTER TABLE sentinels ADD COLUMN ssh_user TEXT NOT NULL DEFAULT 'root'`)
+		slog.Info("migration: added ssh_user to sentinels")
+	}
+
+	// Add arch column to sentinels
+	count = 0
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('sentinels') WHERE name = 'arch'`).Scan(&count)
+	if count == 0 {
+		db.Exec(`ALTER TABLE sentinels ADD COLUMN arch TEXT NOT NULL DEFAULT 'amd64'`)
+		slog.Info("migration: added arch to sentinels")
+	}
+
+	// Add deploy_token column to sentinels (encrypted raw token for deployment)
+	count = 0
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('sentinels') WHERE name = 'deploy_token'`).Scan(&count)
+	if count == 0 {
+		db.Exec(`ALTER TABLE sentinels ADD COLUMN deploy_token TEXT NOT NULL DEFAULT ''`)
+		slog.Info("migration: added deploy_token to sentinels")
+	}
+
+	// Create settings table (key-value store for system config, values are encrypted)
+	db.Exec(`CREATE TABLE IF NOT EXISTS settings (
+		key   TEXT PRIMARY KEY,
+		value TEXT NOT NULL
+	)`)
+	slog.Info("migration: ensured settings table")
 }
 
 // OpenMemoryForTest opens an in-memory SQLite database and registers cleanup.

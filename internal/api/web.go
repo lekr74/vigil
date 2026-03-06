@@ -544,10 +544,14 @@ func (s *Server) webSentinels(w http.ResponseWriter, r *http.Request) {
 		hostMap[h.ID] = h.Hostname
 	}
 
+	triggerToken, _ := db.GetSetting(s.DB, "gitlab_trigger_token")
+	deployConfigured := s.Config != nil && s.Config.GitLab.URL != "" && triggerToken != ""
+
 	data := map[string]any{
-		"Sentinels":    sentinels,
-		"ActiveChecks": checks,
-		"HostMap":      hostMap,
+		"Sentinels":        sentinels,
+		"ActiveChecks":     checks,
+		"HostMap":          hostMap,
+		"DeployConfigured": deployConfigured,
 	}
 
 	renderTemplate(w, "sentinels.html", s.newPageData(r, "Sentinels", data))

@@ -6,7 +6,10 @@
   vars:
     sentinel_name: "{{ inventory_hostname }}"
     vigil_url: "{{ lookup('env', 'VIGIL_URL') | default('https://vigil.support123.fr', true) }}"
-    vigil_token: "{{ lookup('env', 'SENTINEL_TOKEN') }}"
+    # Per-host vars (from inventory): sentinel_token, sentinel_arch
+    # Fallback to env vars for backward compatibility
+    vigil_token: "{{ sentinel_token | default(lookup('env', 'SENTINEL_TOKEN')) }}"
+    sentinel_binary_arch: "{{ sentinel_arch | default('amd64') }}"
     poll_interval: "{{ lookup('env', 'SENTINEL_POLL_INTERVAL') | default('60', true) }}"
 
   tasks:
@@ -40,7 +43,7 @@
 
     - name: Install vigil-sentinel binary
       copy:
-        src: ../bin/vigil-sentinel
+        src: "../bin/vigil-sentinel-{{ sentinel_binary_arch }}"
         dest: /usr/local/bin/vigil-sentinel
         owner: root
         group: root

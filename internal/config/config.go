@@ -13,6 +13,7 @@ type Config struct {
 	Auth          AuthConfig         `yaml:"auth"`
 	Grafana       GrafanaConfig      `yaml:"grafana"`
 	Housekeeping  HousekeepingConfig `yaml:"housekeeping"`
+	GitLab        GitLabConfig       `yaml:"gitlab"`
 	EncryptionKey string             `yaml:"encryption_key"`
 }
 
@@ -51,6 +52,12 @@ type HousekeepingConfig struct {
 	PruneInterval      int `yaml:"prune_interval"`
 }
 
+type GitLabConfig struct {
+	URL       string `yaml:"url"`        // e.g. "https://git.support123.fr"
+	ProjectID string `yaml:"project_id"` // e.g. "lekr/vigil"
+	Ref       string `yaml:"ref"`        // branch to trigger, default "main"
+}
+
 func Load(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -69,6 +76,9 @@ func Load(path string) (*Config, error) {
 		Housekeeping: HousekeepingConfig{
 			AuditRetentionDays: 90,
 			PruneInterval:      3600,
+		},
+		GitLab: GitLabConfig{
+			Ref: "main",
 		},
 	}
 

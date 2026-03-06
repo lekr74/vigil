@@ -641,8 +641,8 @@ func GetFailingActiveChecks(db *sql.DB) ([]ActiveCheckLatest, error) {
 
 func CreateSentinel(db *sql.DB, s *Sentinel) error {
 	result, err := db.Exec(
-		"INSERT INTO sentinels (name, display_name, location, ip, auth_token, username, enabled) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		s.Name, s.DisplayName, s.Location, s.IP, s.AuthToken, s.Username, s.Enabled,
+		"INSERT INTO sentinels (name, display_name, location, ip, ssh_user, arch, deploy_token, auth_token, username, enabled) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		s.Name, s.DisplayName, s.Location, s.IP, s.SSHUser, s.Arch, s.DeployToken, s.AuthToken, s.Username, s.Enabled,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
@@ -654,11 +654,16 @@ func CreateSentinel(db *sql.DB, s *Sentinel) error {
 	return nil
 }
 
-func GetSentinel(db *sql.DB, id int64) (*Sentinel, error) {
+const sentinelCols = "id, name, display_name, location, ip, ssh_user, arch, deploy_token, auth_token, username, last_seen, enabled, created_at"
+
+func scanSentinel(row interface{ Scan(...any) error }) (*Sentinel, error) {
 	s := &Sentinel{}
-	err := db.QueryRow(
-		"SELECT id, name, display_name, location, ip, auth_token, username, last_seen, enabled, created_at FROM sentinels WHERE id = ?", id,
-	).Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.IP, &s.AuthToken, &s.Username, &s.LastSeen, &s.Enabled, &s.CreatedAt)
+	err := row.Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.IP, &s.SSHUser, &s.Arch, &s.DeployToken, &s.AuthToken, &s.Username, &s.LastSeen, &s.Enabled, &s.CreatedAt)
+	return s, err
+}
+
+func GetSentinel(db *sql.DB, id int64) (*Sentinel, error) {
+	s, err := scanSentinel(db.QueryRow("SELECT "+sentinelCols+" FROM sentinels WHERE id = ?", id))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -669,10 +674,7 @@ func GetSentinel(db *sql.DB, id int64) (*Sentinel, error) {
 }
 
 func GetSentinelByName(db *sql.DB, name string) (*Sentinel, error) {
-	s := &Sentinel{}
-	err := db.QueryRow(
-		"SELECT id, name, display_name, location, ip, auth_token, username, last_seen, enabled, created_at FROM sentinels WHERE name = ?", name,
-	).Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.IP, &s.AuthToken, &s.Username, &s.LastSeen, &s.Enabled, &s.CreatedAt)
+	s, err := scanSentinel(db.QueryRow("SELECT "+sentinelCols+" FROM sentinels WHERE name = ?", name))
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -683,7 +685,7 @@ func GetSentinelByName(db *sql.DB, name string) (*Sentinel, error) {
 }
 
 func ListSentinels(db *sql.DB) ([]Sentinel, error) {
-	rows, err := db.Query("SELECT id, name, display_name, location, ip, auth_token, username, last_seen, enabled, created_at FROM sentinels ORDER BY name")
+	rows, err := db.Query("SELECT " + sentinelCols + " FROM sentinels ORDER BY name")
 	if err != nil {
 		return nil, fmt.Errorf("db: list sentinels: %w", err)
 	}
@@ -691,19 +693,37 @@ func ListSentinels(db *sql.DB) ([]Sentinel, error) {
 
 	var sentinels []Sentinel
 	for rows.Next() {
-		var s Sentinel
-		if err := rows.Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.IP, &s.AuthToken, &s.Username, &s.LastSeen, &s.Enabled, &s.CreatedAt); err != nil {
+		s, err := scanSentinel(rows)
+		if err != nil {
 			return nil, fmt.Errorf("db: scan sentinel: %w", err)
 		}
-		sentinels = append(sentinels, s)
+		sentinels = append(sentinels, *s)
+	}
+	return sentinels, nil
+}
+
+func ListDeployableSentinels(db *sql.DB) ([]Sentinel, error) {
+	rows, err := db.Query("SELECT "+sentinelCols+" FROM sentinels WHERE enabled = true AND ip != '' AND deploy_token != '' ORDER BY name")
+	if err != nil {
+		return nil, fmt.Errorf("db: list deployable sentinels: %w", err)
+	}
+	defer rows.Close()
+
+	var sentinels []Sentinel
+	for rows.Next() {
+		s, err := scanSentinel(rows)
+		if err != nil {
+			return nil, fmt.Errorf("db: scan sentinel: %w", err)
+		}
+		sentinels = append(sentinels, *s)
 	}
 	return sentinels, nil
 }
 
 func UpdateSentinel(db *sql.DB, s *Sentinel) error {
 	result, err := db.Exec(
-		"UPDATE sentinels SET name = ?, display_name = ?, location = ?, ip = ?, enabled = ? WHERE id = ?",
-		s.Name, s.DisplayName, s.Location, s.IP, s.Enabled, s.ID,
+		"UPDATE sentinels SET name = ?, display_name = ?, location = ?, ip = ?, ssh_user = ?, arch = ?, enabled = ? WHERE id = ?",
+		s.Name, s.DisplayName, s.Location, s.IP, s.SSHUser, s.Arch, s.Enabled, s.ID,
 	)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint") {
@@ -714,6 +734,14 @@ func UpdateSentinel(db *sql.DB, s *Sentinel) error {
 	rows, _ := result.RowsAffected()
 	if rows == 0 {
 		return fmt.Errorf("not found")
+	}
+	return nil
+}
+
+func UpdateSentinelDeployToken(db *sql.DB, id int64, encryptedToken string) error {
+	_, err := db.Exec("UPDATE sentinels SET deploy_token = ? WHERE id = ?", encryptedToken, id)
+	if err != nil {
+		return fmt.Errorf("db: update sentinel deploy_token: %w", err)
 	}
 	return nil
 }
@@ -734,6 +762,30 @@ func UpdateSentinelLastSeen(db *sql.DB, id int64) error {
 	_, err := db.Exec("UPDATE sentinels SET last_seen = CURRENT_TIMESTAMP WHERE id = ?", id)
 	if err != nil {
 		return fmt.Errorf("db: update sentinel last_seen: %w", err)
+	}
+	return nil
+}
+
+// ============================================================
+// SETTINGS (key-value store)
+// ============================================================
+
+func GetSetting(db *sql.DB, key string) (string, error) {
+	var value string
+	err := db.QueryRow("SELECT value FROM settings WHERE key = ?", key).Scan(&value)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("db: get setting: %w", err)
+	}
+	return value, nil
+}
+
+func SetSetting(db *sql.DB, key, value string) error {
+	_, err := db.Exec("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value)
+	if err != nil {
+		return fmt.Errorf("db: set setting: %w", err)
 	}
 	return nil
 }

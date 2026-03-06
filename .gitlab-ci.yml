@@ -30,7 +30,6 @@ build:
       -X ${VERSION_PKG}.Commit=${CI_COMMIT_SHORT_SHA}
       -X ${VERSION_PKG}.Date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="${LDFLAGS}" -o bin/vigil ./cmd/vigil/
-    - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o bin/vigil-sentinel ./cmd/vigil-sentinel/
   artifacts:
     paths:
       - bin/
@@ -65,10 +64,25 @@ deploy:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
-# ── Deploy Sentinels (main only, manual) ──────────────
-# Requires CI/CD variables:
-#   SSH_PRIVATE_KEY, SENTINEL_HOSTS (comma-separated), SENTINEL_USER,
-#   SENTINEL_TOKEN, VIGIL_URL (optional, defaults to https://vigil.support123.fr)
+# ── Build Sentinel Binaries (amd64 + arm64) ───────────
+build-sentinels:
+  stage: build
+  image: golang:1.25
+  script:
+    - CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o bin/vigil-sentinel-amd64 ./cmd/vigil-sentinel/
+    - CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o bin/vigil-sentinel-arm64 ./cmd/vigil-sentinel/
+  artifacts:
+    paths:
+      - bin/vigil-sentinel-amd64
+      - bin/vigil-sentinel-arm64
+    expire_in: 1 hour
+  rules:
+    - if: $DEPLOY_SENTINELS == "true"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ── Deploy Sentinels ──────────────────────────────────
+# Triggered automatically via Vigil API (SENTINEL_DATA JSON variable)
+# or manually from GitLab UI.
 deploy-sentinels:
   stage: deploy
   image: $CI_DEPLOY_IMAGE
@@ -76,31 +90,44 @@ deploy-sentinels:
     - mkdir -p ~/.ssh
     - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
     - chmod 600 ~/.ssh/id_ed25519
-    - |
-      for host in $(echo "$SENTINEL_HOSTS" | tr ',' ' '); do
-        ssh-keyscan -H "$host" >> ~/.ssh/known_hosts 2>/dev/null
-      done
   script:
     - |
-      # Build dynamic inventory from SENTINEL_HOSTS
-      cat > /tmp/sentinel-inventory.yml <<EOF
-      all:
-        children:
-          sentinels:
-            hosts:
-      $(for host in $(echo "$SENTINEL_HOSTS" | tr ',' ' '); do
-        echo "          $host:"
-        echo "            ansible_host: $host"
-        echo "            ansible_user: ${SENTINEL_USER:-root}"
-        echo "            ansible_ssh_private_key_file: ~/.ssh/id_ed25519"
-      done)
-      EOF
-    - export SENTINEL_TOKEN="$SENTINEL_TOKEN"
+      if [ -z "$SENTINEL_DATA" ]; then
+        echo "ERROR: SENTINEL_DATA variable not set. Trigger via Vigil UI or set SENTINEL_DATA JSON."
+        exit 1
+      fi
+    - |
+      # Add sentinel hosts to known_hosts
+      echo "$SENTINEL_DATA" | python3 -c "
+      import json, sys
+      for s in json.load(sys.stdin):
+          print(s['host'])
+      " | while read host; do
+        ssh-keyscan -H "$host" >> ~/.ssh/known_hosts 2>/dev/null
+      done
+    - |
+      # Generate Ansible inventory from SENTINEL_DATA
+      python3 -c "
+      import json, os, yaml
+      data = json.loads(os.environ['SENTINEL_DATA'])
+      inv = {'all': {'children': {'sentinels': {'hosts': {}}}}}
+      for s in data:
+          inv['all']['children']['sentinels']['hosts'][s['name']] = {
+              'ansible_host': s['host'],
+              'ansible_user': s['user'],
+              'ansible_ssh_private_key_file': '~/.ssh/id_ed25519',
+              'sentinel_arch': s['arch'],
+              'sentinel_token': s['token'],
+          }
+      yaml.dump(inv, open('/tmp/sentinel-inventory.yml', 'w'), default_flow_style=False)
+      "
+    - cat /tmp/sentinel-inventory.yml
     - export VIGIL_URL="${VIGIL_URL:-https://vigil.support123.fr}"
     - ansible-playbook -i /tmp/sentinel-inventory.yml deploy/playbook-sentinel.yml
   needs:
-    - build
+    - build-sentinels
   rules:
+    - if: $DEPLOY_SENTINELS == "true"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: manual
 

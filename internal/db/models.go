@@ -80,6 +80,9 @@ type Sentinel struct {
 	DisplayName string     `json:"display_name,omitempty"`
 	Location    string     `json:"location,omitempty"`
 	IP          string     `json:"ip,omitempty"`
+	SSHUser     string     `json:"ssh_user,omitempty"`
+	Arch        string     `json:"arch,omitempty"`
+	DeployToken string     `json:"-"`
 	AuthToken   string     `json:"-"`
 	Username    string     `json:"username,omitempty"`
 	LastSeen    *time.Time `json:"last_seen,omitempty"`
