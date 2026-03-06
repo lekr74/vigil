@@ -80,6 +80,7 @@ func NewRouter(s *Server) http.Handler {
 		// Everything else requires authentication
 		r.Group(func(r chi.Router) {
 			r.Use(s.OIDCAuth.Middleware)
+			r.Use(auth.CSRFProtection(s.Config.Auth.OIDC.CookieSecret))
 			registerProtectedRoutes(r, s)
 		})
 	} else {

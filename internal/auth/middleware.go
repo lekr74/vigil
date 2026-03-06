@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
@@ -381,4 +382,42 @@ func randomHex(n int) (string, error) {
 func sha256Hex(s string) string {
 	h := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(h[:])
+}
+
+// GenerateCSRFToken creates a CSRF token from the session cookie value.
+func GenerateCSRFToken(sessionCookie, secret string) string {
+	key, _ := hex.DecodeString(secret)
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(sessionCookie))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// CSRFProtection validates the X-CSRF-Token header on mutating requests.
+// Bearer token requests are exempt (already authenticated per-request).
+func CSRFProtection(cookieSecret string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == "GET" || r.Method == "HEAD" || r.Method == "OPTIONS" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			// Exempt Bearer token requests
+			if strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+				next.ServeHTTP(w, r)
+				return
+			}
+			cookie, err := r.Cookie(sessionCookieName)
+			if err != nil || cookie.Value == "" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			expected := GenerateCSRFToken(cookie.Value, cookieSecret)
+			token := r.Header.Get("X-CSRF-Token")
+			if !hmac.Equal([]byte(token), []byte(expected)) {
+				http.Error(w, "CSRF token mismatch", http.StatusForbidden)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }

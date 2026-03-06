@@ -215,9 +215,20 @@ type pageData struct {
 	CurrentPath string
 	Config      interface{}
 	Data        interface{}
+	CSRFToken   string
 }
 
 func (s *Server) newPageData(r *http.Request, title string, data interface{}) pageData {
+	csrfToken := ""
+	if cookie, err := r.Cookie("vigil_session"); err == nil && cookie.Value != "" {
+		secret := ""
+		if s.Config != nil {
+			secret = s.Config.Auth.OIDC.CookieSecret
+		}
+		if secret != "" {
+			csrfToken = auth.GenerateCSRFToken(cookie.Value, secret)
+		}
+	}
 	return pageData{
 		Title:       title,
 		Username:    auth.Username(r.Context()),
@@ -226,6 +237,7 @@ func (s *Server) newPageData(r *http.Request, title string, data interface{}) pa
 		CurrentPath: r.URL.Path,
 		Config:      s.Config,
 		Data:        data,
+		CSRFToken:   csrfToken,
 	}
 }
 
