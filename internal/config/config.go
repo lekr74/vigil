@@ -68,7 +68,7 @@ func Load(path string) (*Config, error) {
 	cfg := &Config{
 		Server: ServerConfig{
 			Listen:        "0.0.0.0:8080",
-			MetricsListen: "0.0.0.0:9101",
+			MetricsListen: "127.0.0.1:9101",
 		},
 		Database: DatabaseConfig{
 			Path: "/var/lib/vigil/vigil.db",

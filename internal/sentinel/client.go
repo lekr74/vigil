@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"time"
 )
 
@@ -52,7 +53,11 @@ type ConfigResponse struct {
 
 // FetchConfig retrieves the sentinel configuration from the Vigil server.
 func (c *Client) FetchConfig(name string) (*ConfigResponse, error) {
-	req, err := http.NewRequest("GET", c.baseURL+"/api/v1/sentinel/config?name="+name, nil)
+	u, _ := url.Parse(c.baseURL + "/api/v1/sentinel/config")
+	q := u.Query()
+	q.Set("name", name)
+	u.RawQuery = q.Encode()
+	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("client: build request: %w", err)
 	}

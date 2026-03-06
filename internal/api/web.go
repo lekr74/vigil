@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -187,9 +188,14 @@ func renderTemplate(w http.ResponseWriter, name string, data any) {
 		http.Error(w, "Internal Server Error", 500)
 		return
 	}
-	if err := t.ExecuteTemplate(w, name, data); err != nil {
+	var buf bytes.Buffer
+	if err := t.ExecuteTemplate(&buf, name, data); err != nil {
 		slog.Error("web: template error", "template", name, "error", err)
+		http.Error(w, "Internal Server Error", 500)
+		return
 	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	buf.WriteTo(w)
 }
 
 // RegisterAdminWebRoutes registers web routes that require admin role.

@@ -87,7 +87,14 @@ func (p *HTTPPlugin) Execute(ctx context.Context, target string, rawConfig json.
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
 
+	forbiddenHeaders := map[string]bool{
+		"host": true, "authorization": true, "cookie": true,
+		"x-forwarded-for": true, "x-real-ip": true,
+	}
 	for k, v := range cfg.Headers {
+		if forbiddenHeaders[strings.ToLower(k)] {
+			continue
+		}
 		req.Header.Set(k, v)
 	}
 
@@ -99,6 +106,7 @@ func (p *HTTPPlugin) Execute(ctx context.Context, target string, rawConfig json.
 
 	client := &http.Client{
 		Transport: transport,
+		Timeout:   30 * time.Second,
 	}
 	if !cfg.FollowRedirects {
 		client.CheckRedirect = func(req *http.Request, via []*http.Request) error {

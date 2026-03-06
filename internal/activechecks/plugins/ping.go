@@ -23,6 +23,8 @@ func NewPingPlugin() *PingPlugin { return &PingPlugin{} }
 
 func (p *PingPlugin) Type() string { return "ping" }
 
+const maxPingCount = 100
+
 func (p *PingPlugin) Validate(config json.RawMessage) error {
 	if len(config) == 0 {
 		return nil
@@ -31,8 +33,8 @@ func (p *PingPlugin) Validate(config json.RawMessage) error {
 	if err := json.Unmarshal(config, &cfg); err != nil {
 		return fmt.Errorf("invalid Ping config: %w", err)
 	}
-	if cfg.Count < 0 {
-		return fmt.Errorf("count must be >= 0")
+	if cfg.Count < 0 || cfg.Count > maxPingCount {
+		return fmt.Errorf("count must be between 0 and %d", maxPingCount)
 	}
 	return nil
 }

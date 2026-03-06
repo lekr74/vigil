@@ -333,7 +333,7 @@ func (s *Server) DeploySentinels(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		slog.Error("failed to trigger GitLab pipeline", "error", err)
-		writeError(w, http.StatusBadGateway, "failed to trigger deployment pipeline: "+err.Error())
+		writeError(w, http.StatusBadGateway, "failed to trigger deployment pipeline")
 		return
 	}
 
