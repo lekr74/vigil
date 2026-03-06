@@ -4,3 +4,9 @@ all:
       ansible_host: "{{ lookup('env', 'DEPLOY_HOST') }}"
       ansible_user: "{{ lookup('env', 'DEPLOY_USER') }}"
       ansible_ssh_private_key_file: "~/.ssh/id_ed25519"
+  children:
+    sentinels:
+      hosts:
+        sentinel-fenrir:
+          ansible_host: 10.121.21.22
+          ansible_user: root

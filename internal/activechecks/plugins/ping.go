@@ -1,19 +1,20 @@
 package plugins
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/asrinfopro/vigil/internal/activechecks"
-	probing "github.com/prometheus-community/pro-bing"
 )
 
 type PingConfig struct {
-	Count      int  `json:"count"`
-	IntervalMs int  `json:"interval_ms"`
-	Privileged bool `json:"privileged"`
+	Count int `json:"count"`
 }
 
 type PingPlugin struct{}
@@ -33,14 +34,11 @@ func (p *PingPlugin) Validate(config json.RawMessage) error {
 	if cfg.Count < 0 {
 		return fmt.Errorf("count must be >= 0")
 	}
-	if cfg.IntervalMs < 0 {
-		return fmt.Errorf("interval_ms must be >= 0")
-	}
 	return nil
 }
 
 func (p *PingPlugin) DefaultConfig() json.RawMessage {
-	return json.RawMessage(`{"count":4,"interval_ms":500,"privileged":false}`)
+	return json.RawMessage(`{"count":4}`)
 }
 
 func (p *PingPlugin) Execute(ctx context.Context, target string, rawConfig json.RawMessage) (*activechecks.CheckResult, error) {
@@ -53,57 +51,74 @@ func (p *PingPlugin) Execute(ctx context.Context, target string, rawConfig json.
 	if cfg.Count <= 0 {
 		cfg.Count = 4
 	}
-	if cfg.IntervalMs <= 0 {
-		cfg.IntervalMs = 500
-	}
 
 	result := &activechecks.CheckResult{
 		Timestamp: time.Now(),
 		Details:   make(map[string]any),
 	}
 
-	pinger, err := probing.NewPinger(target)
-	if err != nil {
-		result.Status = activechecks.StatusDown
-		result.Message = fmt.Sprintf("Failed to create pinger: %v", err)
-		result.Error = err
-		return result, nil
-	}
+	// fping -C <count> -q -p 200 <target>
+	// Output on stderr: "target : rtt1 rtt2 rtt3" (- for lost packets)
+	args := []string{"-C", strconv.Itoa(cfg.Count), "-q", "-p", "200", target}
+	cmd := exec.CommandContext(ctx, "fping", args...)
 
-	pinger.Count = cfg.Count
-	pinger.Interval = time.Duration(cfg.IntervalMs) * time.Millisecond
-	pinger.SetPrivileged(cfg.Privileged)
-
-	// Set timeout from context
-	if deadline, ok := ctx.Deadline(); ok {
-		pinger.Timeout = time.Until(deadline)
-	} else {
-		pinger.Timeout = 10 * time.Second
-	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 
 	start := time.Now()
-	err = pinger.RunWithContext(ctx)
-	latency := time.Since(start)
+	err := cmd.Run()
+	totalDuration := time.Since(start)
 
-	stats := pinger.Statistics()
+	// Parse fping output (always on stderr)
+	output := strings.TrimSpace(stderr.String())
 
-	result.Latency = stats.AvgRtt
+	// fping exits non-zero if host is unreachable, but we parse output regardless
+	sent, recv, totalRtt := 0, 0, 0.0
+	if output != "" {
+		// Format: "target : rtt1 rtt2 rtt3" or "target : - - -"
+		parts := strings.SplitN(output, ":", 2)
+		if len(parts) == 2 {
+			fields := strings.Fields(strings.TrimSpace(parts[1]))
+			for _, f := range fields {
+				sent++
+				if f != "-" {
+					if rtt, err := strconv.ParseFloat(f, 64); err == nil {
+						recv++
+						totalRtt += rtt
+					}
+				}
+			}
+		}
+	}
 
-	packetLoss := stats.PacketLoss
-	avgLatency := int(stats.AvgRtt.Milliseconds())
+	var packetLoss float64
+	var avgLatency int
+	if sent > 0 {
+		packetLoss = float64(sent-recv) / float64(sent) * 100
+	} else {
+		packetLoss = 100
+	}
+	if recv > 0 {
+		avgMs := totalRtt / float64(recv)
+		avgLatency = int(avgMs)
+		result.Latency = time.Duration(avgMs*1000) * time.Microsecond
+	}
 
 	result.Details["PacketLoss"] = packetLoss
 	result.Details["Latency"] = avgLatency
 	result.Details["ResponseTime"] = avgLatency
-	result.Details["TotalDuration"] = int(latency.Milliseconds())
-	result.Details["PacketsSent"] = stats.PacketsSent
-	result.Details["PacketsRecv"] = stats.PacketsRecv
+	result.Details["TotalDuration"] = int(totalDuration.Milliseconds())
+	result.Details["PacketsSent"] = sent
+	result.Details["PacketsRecv"] = recv
 
+	// If fping binary not found, report clearly
 	if err != nil {
-		result.Status = activechecks.StatusDown
-		result.Message = fmt.Sprintf("Ping failed: %v", err)
-		result.Error = err
-		return result, nil
+		if execErr, ok := err.(*exec.Error); ok {
+			result.Status = activechecks.StatusDown
+			result.Message = fmt.Sprintf("fping not found: %v", execErr)
+			result.Error = err
+			return result, nil
+		}
 	}
 
 	// Determine status based on packet loss
@@ -116,7 +131,7 @@ func (p *PingPlugin) Execute(ctx context.Context, target string, rawConfig json.
 		result.Message = fmt.Sprintf("%.0f%% packet loss to %s (avg %dms)", packetLoss, target, avgLatency)
 	default:
 		result.Status = activechecks.StatusUp
-		result.Message = fmt.Sprintf("Ping %s: %d packets, 0%% loss, avg %dms", target, stats.PacketsSent, avgLatency)
+		result.Message = fmt.Sprintf("Ping %s: %d packets, 0%% loss, avg %dms", target, sent, avgLatency)
 	}
 
 	return result, nil

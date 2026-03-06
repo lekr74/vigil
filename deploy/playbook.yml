@@ -141,6 +141,11 @@
       meta: flush_handlers
 
     # ── Vigil ────────────────────────────────────────────
+    - name: Install fping (required for ping checks)
+      apt:
+        name: fping
+        state: present
+
     - name: Install vigil binary
       copy:
         src: ../bin/vigil

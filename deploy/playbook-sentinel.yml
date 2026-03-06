@@ -10,6 +10,19 @@
     poll_interval: "{{ lookup('env', 'SENTINEL_POLL_INTERVAL') | default('60', true) }}"
 
   tasks:
+    - name: Install fping
+      apt:
+        name: fping
+        state: present
+        update_cache: true
+      when: ansible_os_family == "Debian"
+
+    - name: Install fping (RHEL)
+      yum:
+        name: fping
+        state: present
+      when: ansible_os_family == "RedHat"
+
     - name: Create vigil-sentinel system user
       user:
         name: vigil-sentinel
