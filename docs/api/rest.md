@@ -448,7 +448,9 @@ Currently failing active checks only.
   "name": "sentinel-eu-west",
   "display_name": "EU West Sentinel",
   "location": "eu-west-1",
-  "ip": "203.0.113.10"
+  "ip": "203.0.113.10",
+  "ssh_user": "root",
+  "arch": "amd64"
 }
 ```
 
@@ -457,9 +459,11 @@ Currently failing active checks only.
 | `name` | string | yes | Unique identifier |
 | `display_name` | string | no | Human-friendly name |
 | `location` | string | no | Geographic or logical location |
-| `ip` | string | no | IP address for push-registration |
+| `ip` | string | no | IP address for SSH deployment and push-registration |
+| `ssh_user` | string | no | SSH user for deployment (default: `root`) |
+| `arch` | string | no | CPU architecture: `amd64` or `arm64` (default: `amd64`) |
 
-A dedicated API token (`sentinel:<name>`) is automatically created.
+A dedicated API token (`sentinel:<name>`) is automatically created. The token is also encrypted and stored for automated deployment.
 
 **Response** `201 Created` — includes `token` (only visible on creation):
 
@@ -509,6 +513,71 @@ Exclude a check from this sentinel.
 Remove an exclusion.
 
 **Response** `204 No Content`
+
+### `POST /sentinels/deploy`
+
+Deploy all enabled sentinels that have an IP and deploy token configured. Triggers a GitLab CI pipeline.
+
+**Response** `200 OK`
+
+```json
+{
+  "pipeline_id": 42,
+  "pipeline_url": "https://gitlab.example.com/group/vigil/-/pipelines/42",
+  "sentinels": 3
+}
+```
+
+**Errors**: `400` if no trigger token or GitLab not configured. `404` if no deployable sentinels found.
+
+### `POST /sentinels/{id}/deploy`
+
+Deploy a single sentinel. Same response format as above.
+
+---
+
+## Settings
+
+System-level settings stored in the database (encrypted).
+
+### `GET /settings/{key}`
+
+Check if a setting is configured (never returns the actual value).
+
+**Response** `200 OK`
+
+```json
+{
+  "key": "gitlab_trigger_token",
+  "configured": true
+}
+```
+
+### `PUT /settings/{key}`
+
+Set a system setting. The value is encrypted at rest using the `encryption_key`.
+
+**Request**
+
+```json
+{
+  "value": "glptt-xxxxx"
+}
+```
+
+**Response** `200 OK`
+
+```json
+{ "status": "ok" }
+```
+
+Currently supported keys:
+
+| Key | Description |
+|-----|-------------|
+| `gitlab_trigger_token` | GitLab CI/CD trigger token for automated sentinel deployment |
+
+---
 
 ### Sentinel Internal API
 

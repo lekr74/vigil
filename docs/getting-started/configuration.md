@@ -27,6 +27,10 @@ grafana:
   base_url: "https://grafana.example.com"
   org_id: 1
 
+gitlab:
+  url: "https://gitlab.example.com"
+  project_id: "group/vigil"
+
 housekeeping:
   prune_interval: 3600
   audit_retention_days: 90
@@ -97,6 +101,20 @@ Optional Grafana integration — embeds dashboard panels in the Web UI.
 | `org_id` | `1` | Grafana organization ID |
 | `dashboard_uid` | — | Dashboard UID for active checks panels |
 | `public_dashboard_url` | — | Public dashboard URL (alternative to base_url) |
+
+### `gitlab`
+
+Optional GitLab CI/CD integration — enables automated sentinel deployment from the Web UI.
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `url` | — | GitLab instance URL (e.g. `https://gitlab.example.com`) |
+| `project_id` | — | Project path (e.g. `group/vigil`) or numeric ID |
+| `ref` | `main` | Git ref for triggered pipelines |
+
+The **trigger token** is stored securely in the database (encrypted with `encryption_key`) and configured via **Settings > Integrations** in the Web UI.
+
+See [Sentinels — Automated Deployment](../sentinels/overview.md#automated-deployment) for the full setup guide.
 
 ### `housekeeping`
 

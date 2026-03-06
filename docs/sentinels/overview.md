@@ -143,6 +143,74 @@ curl -X DELETE -H "Authorization: Bearer $TOKEN" \
 - Check results from sentinels appear alongside server results in the active check detail view, labeled with the sentinel name
 - The `last_seen` timestamp helps detect unresponsive sentinels
 
-## Deployment with Ansible
+## Automated Deployment
 
-An Ansible playbook is provided at `deploy/playbook-sentinel.yml` for automated deployment to remote hosts. See [Deployment](../deployment.md) for details.
+Vigil integrates with GitLab CI/CD to fully automate sentinel deployment. The workflow:
+
+1. Add a sentinel in the Web UI with its IP, SSH user, and architecture
+2. Click **Deploy** — Vigil triggers a GitLab CI pipeline
+3. The pipeline compiles the sentinel binary (amd64 + arm64), generates an Ansible inventory, and deploys via SSH
+
+### Prerequisites
+
+- A Linux machine reachable via SSH (e.g. connected to your ZeroTier network)
+- The CI/CD SSH public key authorized on the target machine
+- GitLab CI/CD configured with a **Trigger Token** (see below)
+
+### Setup
+
+#### 1. Configure GitLab in Vigil
+
+In your `config.yaml`:
+
+```yaml
+gitlab:
+  url: "https://gitlab.example.com"
+  project_id: "group/vigil"  # or numeric ID
+```
+
+Then go to **Settings > Integrations** in the Web UI and configure the **Trigger Token**.
+
+!!! tip "Creating a GitLab Trigger Token"
+    In your GitLab project, go to **Settings > CI/CD > Pipeline trigger tokens > Add new token**. This token can only trigger pipelines — it has no access to code or project settings.
+
+#### 2. Create the sentinel
+
+In **Sentinels > + Add**, fill in:
+
+| Field | Description |
+|-------|-------------|
+| Name | Unique identifier (e.g. `sentinel-paris`) |
+| Display Name | Human-friendly name |
+| Location | Geographic or logical location |
+| IP Address | SSH-reachable IP (e.g. ZeroTier IP) |
+| SSH User | User for SSH deployment (default: `root`) |
+| Architecture | `amd64` or `arm64` |
+
+A dedicated API token is automatically created and encrypted for deployment.
+
+#### 3. Deploy
+
+- **Single sentinel** — Click the deploy button (⚡) next to the sentinel
+- **All sentinels** — Click **Deploy All** in the page header
+
+Vigil triggers a GitLab pipeline that:
+
+1. Compiles `vigil-sentinel` for both amd64 and arm64
+2. Generates a dynamic Ansible inventory from sentinel data
+3. Runs the Ansible playbook to install the binary, config, and systemd service
+
+The pipeline URL is shown in a dialog so you can monitor progress.
+
+### Manual Ansible deployment
+
+If you prefer manual deployment, an Ansible playbook is provided at `deploy/playbook-sentinel.yml`. See [Deployment](../deployment.md) for details.
+
+Variables per host:
+
+| Variable | Description |
+|----------|-------------|
+| `sentinel_token` | API token for the sentinel |
+| `sentinel_arch` | Architecture: `amd64` or `arm64` |
+| `ansible_host` | SSH-reachable IP |
+| `ansible_user` | SSH user |

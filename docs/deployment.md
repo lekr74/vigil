@@ -5,21 +5,25 @@ Vigil se déploie automatiquement sur la VM cible à chaque merge sur `main`, vi
 ## Pipeline
 
 ```
-push/MR (toute branche)          merge sur main
-       │                                │
-   ┌───▼───┐   ┌───────┐        ┌──────▼──────┐   ┌───────┐
-   │ test  │──▶│ build │        │   deploy    │   │ pages │
-   │ go    │   │ go    │        │  ansible    │   │ mkdocs│
-   └───────┘   └───┬───┘        └─────────────┘   └───────┘
-                   │                    ▲
-                   │  artifacts: bin/   │
-                   └────────────────────┘
+push/MR (toute branche)          merge sur main                   Trigger depuis Vigil UI
+       │                                │                                │
+   ┌───▼───┐   ┌───────┐        ┌──────▼──────┐   ┌───────┐    ┌───────▼────────┐
+   │ test  │──▶│ build │        │   deploy    │   │ pages │    │ build-sentinels│
+   │ go    │   │ go    │        │  ansible    │   │ mkdocs│    │ amd64 + arm64  │
+   └───────┘   └───┬───┘        └─────────────┘   └───────┘    └───────┬────────┘
+                   │                    ▲                               │
+                   │  artifacts: bin/   │                       ┌───────▼────────┐
+                   └────────────────────┘                       │deploy-sentinels│
+                                                                │  ansible       │
+                                                                └────────────────┘
 ```
 
 - **test** — `go test ./...` (toutes les branches)
-- **build** — compile les binaires statiques (toutes les branches)
+- **build** — compile le binaire `vigil` (toutes les branches)
 - **deploy** — provisionne la VM et déploie le binaire via Ansible (main uniquement)
 - **pages** — publie la documentation mkdocs (main uniquement)
+- **build-sentinels** — compile `vigil-sentinel` pour amd64 et arm64 (main ou trigger)
+- **deploy-sentinels** — déploie les sentinelles via Ansible (trigger depuis Vigil ou manuel)
 
 ## Variables CI/CD à configurer
 
@@ -87,3 +91,56 @@ Après avoir configuré les variables CI/CD :
 systemctl status vigil
 journalctl -u vigil -f
 ```
+
+---
+
+## Déploiement des sentinelles
+
+Les sentinelles sont des agents distribués qui exécutent les active checks depuis des emplacements distants. Leur déploiement peut être entièrement automatisé depuis l'UI de Vigil.
+
+### Flux automatisé (recommandé)
+
+1. Configurez `gitlab.url` et `gitlab.project_id` dans `config.yaml`
+2. Dans **Settings > Integrations**, configurez le **GitLab Trigger Token**
+3. Dans **Sentinels > + Add**, créez la sentinelle avec son IP, user SSH et architecture
+4. Cliquez **Deploy** — Vigil déclenche le pipeline GitLab
+
+Le pipeline :
+
+1. Compile `vigil-sentinel` pour amd64 et arm64
+2. Génère un inventaire Ansible dynamique depuis les données JSON
+3. Déploie via SSH : binaire, config, service systemd
+
+!!! info "Prérequis"
+    La machine cible doit être accessible en SSH via la même clé que `SSH_PRIVATE_KEY`. Connectez-la à votre réseau (ex: ZeroTier) et autorisez la clé publique.
+
+### Flux manuel
+
+```bash
+ansible-playbook -i deploy/inventory.yml deploy/playbook-sentinel.yml
+```
+
+L'inventaire doit définir les variables per-host :
+
+```yaml
+all:
+  children:
+    sentinels:
+      hosts:
+        sentinel-paris:
+          ansible_host: 10.0.1.42
+          ansible_user: root
+          sentinel_arch: amd64
+          sentinel_token: "vigil_xxx..."
+```
+
+### Ce que fait le playbook sentinel
+
+Le fichier `deploy/playbook-sentinel.yml` :
+
+1. Installe `fping` (nécessaire pour les checks ping)
+2. Crée l'utilisateur système `vigil-sentinel`
+3. Crée le répertoire `/etc/vigil`
+4. Copie le binaire `vigil-sentinel` (architecture appropriée : amd64 ou arm64)
+5. Génère `/etc/vigil/sentinel.yaml` avec l'URL Vigil et le token
+6. Installe et active le service systemd `vigil-sentinel`

@@ -2,7 +2,8 @@
 
 ## Prerequisites
 
-- **Go 1.22+** (for building from source)
+- **Go 1.25+** (for building from source)
+- **fping** — required for the Ping active check plugin (`apt install fping` or `yum install fping`)
 - No external database required — Vigil uses embedded SQLite
 
 ## Build from Source

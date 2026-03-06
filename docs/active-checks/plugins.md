@@ -141,14 +141,14 @@ SMTP with send data:
 
 ## Ping
 
-Sends ICMP echo requests and measures packet loss and latency.
+Sends ICMP echo requests using `fping` and measures packet loss and latency.
 
 **Plugin type**: `ping`
 
 **Target**: Hostname or IP address (e.g. `10.0.0.1` or `server.example.com`).
 
-!!! note
-    On Linux, unprivileged mode uses UDP-based pings. Set `privileged: true` for raw ICMP sockets (requires `CAP_NET_RAW` or running as root).
+!!! warning "Dependency"
+    The ping plugin requires `fping` to be installed on the system. Install it with `apt install fping` (Debian/Ubuntu) or `yum install fping` (RHEL/CentOS). The Ansible deployment playbooks install it automatically.
 
 ### Configuration
 
@@ -156,7 +156,6 @@ Sends ICMP echo requests and measures packet loss and latency.
 |-------|------|---------|-------------|
 | `count` | int | `4` | Number of ping packets to send |
 | `interval_ms` | int | `500` | Interval between packets in milliseconds |
-| `privileged` | bool | `false` | Use raw ICMP sockets (requires privileges) |
 
 ### Default Status Logic
 

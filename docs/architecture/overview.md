@@ -29,12 +29,16 @@
 
 | Layer | Technology |
 |-------|-----------|
-| Language | Go 1.22+ |
+| Language | Go 1.25+ |
 | Router | chi v5 |
 | Database | SQLite via `modernc.org/sqlite` (pure Go, no CGO) |
-| Frontend | Pico CSS v2 (dark theme), vanilla JavaScript |
+| Frontend | Custom dark theme, vanilla JavaScript |
 | Metrics | `prometheus/client_golang` |
-| Auth | Forward-auth headers (Authentik/Authelia) |
+| Auth | OIDC (Authentik, Authelia, Keycloak) + API tokens |
+| Ping | `fping` (external binary, must be installed) |
+| Conditions | `expr-lang/expr` for check condition expressions |
+| Notifications | `containrrr/shoutrrr` (Telegram, Discord, Slack, Email, Teams) |
+| Deployment | GitLab CI/CD + Ansible |
 
 ## Data Model
 
@@ -56,7 +60,8 @@
 
 ### Infrastructure
 
-- **Sentinel** — remote agent with auth token, tracks last-seen
+- **Sentinel** — remote agent with auth token, SSH info, and deploy token for automated deployment
+- **Setting** — encrypted key-value store for system settings (e.g. GitLab trigger token)
 - **DiscoveredHost** — untracked host found by a provider
 - **AuditLog** — who did what and when
 

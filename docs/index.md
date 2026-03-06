@@ -25,7 +25,9 @@ Key concepts:
 - **Sentinel agents** for distributed active checks from multiple locations
 - **Active check plugins** — built-in HTTP, TCP, Ping, DNS, and TLS checks with condition expressions
 - **Notification channels** — Telegram, Discord, Slack, Email, Teams, or any webhook with per-host assignment
-- Encryption at rest for sensitive data (notification URLs, configs)
+- **Automated deployment** — one-click sentinel deployment via GitLab CI/CD integration
+- **Settings page** — manage integrations, notification channels, API tokens, and status page visibility
+- Encryption at rest for sensitive data (notification URLs, configs, tokens)
 - Automatic housekeeping (audit log pruning, stale discovery cleanup, result retention)
 
 ## Quick Start
