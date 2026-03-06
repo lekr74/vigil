@@ -37,9 +37,9 @@
             <td>{{if .LastSeen}}{{.LastSeen.Format "2006-01-02 15:04"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
             <td>
                 <div class="actions">
-                    {{if $.DeployConfigured}}<button class="btn-icon-sm btn-icon-ok" title="Deploy" onclick="deploySentinel({{.ID}}, '{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}')">{{icon "vi-trigger"}}</button>{{end}}
+                    {{if $.Data.DeployConfigured}}<button class="btn-icon-sm btn-icon-ok" title="Deploy" onclick="deploySentinel({{.ID}}, '{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}')">{{icon "vi-trigger"}}</button>{{end}}
                     <button class="btn-icon-sm" title="Exclusions" onclick="openExclusionsDialog({{.ID}}, '{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}')">{{icon "vi-status-down"}}</button>
-                    <button class="btn-icon-sm" title="Edit" onclick="openEditDialog('edit-sentinel-dialog', {id: {{.ID}}, name: '{{.Name}}', display_name: '{{.DisplayName}}', location: '{{.Location}}', ip: '{{.IP}}', ssh_user: '{{.SSHUser}}', arch: '{{.Arch}}', enabled: {{.Enabled}}})">{{icon "vi-edit"}}</button>
+                    <button class="btn-icon-sm" title="Edit" onclick='openEditDialog("edit-sentinel-dialog", {{json .}})'>{{icon "vi-edit"}}</button>
                     <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete sentinel {{.Name}}?', () => deleteSentinel({{.ID}}))">{{icon "vi-delete"}}</button>
                 </div>
             </td>
