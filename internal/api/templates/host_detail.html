@@ -11,7 +11,7 @@
         <h1>{{.Host.Hostname}}</h1>
         <p class="page-subtitle">{{.Host.DisplayName}} — {{.Host.Description}}</p>
     </div>
-    <button class="btn btn-secondary" onclick="openEditDialog('edit-host-dialog', {hostname: '{{.Host.Hostname}}', display_name: '{{.Host.DisplayName}}', description: '{{.Host.Description}}', tags: '{{.Host.Tags}}', group_id: '{{if .Host.GroupID}}{{deref .Host.GroupID}}{{end}}'})">Edit Host</button>
+    <button class="btn btn-secondary" data-edit="{{json .Host}}" onclick="handleEdit(this, 'edit-host-dialog')">Edit Host</button>
 </div>
 
 <!-- Tabs -->
@@ -59,7 +59,7 @@
                 {{range .Aliases}}
                 <li>
                     <span>{{.Alias}} <span class="alias-source">({{.Source}})</span></span>
-                    <button class="btn btn-danger btn-sm" onclick="confirmAction('Delete alias {{.Alias}}?', () => deleteAlias({{.HostID}}, {{.ID}}))">{{icon "vi-dismiss"}}</button>
+                    <button class="btn btn-danger btn-sm" data-name="{{.Alias}}" onclick="confirmAction('Delete alias ' + this.dataset.name + '?', () => deleteAlias({{.HostID}}, {{.ID}}))">{{icon "vi-dismiss"}}</button>
                 </li>
                 {{end}}
             </ul>
@@ -254,7 +254,7 @@
     <div class="danger-zone">
         <h3>Danger Zone</h3>
         <p>Deleting this host will remove all its aliases, expectations, and check data. This action cannot be undone.</p>
-        <button class="btn btn-danger" onclick="confirmAction('Delete host {{.Host.Hostname}}? This cannot be undone.', () => deleteHost({{.Host.ID}}))">Delete Host</button>
+        <button class="btn btn-danger" data-name="{{.Host.Hostname}}" onclick="confirmAction('Delete host ' + this.dataset.name + '? This cannot be undone.', () => deleteHost({{.Host.ID}}))">Delete Host</button>
     </div>
 </div>
 

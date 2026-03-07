@@ -3,6 +3,7 @@ package api
 import (
 	"database/sql"
 	"net/http"
+	"time"
 
 	"github.com/asrinfopro/vigil/internal/auth"
 	"github.com/asrinfopro/vigil/internal/checker"
@@ -11,6 +12,7 @@ import (
 	"github.com/asrinfopro/vigil/internal/notifications"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"golang.org/x/time/rate"
 )
 
 type Server struct {
@@ -22,10 +24,48 @@ type Server struct {
 	Notifier *notifications.Notifier
 }
 
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		w.Header().Set("Content-Security-Policy",
+			"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; frame-src 'self'")
+		if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		w.Header().Del("Server")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func rateLimited(limiter *rate.Limiter, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !limiter.Allow() {
+			http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
+			return
+		}
+		next(w, r)
+	}
+}
+
 func NewRouter(s *Server) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
+	r.Use(securityHeaders)
+
+	// Body size limit (10 MB)
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r.Body = http.MaxBytesReader(w, r.Body, 10*1024*1024)
+			next.ServeHTTP(w, r)
+		})
+	})
+
+	// Global throttle
+	r.Use(middleware.ThrottleBacklog(100, 200, 5*time.Second))
 
 	// Static files: always public
 	r.Handle("/static/*", http.FileServer(http.FS(staticFS)))
@@ -40,6 +80,7 @@ func NewRouter(s *Server) http.Handler {
 		// Everything else requires authentication
 		r.Group(func(r chi.Router) {
 			r.Use(s.OIDCAuth.Middleware)
+			r.Use(auth.CSRFProtection(s.Config.Auth.OIDC.CookieSecret))
 			registerProtectedRoutes(r, s)
 		})
 	} else {
@@ -52,6 +93,8 @@ func NewRouter(s *Server) http.Handler {
 
 	return r
 }
+
+var triggerLimiter = rate.NewLimiter(1, 5) // 1 req/s burst 5
 
 func registerProtectedRoutes(r chi.Router, s *Server) {
 	// Routes accessible to ALL authenticated users (admin + viewer)
@@ -111,7 +154,7 @@ func registerProtectedRoutes(r chi.Router, s *Server) {
 			// Checks (passive)
 			r.Get("/checks/latest", s.GetChecksLatest)
 			r.Get("/checks/gaps", s.GetChecksGaps)
-			r.Post("/checks/trigger", s.TriggerChecks)
+			r.Post("/checks/trigger", rateLimited(triggerLimiter, s.TriggerChecks))
 
 			// Active checks (status)
 			r.Get("/active/latest", s.GetActiveLatest)
@@ -125,7 +168,7 @@ func registerProtectedRoutes(r chi.Router, s *Server) {
 			r.Put("/active-checks/{id}", s.UpdateActiveCheck)
 			r.Delete("/active-checks/{id}", s.DeleteActiveCheck)
 			r.Get("/active-checks/{id}/results", s.ListActiveCheckResults)
-			r.Post("/active-checks/{id}/trigger", s.TriggerActiveCheck)
+			r.Post("/active-checks/{id}/trigger", rateLimited(triggerLimiter, s.TriggerActiveCheck))
 
 			// Sentinels
 			r.Get("/sentinels", s.ListSentinels)

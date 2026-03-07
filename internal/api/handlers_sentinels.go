@@ -333,7 +333,7 @@ func (s *Server) DeploySentinels(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		slog.Error("failed to trigger GitLab pipeline", "error", err)
-		writeError(w, http.StatusBadGateway, "failed to trigger deployment pipeline: "+err.Error())
+		writeError(w, http.StatusBadGateway, "failed to trigger deployment pipeline")
 		return
 	}
 
@@ -450,6 +450,10 @@ func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "sentinel does not belong to this user")
 		return
 	}
+	if !sent.Enabled {
+		writeError(w, http.StatusForbidden, "sentinel is disabled")
+		return
+	}
 
 	// Update last_seen
 	go db.UpdateSentinelLastSeen(s.DB, sent.ID)
@@ -476,8 +480,25 @@ func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	validStatuses := map[string]bool{"up": true, "down": true, "degraded": true}
+
 	inserted := 0
 	for _, res := range body.Results {
+		// Validate status
+		if !validStatuses[res.Status] {
+			slog.Warn("sentinel: invalid status", "sentinel", sent.Name, "check_id", res.CheckID, "status", res.Status)
+			continue
+		}
+		// Limit message length
+		if len(res.Message) > 10000 {
+			res.Message = res.Message[:10000]
+		}
+		// Limit details size
+		if len(res.Details) > 100000 {
+			slog.Warn("sentinel: details too large, skipping", "sentinel", sent.Name, "check_id", res.CheckID, "size", len(res.Details))
+			continue
+		}
+
 		acr := &db.ActiveCheckResult{
 			CheckID:       res.CheckID,
 			SentinelID:    &sent.ID,

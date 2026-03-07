@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
+	"os"
 
 	_ "modernc.org/sqlite"
 )
@@ -167,6 +168,11 @@ func Open(dbPath string) (*sql.DB, error) {
 	}
 	if fkEnabled != 1 {
 		return nil, fmt.Errorf("db: foreign_keys not enabled")
+	}
+
+	// Restrict DB file permissions (owner-only read/write)
+	if err := os.Chmod(dbPath, 0600); err != nil {
+		slog.Warn("db: failed to set file permissions", "path", dbPath, "error", err)
 	}
 
 	slog.Info("database opened", "path", dbPath, "journal_mode", journalMode, "foreign_keys", fkEnabled)

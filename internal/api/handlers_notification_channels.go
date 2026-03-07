@@ -224,7 +224,7 @@ func (s *Server) TestNotificationChannel(w http.ResponseWriter, r *http.Request)
 
 	if err := s.Notifier.TestSend(nc.URL, "Vigil test notification — channel \""+nc.Name+"\" is working!"); err != nil {
 		slog.Error("test notification failed", "channel_id", id, "error", err)
-		writeError(w, http.StatusBadGateway, "notification failed: "+err.Error())
+		writeError(w, http.StatusBadGateway, "notification test failed")
 		return
 	}
 

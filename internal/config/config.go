@@ -14,7 +14,8 @@ type Config struct {
 	Grafana       GrafanaConfig      `yaml:"grafana"`
 	Housekeeping  HousekeepingConfig `yaml:"housekeeping"`
 	GitLab        GitLabConfig       `yaml:"gitlab"`
-	EncryptionKey string             `yaml:"encryption_key"`
+	EncryptionKey       string             `yaml:"encryption_key"`
+	AllowPrivateTargets bool               `yaml:"allow_private_targets"`
 }
 
 type ServerConfig struct {
@@ -67,7 +68,7 @@ func Load(path string) (*Config, error) {
 	cfg := &Config{
 		Server: ServerConfig{
 			Listen:        "0.0.0.0:8080",
-			MetricsListen: "0.0.0.0:9101",
+			MetricsListen: "127.0.0.1:9101",
 		},
 		Database: DatabaseConfig{
 			Path: "/var/lib/vigil/vigil.db",

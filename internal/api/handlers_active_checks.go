@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 
 	"github.com/asrinfopro/vigil/internal/activechecks"
@@ -68,6 +70,10 @@ func (s *Server) CreateActiveCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	if ac.Target == "" {
 		writeError(w, http.StatusBadRequest, "target is required")
+		return
+	}
+	if err := validateTarget(ac.PluginType, ac.Target); err != nil {
+		writeError(w, http.StatusBadRequest, "target: "+err.Error())
 		return
 	}
 
@@ -169,6 +175,10 @@ func (s *Server) UpdateActiveCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	if ac.Target == "" {
 		writeError(w, http.StatusBadRequest, "target is required")
+		return
+	}
+	if err := validateTarget(ac.PluginType, ac.Target); err != nil {
+		writeError(w, http.StatusBadRequest, "target: "+err.Error())
 		return
 	}
 
@@ -363,4 +373,22 @@ func (s *Server) maskActiveCheckConfig(config json.RawMessage) json.RawMessage {
 		return config
 	}
 	return json.RawMessage(crypto.MaskSensitiveJSON(plain))
+}
+
+// validateTarget checks that the target format is valid for the given plugin type.
+func validateTarget(pluginType, target string) error {
+	if len(target) > 255 {
+		return fmt.Errorf("target too long (max 255 characters)")
+	}
+	switch pluginType {
+	case "http":
+		if _, err := url.ParseRequestURI(target); err != nil {
+			return fmt.Errorf("invalid URL: %w", err)
+		}
+	case "tcp", "tls":
+		if _, _, err := net.SplitHostPort(target); err != nil {
+			return fmt.Errorf("must be host:port format: %w", err)
+		}
+	}
+	return nil
 }

@@ -30,10 +30,15 @@ function showToast(message, type = 'success') {
 // API helpers
 // ============================================================
 
+const _csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
 async function apiCall(method, url, body = null) {
     const opts = {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': _csrfToken,
+        },
     };
     if (body) opts.body = JSON.stringify(body);
     const resp = await fetch(url, opts);
@@ -98,6 +103,11 @@ function openEditDialog(dialogId, data) {
         }
     }
     dlg.showModal();
+}
+
+function handleEdit(btn, dialogId) {
+    const data = JSON.parse(btn.dataset.edit);
+    openEditDialog(dialogId, data);
 }
 
 // Close dialog on backdrop click

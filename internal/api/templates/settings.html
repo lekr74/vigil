@@ -43,8 +43,8 @@
             <td>
                 <div class="actions">
                     <button class="btn-icon-sm btn-icon-ok" title="Test" onclick="testNotificationChannel({{.ID}}, this)">{{icon "vi-test"}}</button>
-                    <button class="btn-icon-sm" title="Edit" onclick="openEditChannelDialog({{.ID}}, '{{.Name}}', '{{.Type}}', {{.Enabled}})">{{icon "vi-edit"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete channel &quot;{{.Name}}&quot;?', () => deleteNotificationChannel({{.ID}}))">{{icon "vi-delete"}}</button>
+                    <button class="btn-icon-sm" title="Edit" data-id="{{.ID}}" data-name="{{.Name}}" data-type="{{.Type}}" data-enabled="{{.Enabled}}" onclick="openEditChannelDialog(parseInt(this.dataset.id), this.dataset.name, this.dataset.type, this.dataset.enabled === 'true')">{{icon "vi-edit"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" onclick="confirmAction('Delete channel \u0022' + this.dataset.name + '\u0022?', () => deleteNotificationChannel({{.ID}}))">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>
@@ -91,7 +91,7 @@
             <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm btn-icon-danger" title="Revoke" onclick="confirmAction('Revoke token &quot;{{.Name}}&quot;?', () => deleteAPIToken({{.ID}}))">{{icon "vi-delete"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Revoke" data-name="{{.Name}}" onclick="confirmAction('Revoke token \u0022' + this.dataset.name + '\u0022?', () => deleteAPIToken({{.ID}}))">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>

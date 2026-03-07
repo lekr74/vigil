@@ -29,8 +29,8 @@
             <td><small>{{.FirstSeen.Format "2006-01-02 15:04"}}</small></td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm btn-icon-ok" title="Adopt" onclick="confirmAction('Adopt host {{.Identifier}}?', () => adoptHost({{.ID}}))">{{icon "vi-adopt"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Dismiss" onclick="confirmAction('Dismiss {{.Identifier}}?', () => dismissHost({{.ID}}))">{{icon "vi-dismiss"}}</button>
+                    <button class="btn-icon-sm btn-icon-ok" title="Adopt" data-name="{{.Identifier}}" onclick="confirmAction('Adopt host ' + this.dataset.name + '?', () => adoptHost({{.ID}}))">{{icon "vi-adopt"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Dismiss" data-name="{{.Identifier}}" onclick="confirmAction('Dismiss ' + this.dataset.name + '?', () => dismissHost({{.ID}}))">{{icon "vi-dismiss"}}</button>
                 </div>
             </td>
         </tr>

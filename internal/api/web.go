@@ -1,9 +1,11 @@
 package api
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"fmt"
+	"html"
 	"html/template"
 	"log/slog"
 	"math"
@@ -89,9 +91,9 @@ var funcMap = template.FuncMap{
 		}
 		return math.Round(float64(num)*1000/float64(denom)) / 10
 	},
-	"json": func(v any) template.JS {
+	"json": func(v any) template.HTMLAttr {
 		b, _ := json.Marshal(v)
-		return template.JS(b)
+		return template.HTMLAttr(html.EscapeString(string(b)))
 	},
 	"sparkline": func(points []db.ActiveCheckHistoryPoint, width, height int) template.HTML {
 		if len(points) == 0 {
@@ -186,9 +188,14 @@ func renderTemplate(w http.ResponseWriter, name string, data any) {
 		http.Error(w, "Internal Server Error", 500)
 		return
 	}
-	if err := t.ExecuteTemplate(w, name, data); err != nil {
+	var buf bytes.Buffer
+	if err := t.ExecuteTemplate(&buf, name, data); err != nil {
 		slog.Error("web: template error", "template", name, "error", err)
+		http.Error(w, "Internal Server Error", 500)
+		return
 	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	buf.WriteTo(w)
 }
 
 // RegisterAdminWebRoutes registers web routes that require admin role.
@@ -214,9 +221,20 @@ type pageData struct {
 	CurrentPath string
 	Config      interface{}
 	Data        interface{}
+	CSRFToken   string
 }
 
 func (s *Server) newPageData(r *http.Request, title string, data interface{}) pageData {
+	csrfToken := ""
+	if cookie, err := r.Cookie("vigil_session"); err == nil && cookie.Value != "" {
+		secret := ""
+		if s.Config != nil {
+			secret = s.Config.Auth.OIDC.CookieSecret
+		}
+		if secret != "" {
+			csrfToken = auth.GenerateCSRFToken(cookie.Value, secret)
+		}
+	}
 	return pageData{
 		Title:       title,
 		Username:    auth.Username(r.Context()),
@@ -225,6 +243,7 @@ func (s *Server) newPageData(r *http.Request, title string, data interface{}) pa
 		CurrentPath: r.URL.Path,
 		Config:      s.Config,
 		Data:        data,
+		CSRFToken:   csrfToken,
 	}
 }
 

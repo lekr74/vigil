@@ -43,10 +43,15 @@ func customFuncOptions() []expr.Option {
 	}
 }
 
+const maxExpressionLength = 2000
+
 // Evaluate evaluates a condition expression against an EvalContext.
 func Evaluate(expression string, ctx *EvalContext) (bool, error) {
 	if expression == "" {
 		return true, nil
+	}
+	if len(expression) > maxExpressionLength {
+		return false, fmt.Errorf("expression too long: %d chars (max %d)", len(expression), maxExpressionLength)
 	}
 
 	opts := []expr.Option{
@@ -72,6 +77,9 @@ func Evaluate(expression string, ctx *EvalContext) (bool, error) {
 func Validate(expression string) error {
 	if expression == "" {
 		return nil
+	}
+	if len(expression) > maxExpressionLength {
+		return fmt.Errorf("expression too long: %d chars (max %d)", len(expression), maxExpressionLength)
 	}
 	opts := []expr.Option{
 		expr.Env(&EvalContext{}),
