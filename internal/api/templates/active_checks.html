@@ -67,6 +67,7 @@
                     {{if eq .Status "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
                     {{else if eq .Status "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
                     {{else if eq .Status "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
+                    {{else if eq .Status "skipped"}}<span class="badge badge-neutral">{{icon "vi-status-degraded"}} skipped</span>
                     {{else}}<span class="badge badge-neutral">-</span>{{end}}
                 {{else}}<span class="badge badge-neutral">pending</span>
                 {{end}}

@@ -47,6 +47,7 @@
                 {{if eq .Status "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
                 {{else if eq .Status "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
                 {{else if eq .Status "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
+                {{else if eq .Status "skipped"}}<span class="badge badge-neutral">{{icon "vi-status-degraded"}} skipped</span>
                 {{else}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}
             </dd>
             <dt>Latency</dt><dd>{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}</dd>
@@ -81,6 +82,7 @@
                 {{if eq .Status "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
                 {{else if eq .Status "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
                 {{else if eq .Status "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
+                {{else if eq .Status "skipped"}}<span class="badge badge-neutral">{{icon "vi-status-degraded"}} skipped</span>
                 {{else}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}
             </td>
             <td>{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}</td>
