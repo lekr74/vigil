@@ -18,8 +18,9 @@ type VigilConfig struct {
 }
 
 type SentinelConfig struct {
-	Name         string `yaml:"name"`
-	PollInterval int    `yaml:"poll_interval"` // seconds, default 60
+	Name                string `yaml:"name"`
+	PollInterval        int    `yaml:"poll_interval"`        // seconds, default 60
+	AllowPrivateTargets bool   `yaml:"allow_private_targets"` // allow checks targeting private/internal IPs
 }
 
 // NeedsSetup returns true if the config is missing the token (needs setup mode).

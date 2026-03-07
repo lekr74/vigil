@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/asrinfopro/vigil/internal/activechecks"
 	"github.com/asrinfopro/vigil/internal/sentinel"
 
 	// Register all active check plugins
@@ -26,6 +27,8 @@ func main() {
 		slog.Error("failed to load config", "error", err)
 		os.Exit(1)
 	}
+
+	activechecks.AllowPrivateTargets = cfg.Sentinel.AllowPrivateTargets
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
