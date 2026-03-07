@@ -94,6 +94,12 @@ var funcMap = template.FuncMap{
 		b, _ := json.Marshal(v)
 		return string(b)
 	},
+	"sentinelOnline": func(lastSeen *time.Time) bool {
+		if lastSeen == nil {
+			return false
+		}
+		return time.Since(*lastSeen) < 3*time.Minute
+	},
 	"sparkline": func(points []db.ActiveCheckHistoryPoint, width, height int) template.HTML {
 		if len(points) == 0 {
 			return template.HTML(fmt.Sprintf(`<svg width="%d" height="%d" class="sparkline"></svg>`, width, height))

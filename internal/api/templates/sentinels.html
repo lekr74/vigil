@@ -29,7 +29,10 @@
     <tbody>
         {{range .Sentinels}}
         <tr>
-            <td>{{if .Enabled}}<span class="badge badge-up">{{icon "vi-status-up"}} Online</span>{{else}}<span class="badge badge-neutral">Offline</span>{{end}}</td>
+            <td>{{if not .Enabled}}<span class="badge badge-neutral">Disabled</span>
+                {{else if not .LastSeen}}<span class="badge badge-neutral">Pending</span>
+                {{else if sentinelOnline .LastSeen}}<span class="badge badge-up">{{icon "vi-status-up"}} Online</span>
+                {{else}}<span class="badge badge-down">{{icon "vi-status-down"}} Offline</span>{{end}}</td>
             <td><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></td>
             <td>{{if .Location}}{{.Location}}{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
             <td>{{if .IP}}<code>{{.IP}}</code>{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
