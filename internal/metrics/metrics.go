@@ -410,6 +410,11 @@ func (m *Metrics) refreshActiveChecks() {
 		}
 
 		if status != nil {
+			if *status == "skipped" {
+				// Don't emit a metric for skipped checks — they shouldn't
+				// appear as down in dashboards
+				continue
+			}
 			var val float64
 			switch *status {
 			case "up":
