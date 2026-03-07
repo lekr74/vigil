@@ -5,8 +5,8 @@
 <div class="page-header">
     <h1>Sentinels</h1>
     <div style="display:flex;gap:var(--sp-sm)">
-        {{if .DeployConfigured}}<button class="btn btn-secondary" onclick="deployAllSentinels()">Deploy All</button>{{end}}
-        <button class="btn btn-primary" onclick="openDialog('add-sentinel-dialog')">+ Add</button>
+        {{if .DeployConfigured}}<button class="btn btn-secondary" data-action="deploy-all-sentinels">Deploy All</button>{{end}}
+        <button class="btn btn-primary" data-action="open-dialog" data-dialog="add-sentinel-dialog">+ Add</button>
     </div>
 </div>
 
@@ -37,10 +37,10 @@
             <td>{{if .LastSeen}}{{.LastSeen.Format "2006-01-02 15:04"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
             <td>
                 <div class="actions">
-                    {{if $.Data.DeployConfigured}}<button class="btn-icon-sm btn-icon-ok" title="Deploy" data-name="{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}" onclick="deploySentinel({{.ID}}, this.dataset.name)">{{icon "vi-trigger"}}</button>{{end}}
-                    <button class="btn-icon-sm" title="Exclusions" data-name="{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}" onclick="openExclusionsDialog({{.ID}}, this.dataset.name)">{{icon "vi-status-down"}}</button>
-                    <button class="btn-icon-sm" title="Edit" data-edit="{{json .}}" onclick="handleEdit(this, 'edit-sentinel-dialog')">{{icon "vi-edit"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" onclick="confirmAction('Delete sentinel ' + this.dataset.name + '?', () => deleteSentinel({{.ID}}))">{{icon "vi-delete"}}</button>
+                    {{if $.Data.DeployConfigured}}<button class="btn-icon-sm btn-icon-ok" title="Deploy" data-name="{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}" data-action="deploy-sentinel" data-id="{{.ID}}">{{icon "vi-trigger"}}</button>{{end}}
+                    <button class="btn-icon-sm" title="Exclusions" data-name="{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}" data-action="open-exclusions-dialog" data-id="{{.ID}}">{{icon "vi-status-down"}}</button>
+                    <button class="btn-icon-sm" title="Edit" data-edit="{{json .}}" data-action="handle-edit" data-dialog="edit-sentinel-dialog">{{icon "vi-edit"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" data-action="confirm-delete-sentinel" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>
@@ -57,9 +57,6 @@
 {{end}}
 
 {{$hm := .HostMap}}
-<script>
-var _allChecks = JSON.parse(document.getElementById('sentinel-checks-data').textContent);
-</script>
 <script type="application/json" id="sentinel-checks-data">
 [{{range $i, $c := .ActiveChecks}}{{if $i}},{{end}}{"id":{{$c.ID}},"host":"{{index $hm $c.HostID}}","type":"{{$c.PluginType}}","target":"{{$c.Target}}"}{{end}}]
 </script>
@@ -73,15 +70,15 @@ var _allChecks = JSON.parse(document.getElementById('sentinel-checks-data').text
         <div id="excl-checks-list"></div>
     </div>
     <div class="dialog-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeDialog('exclusions-dialog')">Cancel</button>
-        <button type="button" class="btn btn-primary" id="excl-save-btn" onclick="saveExclusions()">Save</button>
+        <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="exclusions-dialog">Cancel</button>
+        <button type="button" class="btn btn-primary" id="excl-save-btn" data-action="save-exclusions">Save</button>
     </div>
 </dialog>
 
 <!-- Add Sentinel Dialog -->
 <dialog id="add-sentinel-dialog">
     <div class="dialog-header"><h3>Add Sentinel</h3></div>
-    <form onsubmit="event.preventDefault(); createSentinel(this)">
+    <form data-action="create-sentinel">
         <div class="dialog-body">
             <div class="form-group"><label>Name</label><input type="text" name="name" required placeholder="e.g. sentinel-paris-01"></div>
             <div class="form-group"><label>Display Name</label><input type="text" name="display_name" placeholder="Paris DC Sentinel"></div>
@@ -94,7 +91,7 @@ var _allChecks = JSON.parse(document.getElementById('sentinel-checks-data').text
             </div>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('add-sentinel-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="add-sentinel-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Create</button>
         </div>
     </form>
@@ -103,7 +100,7 @@ var _allChecks = JSON.parse(document.getElementById('sentinel-checks-data').text
 <!-- Edit Sentinel Dialog -->
 <dialog id="edit-sentinel-dialog">
     <div class="dialog-header"><h3>Edit Sentinel</h3></div>
-    <form onsubmit="event.preventDefault(); updateSentinel(this.elements.id.value, this)">
+    <form data-action="update-sentinel">
         <div class="dialog-body">
             <input type="hidden" name="id">
             <div class="form-group"><label>Name</label><input type="text" name="name" required></div>
@@ -118,7 +115,7 @@ var _allChecks = JSON.parse(document.getElementById('sentinel-checks-data').text
             <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="enabled" checked> Enabled</label>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('edit-sentinel-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="edit-sentinel-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Save</button>
         </div>
     </form>
@@ -138,8 +135,8 @@ var _allChecks = JSON.parse(document.getElementById('sentinel-checks-data').text
         </div>
     </div>
     <div class="dialog-footer">
-        <button class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('sentinel-token-value').textContent); showToast('Token copied!')">Copy Token</button>
-        <button class="btn btn-secondary" onclick="closeDialog('sentinel-token-dialog'); location.reload()">Close</button>
+        <button class="btn btn-primary" data-action="copy-sentinel-token">Copy Token</button>
+        <button class="btn btn-secondary" data-action="close-dialog-reload" data-dialog="sentinel-token-dialog">Close</button>
     </div>
 </dialog>
 
@@ -151,7 +148,7 @@ var _allChecks = JSON.parse(document.getElementById('sentinel-checks-data').text
         <p><a id="deploy-pipeline-url" href="#" target="_blank">View pipeline in GitLab</a></p>
     </div>
     <div class="dialog-footer">
-        <button class="btn btn-primary" onclick="closeDialog('deploy-result-dialog')">OK</button>
+        <button class="btn btn-primary" data-action="close-dialog" data-dialog="deploy-result-dialog">OK</button>
     </div>
 </dialog>
 

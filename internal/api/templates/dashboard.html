@@ -59,7 +59,7 @@
     </thead>
     <tbody>
         {{range .Summary.Groups}}
-        <tr class="clickable" onclick="location.href='/groups/{{.ID}}'">
+        <tr class="clickable" data-action="navigate" data-href="/groups/{{.ID}}">
             <td>{{if .Icon}}{{.Icon}} {{end}}{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
             <td>{{.ServiceCount}}</td>
             <td>{{.HostCount}}</td>
@@ -93,7 +93,7 @@
     </thead>
     <tbody>
         {{range .ChecksWithHistory}}
-        <tr class="clickable" onclick="location.href='/active-checks/{{.Check.ID}}'">
+        <tr class="clickable" data-action="navigate" data-href="/active-checks/{{.Check.ID}}">
             <td><strong>{{.Host}}</strong></td>
             <td><span class="badge badge-neutral">{{.Check.PluginType}}</span></td>
             <td><span class="technical">{{.Check.Target}}</span></td>
@@ -230,7 +230,7 @@
     </thead>
     <tbody>
         {{range .}}
-        <tr class="clickable" onclick="location.href='/hosts/{{.HostID}}'">
+        <tr class="clickable" data-action="navigate" data-href="/hosts/{{.HostID}}">
             <td><strong>{{.Hostname}}</strong></td>
             <td>{{.ServiceName}}</td>
             <td>{{.GroupName}}</td>

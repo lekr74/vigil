@@ -19,7 +19,7 @@
 <p style="color:var(--text-muted);font-size:14px;margin-bottom:var(--sp-md)">
     Define reusable notification channels, then attach them to your hosts.
 </p>
-<button class="btn btn-primary" onclick="openAddChannelDialog()" style="margin-bottom:var(--sp-md)">+ Add Channel</button>
+<button class="btn btn-primary" data-action="open-add-channel-dialog" style="margin-bottom:var(--sp-md)">+ Add Channel</button>
 
 {{if .Channels}}
 <div class="table-card">
@@ -42,9 +42,9 @@
             <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm btn-icon-ok" title="Test" onclick="testNotificationChannel({{.ID}}, this)">{{icon "vi-test"}}</button>
-                    <button class="btn-icon-sm" title="Edit" data-id="{{.ID}}" data-name="{{.Name}}" data-type="{{.Type}}" data-enabled="{{.Enabled}}" onclick="openEditChannelDialog(parseInt(this.dataset.id), this.dataset.name, this.dataset.type, this.dataset.enabled === 'true')">{{icon "vi-edit"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" onclick="confirmAction('Delete channel \u0022' + this.dataset.name + '\u0022?', () => deleteNotificationChannel({{.ID}}))">{{icon "vi-delete"}}</button>
+                    <button class="btn-icon-sm btn-icon-ok" title="Test" data-action="test-notification-channel" data-id="{{.ID}}">{{icon "vi-test"}}</button>
+                    <button class="btn-icon-sm" title="Edit" data-id="{{.ID}}" data-name="{{.Name}}" data-type="{{.Type}}" data-enabled="{{.Enabled}}" data-action="open-edit-channel-dialog">{{icon "vi-edit"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" data-action="confirm-delete-channel" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>
@@ -68,7 +68,7 @@
 <p style="color:var(--text-muted);font-size:14px;margin-bottom:var(--sp-md)">
     API tokens allow scripts and CLI tools to access the Vigil API.
 </p>
-<button class="btn btn-primary" onclick="openDialog('add-token-dialog')" style="margin-bottom:var(--sp-md)">+ New Token</button>
+<button class="btn btn-primary" data-action="open-dialog" data-dialog="add-token-dialog" style="margin-bottom:var(--sp-md)">+ New Token</button>
 
 {{if .Tokens}}
 <div class="table-card">
@@ -91,7 +91,7 @@
             <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
             <td>
                 <div class="actions">
-                    <button class="btn-icon-sm btn-icon-danger" title="Revoke" data-name="{{.Name}}" onclick="confirmAction('Revoke token \u0022' + this.dataset.name + '\u0022?', () => deleteAPIToken({{.ID}}))">{{icon "vi-delete"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Revoke" data-name="{{.Name}}" data-action="confirm-delete-api-token" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>
@@ -132,7 +132,7 @@
             <td><strong>Trigger Token</strong></td>
             <td>
                 {{if .GitLabTriggerConfigured}}<span class="badge badge-up">{{icon "vi-status-up"}} Configured</span>{{else}}<span class="badge badge-neutral">Not set</span>{{end}}
-                <button class="btn btn-secondary" style="margin-left:var(--sp-sm)" onclick="openDialog('gitlab-config-dialog')">{{if .GitLabTriggerConfigured}}Update{{else}}Configure{{end}}</button>
+                <button class="btn btn-secondary" style="margin-left:var(--sp-sm)" data-action="open-dialog" data-dialog="gitlab-config-dialog">{{if .GitLabTriggerConfigured}}Update{{else}}Configure{{end}}</button>
             </td>
         </tr>
         <tr>
@@ -177,7 +177,7 @@
             <td><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></td>
             <td>
                 <label style="display:flex;align-items:center;gap:var(--sp-sm);margin:0">
-                    <input type="checkbox" {{if .Public}}checked{{end}} onchange="togglePublicGroup({{.ID}}, this.checked)">
+                    <input type="checkbox" {{if .Public}}checked{{end}} data-action="toggle-public-group" data-id="{{.ID}}">
                     {{if .Public}}<span class="badge badge-up">Public</span>{{else}}<span class="badge badge-neutral">Private</span>{{end}}
                 </label>
             </td>
@@ -208,7 +208,7 @@
             <td><span class="badge badge-neutral">{{.Type}}</span></td>
             <td>
                 <label style="display:flex;align-items:center;gap:var(--sp-sm);margin:0">
-                    <input type="checkbox" {{if .Public}}checked{{end}} onchange="togglePublicService({{.ID}}, this.checked)">
+                    <input type="checkbox" {{if .Public}}checked{{end}} data-action="toggle-public-service" data-id="{{.ID}}">
                     {{if .Public}}<span class="badge badge-up">Public</span>{{else}}<span class="badge badge-neutral">Private</span>{{end}}
                 </label>
             </td>
@@ -228,11 +228,11 @@
 <!-- Add Channel Dialog -->
 <dialog id="add-channel-dialog">
     <div class="dialog-header"><h3>Add Notification Channel</h3></div>
-    <form onsubmit="event.preventDefault(); createNotificationChannel(this)">
+    <form data-action="create-notification-channel">
         <div class="dialog-body">
             <div class="form-group"><label>Name</label><input type="text" name="name" required placeholder="e.g. Ops Telegram"></div>
             <div class="form-group"><label>Type</label>
-                <select name="type" onchange="onChannelTypeChange(this.closest('form'), 'add')">
+                <select name="type" data-action="channel-type-change" data-prefix="add">
                     <option value="telegram">Telegram</option>
                     <option value="discord">Discord</option>
                     <option value="slack">Slack</option>
@@ -247,7 +247,7 @@
             <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="enabled" checked> Enabled</label>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('add-channel-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="add-channel-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Create</button>
         </div>
     </form>
@@ -256,11 +256,11 @@
 <!-- Edit Channel Dialog -->
 <dialog id="edit-channel-dialog">
     <div class="dialog-header"><h3>Edit Notification Channel</h3></div>
-    <form onsubmit="event.preventDefault(); updateNotificationChannel(this.dataset.channelId, this)">
+    <form data-action="update-notification-channel">
         <div class="dialog-body">
             <div class="form-group"><label>Name</label><input type="text" name="name" required></div>
             <div class="form-group"><label>Type</label>
-                <select name="type" onchange="onChannelTypeChange(this.closest('form'), 'edit')">
+                <select name="type" data-action="channel-type-change" data-prefix="edit">
                     <option value="telegram">Telegram</option>
                     <option value="discord">Discord</option>
                     <option value="slack">Slack</option>
@@ -276,7 +276,7 @@
             <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="enabled"> Enabled</label>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('edit-channel-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="edit-channel-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Save</button>
         </div>
     </form>
@@ -285,13 +285,13 @@
 <!-- Add Token Dialog -->
 <dialog id="add-token-dialog">
     <div class="dialog-header"><h3>New API Token</h3></div>
-    <form onsubmit="event.preventDefault(); createAPIToken(this)">
+    <form data-action="create-api-token">
         <div class="dialog-body">
             <div class="form-group"><label>Name</label><input type="text" name="name" required placeholder="e.g. CI/CD Pipeline"></div>
             <div class="form-group"><label>Expires</label><input type="date" name="expires_at"></div>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('add-token-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="add-token-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Create</button>
         </div>
     </form>
@@ -305,21 +305,21 @@
         <div class="token-display" id="api-token-value"></div>
     </div>
     <div class="dialog-footer">
-        <button class="btn btn-primary" onclick="navigator.clipboard.writeText(document.getElementById('api-token-value').textContent); showToast('Token copied!')">Copy Token</button>
-        <button class="btn btn-secondary" onclick="closeDialog('api-token-dialog'); location.reload()">Close</button>
+        <button class="btn btn-primary" data-action="copy-api-token">Copy Token</button>
+        <button class="btn btn-secondary" data-action="close-dialog-reload" data-dialog="api-token-dialog">Close</button>
     </div>
 </dialog>
 
 <!-- GitLab Config Dialog -->
 <dialog id="gitlab-config-dialog">
     <div class="dialog-header"><h3>GitLab Trigger Token</h3></div>
-    <form onsubmit="event.preventDefault(); saveGitLabConfig(this)">
+    <form data-action="save-gitlab-config">
         <div class="dialog-body">
             <div class="form-group"><label>Trigger Token</label><input type="password" name="trigger_token" required placeholder="glptt-xxxxx"></div>
             <p class="text-muted">CI/CD Trigger Token from GitLab. Create one in Settings &gt; CI/CD &gt; Pipeline trigger tokens.</p>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('gitlab-config-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="gitlab-config-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Save</button>
         </div>
     </form>

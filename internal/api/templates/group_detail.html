@@ -8,8 +8,8 @@
         <p class="page-subtitle">{{.Group.Description}}</p>
     </div>
     <div class="header-actions">
-        <button class="btn btn-secondary" data-edit="{{json .Group}}" onclick="handleEdit(this, 'edit-group-dialog')">Edit</button>
-        <button class="btn btn-danger" onclick="deleteGroup({{.Group.ID}})">Delete</button>
+        <button class="btn btn-secondary" data-edit="{{json .Group}}" data-action="handle-edit" data-dialog="edit-group-dialog">Edit</button>
+        <button class="btn btn-danger" data-action="confirm-delete-group" data-id="{{.Group.ID}}" data-name="{{if .Group.DisplayName}}{{.Group.DisplayName}}{{else}}{{.Group.Name}}{{end}}">Delete</button>
     </div>
 </div>
 
@@ -48,7 +48,7 @@
 <!-- Edit Group Dialog -->
 <dialog id="edit-group-dialog">
     <div class="dialog-header"><h3>Edit Group</h3></div>
-    <form onsubmit="event.preventDefault(); updateGroup({{with .Data}}{{.Group.ID}}{{end}}, this)">
+    <form data-action="update-group-detail" data-group-id="{{with .Data}}{{.Group.ID}}{{end}}">
         <div class="dialog-body">
             <div class="form-group"><label>Name</label><input type="text" name="name" required></div>
             <div class="form-group"><label>Display Name</label><input type="text" name="display_name"></div>
@@ -57,7 +57,7 @@
             <div class="form-group"><label>Sort Order</label><input type="number" name="sort_order" value="0"></div>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('edit-group-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="edit-group-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Save</button>
         </div>
     </form>

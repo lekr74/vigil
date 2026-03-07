@@ -55,12 +55,9 @@ async function apiCall(method, url, body = null) {
 // Confirm dialog (replaces browser confirm())
 // ============================================================
 
-let _confirmResolve = null;
-
 function confirmAction(message, callback) {
     const dlg = document.getElementById('confirm-dialog');
     if (!dlg) {
-        // fallback if dialog doesn't exist
         if (confirm(message)) callback();
         return;
     }
@@ -125,10 +122,8 @@ document.addEventListener('click', (e) => {
     const btn = e.target.closest('.tab-btn');
     if (!btn) return;
     const tabId = btn.dataset.tab;
-    // Deactivate siblings
     btn.closest('.tabs').querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    // Show target panel, hide others
     const panels = btn.closest('.tabs').parentElement.querySelectorAll('.tab-panel');
     panels.forEach(p => p.classList.remove('active'));
     const target = document.getElementById('tab-' + tabId);
@@ -161,7 +156,6 @@ document.addEventListener('click', (e) => {
     const tbody = table.querySelector('tbody');
     const idx = Array.from(th.parentNode.children).indexOf(th);
     const isAsc = th.classList.contains('asc');
-    // Reset all
     th.parentNode.querySelectorAll('.sortable').forEach(s => s.classList.remove('asc', 'desc'));
     th.classList.add(isAsc ? 'desc' : 'asc');
     const rows = Array.from(tbody.querySelectorAll('tr'));
@@ -456,7 +450,7 @@ async function createSentinel(form) {
         const data = await apiCall('POST', '/api/v1/sentinels', body);
         closeDialog('add-sentinel-dialog');
         if (data.token) {
-            const pushOk = data.ip && !data.push_result; // IP provided and push succeeded
+            const pushOk = data.ip && !data.push_result;
             document.getElementById('sentinel-push-ok').style.display = pushOk ? 'block' : 'none';
             document.getElementById('sentinel-push-fail').style.display = pushOk ? 'none' : 'block';
             document.getElementById('sentinel-token-value').textContent = data.token;
@@ -514,10 +508,12 @@ async function openExclusionsDialog(sentinelId, sentinelName) {
     const excludedSet = new Set(exclusions);
 
     const container = document.getElementById('excl-checks-list');
-    if (typeof _allChecks === 'undefined' || _allChecks.length === 0) {
+    const dataEl = document.getElementById('sentinel-checks-data');
+    const allChecks = dataEl ? JSON.parse(dataEl.textContent) : [];
+    if (allChecks.length === 0) {
         container.innerHTML = '<p class="text-muted">No active checks configured</p>';
     } else {
-        container.innerHTML = _allChecks.map(c =>
+        container.innerHTML = allChecks.map(c =>
             `<label style="display:flex;align-items:center;gap:var(--sp-sm);padding:var(--sp-xs) 0">
                 <input type="checkbox" class="excl-cb" data-check-id="${c.id}" ${excludedSet.has(c.id) ? 'checked' : ''}>
                 <strong>${c.host}</strong> &mdash; <span class="badge badge-neutral">${c.type}</span> <code>${c.target}</code>
@@ -559,7 +555,6 @@ async function saveExclusions() {
     }
 }
 
-// Sentinel Deploy
 async function deploySentinel(id, name) {
     if (!confirm(`Deploy sentinel "${name}"? This will trigger a GitLab CI pipeline.`)) return;
     try {
@@ -587,7 +582,6 @@ function showDeployResult(data) {
     document.getElementById('deploy-result-dialog').showModal();
 }
 
-// GitLab Config
 async function saveGitLabConfig(form) {
     const btn = form.querySelector('[type="submit"]');
     setLoading(btn, true);
@@ -649,7 +643,6 @@ const _pluginConditionHints = {
     dns:  'DNSRCode == "NOERROR"',
 };
 
-// Fetch default configs from API on first use
 async function ensurePluginDefaults() {
     if (Object.keys(_pluginDefaults).length > 0) return;
     try {
@@ -658,7 +651,6 @@ async function ensurePluginDefaults() {
             _pluginDefaults[p.type] = JSON.stringify(p.default_config, null, 2);
         }
     } catch (e) {
-        // Fallback defaults
         _pluginDefaults.http = '{\n  "method": "GET"\n}';
         _pluginDefaults.tcp = '{}';
         _pluginDefaults.ping = '{\n  "count": 3\n}';
@@ -671,21 +663,14 @@ async function onPluginTypeChange(select) {
     const form = select.closest('form');
     const pluginType = select.value;
     await ensurePluginDefaults();
-
-    // Update target placeholder
     const targetInput = form.querySelector('[name="target"]');
     if (targetInput) targetInput.placeholder = _pluginPlaceholders[pluginType] || '';
-
-    // Update config with default
     const configArea = form.querySelector('[name="config"]');
     if (configArea) configArea.value = _pluginDefaults[pluginType] || '{}';
-
-    // Update conditions placeholder
     const condArea = form.querySelector('[name="conditions"]');
     if (condArea) condArea.placeholder = _pluginConditionHints[pluginType] || '';
 }
 
-// Initialize form when dialog opens
 const _origOpenDialog = openDialog;
 openDialog = function(id) {
     _origOpenDialog(id);
@@ -838,7 +823,7 @@ async function deleteAPIToken(id) {
 }
 
 // ============================================================
-// Notification Channels — Guided forms
+// Notification Channels
 // ============================================================
 
 const _channelConfigs = {
@@ -912,7 +897,6 @@ function onChannelTypeChange(form, prefix) {
     const config = _channelConfigs[type];
     const container = document.getElementById(`${prefix}-channel-fields`);
     if (!container || !config) return;
-
     let html = '';
     for (const field of config.fields) {
         const inputType = field.type || 'text';
@@ -1062,52 +1046,12 @@ async function triggerActiveCheck(id, btn) {
     }
 }
 
-// toggleTheme, updateThemeIcons, toggleNav are defined inline in layout.html
-// so they are available immediately before app.js loads.
-
-// Close hamburger menu when clicking a link
-document.addEventListener('click', (e) => {
-    if (e.target.closest('.nav-links a')) {
-        const links = document.getElementById('nav-links');
-        if (links) links.classList.remove('open');
-    }
-});
-
-// ============================================================
-// Expandable uptime rows (Grafana panels)
-// ============================================================
-
-document.addEventListener('click', (e) => {
-    const row = e.target.closest('.expandable-row');
-    if (!row) return;
-    // Don't expand if clicking a link
-    if (e.target.closest('a')) return;
-
-    const hostId = row.dataset.hostId;
-    const detailRow = document.getElementById('grafana-row-' + hostId);
-    if (!detailRow) return;
-
-    const isExpanded = row.classList.toggle('expanded');
-    detailRow.style.display = isExpanded ? '' : 'none';
-
-    // Lazy-load the iframe src on first expand (with correct theme)
-    if (isExpanded) {
-        const iframe = detailRow.querySelector('iframe[data-grafana-src]');
-        if (iframe && !iframe.src) {
-            const theme = document.documentElement.getAttribute('data-theme') || 'dark';
-            iframe.src = iframe.dataset.grafanaSrc + '&theme=' + theme;
-        }
-    }
-});
-
 // ============================================================
 // Status Page visibility toggles
 // ============================================================
 
 async function togglePublicGroup(id, isPublic) {
     try {
-        const resp = await fetch(`/api/v1/groups/${id}/services`);
-        // We need the group data, so use a different endpoint
         const groupResp = await fetch(`/api/v1/groups`);
         const groups = await groupResp.json();
         const group = groups.find(g => g.id === id);
@@ -1135,3 +1079,149 @@ async function togglePublicService(id, isPublic) {
         showToast(e.message, 'error');
     }
 }
+
+// Close hamburger menu when clicking a link
+document.addEventListener('click', (e) => {
+    if (e.target.closest('.nav-links a')) {
+        const links = document.getElementById('nav-links');
+        if (links) links.classList.remove('open');
+    }
+});
+
+// ============================================================
+// Expandable uptime rows (Grafana panels)
+// ============================================================
+
+document.addEventListener('click', (e) => {
+    const row = e.target.closest('.expandable-row');
+    if (!row) return;
+    if (e.target.closest('a')) return;
+    const hostId = row.dataset.hostId;
+    const detailRow = document.getElementById('grafana-row-' + hostId);
+    if (!detailRow) return;
+    const isExpanded = row.classList.toggle('expanded');
+    detailRow.style.display = isExpanded ? '' : 'none';
+    if (isExpanded) {
+        const iframe = detailRow.querySelector('iframe[data-grafana-src]');
+        if (iframe && !iframe.src) {
+            const theme = document.documentElement.getAttribute('data-theme') || 'dark';
+            iframe.src = iframe.dataset.grafanaSrc + '&theme=' + theme;
+        }
+    }
+});
+
+// ============================================================
+// Event Delegation — data-action handlers
+// ============================================================
+
+document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-action]');
+    if (!el) return;
+    if (el.tagName === 'INPUT' && el.type === 'checkbox') return;
+    if (el.tagName === 'SELECT') return;
+
+    const action = el.dataset.action;
+
+    switch (action) {
+        case 'toggle-nav': toggleNav(); break;
+        case 'toggle-theme': toggleTheme(); break;
+        case 'toggle-filter': toggleFilter(); break;
+
+        case 'open-dialog': openDialog(el.dataset.dialog); break;
+        case 'close-dialog': closeDialog(el.dataset.dialog); break;
+        case 'close-dialog-reload': closeDialog(el.dataset.dialog); location.reload(); break;
+        case 'handle-edit': handleEdit(el, el.dataset.dialog); break;
+        case 'open-add-check-dialog': openAddCheckDialog(); break;
+        case 'open-add-channel-dialog': openAddChannelDialog(); break;
+        case 'open-edit-channel-dialog':
+            openEditChannelDialog(parseInt(el.dataset.id), el.dataset.name, el.dataset.type, el.dataset.enabled === 'true');
+            break;
+
+        case 'confirm-delete-host': confirmAction('Delete host ' + el.dataset.name + '? This cannot be undone.', () => deleteHost(el.dataset.id)); break;
+        case 'confirm-delete-alias': confirmAction('Delete alias ' + el.dataset.name + '?', () => deleteAlias(el.dataset.hostId, el.dataset.id)); break;
+        case 'confirm-delete-group': confirmAction('Delete group ' + el.dataset.name + '?', () => deleteGroup(el.dataset.id)); break;
+        case 'trigger-check': triggerCheck(el.dataset.id, el); break;
+        case 'confirm-delete-service': confirmAction('Delete service ' + el.dataset.name + '?', () => deleteService(el.dataset.id)); break;
+        case 'trigger-active-check': triggerActiveCheck(el.dataset.id, el); break;
+        case 'confirm-delete-active-check': confirmAction('Delete this active check?', () => deleteActiveCheck(el.dataset.id)); break;
+
+        case 'deploy-sentinel': deploySentinel(el.dataset.id, el.dataset.name); break;
+        case 'deploy-all-sentinels': deployAllSentinels(); break;
+        case 'open-exclusions-dialog': openExclusionsDialog(el.dataset.id, el.dataset.name); break;
+        case 'save-exclusions': saveExclusions(); break;
+        case 'confirm-delete-sentinel': confirmAction('Delete sentinel ' + el.dataset.name + '?', () => deleteSentinel(el.dataset.id)); break;
+        case 'copy-sentinel-token':
+            navigator.clipboard.writeText(document.getElementById('sentinel-token-value').textContent);
+            showToast('Token copied!');
+            break;
+
+        case 'test-notification-channel': testNotificationChannel(el.dataset.id, el); break;
+        case 'confirm-delete-channel': confirmAction('Delete channel "' + el.dataset.name + '"?', () => deleteNotificationChannel(el.dataset.id)); break;
+        case 'confirm-delete-api-token': confirmAction('Revoke token "' + el.dataset.name + '"?', () => deleteAPIToken(el.dataset.id)); break;
+        case 'copy-api-token':
+            navigator.clipboard.writeText(document.getElementById('api-token-value').textContent);
+            showToast('Token copied!');
+            break;
+
+        case 'confirm-adopt-host': confirmAction('Adopt host ' + el.dataset.name + '?', () => adoptHost(el.dataset.id)); break;
+        case 'confirm-dismiss-host': confirmAction('Dismiss ' + el.dataset.name + '?', () => dismissHost(el.dataset.id)); break;
+
+        case 'navigate': location.href = el.dataset.href; break;
+    }
+});
+
+document.addEventListener('submit', (e) => {
+    const form = e.target.closest('[data-action]');
+    if (!form) return;
+    e.preventDefault();
+    const action = form.dataset.action;
+
+    switch (action) {
+        case 'create-host': createHost(form); break;
+        case 'update-host': updateHost(form.elements.id.value, form); break;
+        case 'update-host-detail': updateHost(form.dataset.hostId, form); break;
+        case 'add-alias': addAlias(form.dataset.hostId, form); break;
+        case 'save-expectations': saveExpectations(form.dataset.hostId); break;
+        case 'save-host-channels': saveHostChannels(form.dataset.hostId, form); break;
+        case 'create-group': createGroup(form); break;
+        case 'update-group': updateGroup(form.elements.id.value, form); break;
+        case 'update-group-detail': updateGroup(form.dataset.groupId, form); break;
+        case 'create-service': createService(form); break;
+        case 'update-service': updateService(form.elements.id.value, form); break;
+        case 'create-active-check': createActiveCheck(form); break;
+        case 'create-active-check-from-host': createActiveCheckFromHost(form); break;
+        case 'update-active-check': updateActiveCheck(form.dataset.checkId, form); break;
+        case 'create-sentinel': createSentinel(form); break;
+        case 'update-sentinel': updateSentinel(form.elements.id.value, form); break;
+        case 'create-notification-channel': createNotificationChannel(form); break;
+        case 'update-notification-channel': updateNotificationChannel(form.dataset.channelId, form); break;
+        case 'create-api-token': createAPIToken(form); break;
+        case 'save-gitlab-config': saveGitLabConfig(form); break;
+    }
+});
+
+document.addEventListener('change', (e) => {
+    const el = e.target.closest('[data-action]');
+    if (!el) return;
+    const action = el.dataset.action;
+
+    switch (action) {
+        case 'plugin-type-change': onPluginTypeChange(el); break;
+        case 'channel-type-change': onChannelTypeChange(el.closest('form'), el.dataset.prefix); break;
+        case 'toggle-public-group': togglePublicGroup(parseInt(el.dataset.id), el.checked); break;
+        case 'toggle-public-service': togglePublicService(parseInt(el.dataset.id), el.checked); break;
+    }
+});
+
+// ============================================================
+// Auto-refresh (replaces inline <script> in active check pages)
+// ============================================================
+
+(function() {
+    const el = document.querySelector('[data-auto-refresh]');
+    if (!el) return;
+    const interval = parseInt(el.dataset.autoRefresh) || 15000;
+    setInterval(() => {
+        if (!document.querySelector('dialog[open]')) location.reload();
+    }, interval);
+})();

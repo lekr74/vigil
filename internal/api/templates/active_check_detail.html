@@ -7,9 +7,9 @@
 <div class="page-header">
     <h1>Active Check #{{.Check.ID}}</h1>
     <div class="header-actions">
-        <button class="btn btn-secondary" onclick="openEditActiveCheckDialog()">Edit</button>
-        <button class="btn-icon-sm btn-icon-ok" title="Trigger now" onclick="triggerActiveCheck({{.Check.ID}}, this)">{{icon "vi-trigger"}}</button>
-        <button class="btn-icon-sm btn-icon-danger" title="Delete" onclick="confirmAction('Delete this active check?', () => deleteActiveCheck({{.Check.ID}}))">{{icon "vi-delete"}}</button>
+        <button class="btn btn-secondary" data-action="open-dialog" data-dialog="edit-ac-dialog">Edit</button>
+        <button class="btn-icon-sm btn-icon-ok" title="Trigger now" data-action="trigger-active-check" data-id="{{.Check.ID}}">{{icon "vi-trigger"}}</button>
+        <button class="btn-icon-sm btn-icon-danger" title="Delete" data-action="confirm-delete-active-check" data-id="{{.Check.ID}}">{{icon "vi-delete"}}</button>
     </div>
 </div>
 
@@ -116,7 +116,7 @@
 <dialog id="edit-ac-dialog">
     <div class="dialog-header"><h3>Edit Active Check</h3></div>
     {{with .Data}}
-    <form onsubmit="event.preventDefault(); updateActiveCheck({{.Check.ID}}, this)">
+    <form data-action="update-active-check" data-check-id="{{.Check.ID}}">
         <div class="dialog-body">
             <div class="form-group"><label>Target</label><input type="text" name="target" required value="{{.Check.Target}}"></div>
             <div class="form-row">
@@ -132,22 +132,13 @@
             <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="enabled" {{if .Check.Enabled}}checked{{end}}> Enabled</label>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('edit-ac-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="edit-ac-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Save</button>
         </div>
     </form>
     {{end}}
 </dialog>
 
-<script>
-// Auto-refresh every 15s unless a dialog is open
-setInterval(() => {
-    if (!document.querySelector('dialog[open]')) location.reload();
-}, 15000);
-
-function openEditActiveCheckDialog() {
-    document.getElementById('edit-ac-dialog').showModal();
-}
-</script>
+<div data-auto-refresh="15000"></div>
 
 {{end}}

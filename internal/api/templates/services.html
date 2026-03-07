@@ -6,8 +6,8 @@
 <div class="page-header">
     <h1>Services</h1>
     <div class="header-actions">
-        <button class="btn btn-secondary btn-icon" onclick="toggleFilter()" title="Filter">{{icon "vi-search"}}</button>
-        <button class="btn btn-primary" onclick="openDialog('add-service-dialog')">+ Add</button>
+        <button class="btn btn-secondary btn-icon" data-action="toggle-filter" title="Filter">{{icon "vi-search"}}</button>
+        <button class="btn btn-primary" data-action="open-dialog" data-dialog="add-service-dialog">+ Add</button>
     </div>
 </div>
 
@@ -57,9 +57,9 @@
             <td>{{if .Enabled}}<span class="badge badge-up">{{icon "vi-status-up"}} On</span>{{else}}<span class="badge badge-neutral">Off</span>{{end}}</td>
             <td>
                 <div class="actions">
-                    {{if eq .Category "provider"}}<button class="btn-icon-sm btn-icon-ok" title="Trigger scan" onclick="triggerCheck({{.ID}}, this)">{{icon "vi-trigger"}}</button>{{end}}
-                    <button class="btn-icon-sm" title="Edit" data-edit="{{json .}}" onclick="handleEdit(this, 'edit-service-dialog')">{{icon "vi-edit"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" onclick="confirmAction('Delete service ' + this.dataset.name + '?', () => deleteService({{.ID}}))">{{icon "vi-delete"}}</button>
+                    {{if eq .Category "provider"}}<button class="btn-icon-sm btn-icon-ok" title="Trigger scan" data-action="trigger-check" data-id="{{.ID}}">{{icon "vi-trigger"}}</button>{{end}}
+                    <button class="btn-icon-sm" title="Edit" data-edit="{{json .}}" data-action="handle-edit" data-dialog="edit-service-dialog">{{icon "vi-edit"}}</button>
+                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" data-action="confirm-delete-service" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
                 </div>
             </td>
         </tr>
@@ -79,7 +79,7 @@
 <!-- Add Service Dialog -->
 <dialog id="add-service-dialog">
     <div class="dialog-header"><h3>Add Service</h3></div>
-    <form onsubmit="event.preventDefault(); createService(this)">
+    <form data-action="create-service">
         <div class="dialog-body">
             <div class="form-group"><label>Name</label><input type="text" name="name" required placeholder="e.g. librenms-prod"></div>
             <div class="form-group"><label>Display Name</label><input type="text" name="display_name" placeholder="LibreNMS Production"></div>
@@ -104,7 +104,7 @@
             <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="mandatory" checked> Mandatory <small>auto-expected on all hosts</small></label>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('add-service-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="add-service-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Create</button>
         </div>
     </form>
@@ -113,7 +113,7 @@
 <!-- Edit Service Dialog -->
 <dialog id="edit-service-dialog">
     <div class="dialog-header"><h3>Edit Service</h3></div>
-    <form onsubmit="event.preventDefault(); updateService(this.elements.id.value, this)">
+    <form data-action="update-service">
         <div class="dialog-body">
             <input type="hidden" name="id">
             <div class="form-group"><label>Name</label><input type="text" name="name" required></div>
@@ -140,7 +140,7 @@
             <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="enabled" checked> Enabled</label>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('edit-service-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="edit-service-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Save</button>
         </div>
     </form>
