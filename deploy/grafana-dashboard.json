@@ -38,6 +38,20 @@
           "value": "$__all"
         },
         "refresh": 2
+      },
+      {
+        "name": "plugin",
+        "type": "query",
+        "datasource": "Prometheus",
+        "query": "label_values(vigil_active_check_status, plugin)",
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2
       }
     ]
   },
@@ -73,7 +87,7 @@
       },
       "targets": [
         {
-          "expr": "vigil_active_check_plugin_latency_ms{host=~\"$host\", source=~\"$source\"}",
+          "expr": "vigil_active_check_plugin_latency_ms{host=~\"$host\", source=~\"$source\", plugin=~\"$plugin\"}",
           "legendFormat": "{{host}} — {{plugin}} {{target}} [{{source}}]",
           "refId": "A"
         }
@@ -171,7 +185,7 @@
       ],
       "targets": [
         {
-          "expr": "vigil_active_check_status{host=~\"$host\", source=~\"$source\"}",
+          "expr": "vigil_active_check_status{host=~\"$host\", source=~\"$source\", plugin=~\"$plugin\"}",
           "format": "table",
           "instant": true,
           "refId": "A"
@@ -270,7 +284,7 @@
       ],
       "targets": [
         {
-          "expr": "time() - vigil_active_check_last_run_timestamp{host=~\"$host\", source=~\"$source\"}",
+          "expr": "time() - vigil_active_check_last_run_timestamp{host=~\"$host\", source=~\"$source\", plugin=~\"$plugin\"}",
           "format": "table",
           "instant": true,
           "refId": "A"
@@ -279,5 +293,5 @@
     }
   ],
   "schemaVersion": 39,
-  "version": 2
+  "version": 3
 }
