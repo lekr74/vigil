@@ -5,7 +5,6 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
-	"html"
 	"html/template"
 	"log/slog"
 	"math"
@@ -91,9 +90,9 @@ var funcMap = template.FuncMap{
 		}
 		return math.Round(float64(num)*1000/float64(denom)) / 10
 	},
-	"json": func(v any) template.HTMLAttr {
+	"json": func(v any) string {
 		b, _ := json.Marshal(v)
-		return template.HTMLAttr(html.EscapeString(string(b)))
+		return string(b)
 	},
 	"sparkline": func(points []db.ActiveCheckHistoryPoint, width, height int) template.HTML {
 		if len(points) == 0 {
