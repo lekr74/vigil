@@ -96,7 +96,7 @@
     <div class="table-card">
     <table>
         <thead>
-            <tr><th>Service</th><th>Sentinel</th><th>Status</th><th>Latency</th><th>Message</th><th>Checked At</th></tr>
+            <tr><th class="sortable">Service</th><th class="sortable">Sentinel</th><th class="sortable">Status</th><th class="sortable">Latency</th><th class="sortable">Message</th><th class="sortable">Checked At</th></tr>
         </thead>
         <tbody>
             {{range .ActiveChecks}}
@@ -122,7 +122,7 @@
     <div class="table-card">
     <table>
         <thead>
-            <tr><th>Plugin</th><th>Target</th><th>Source</th><th>Status</th><th>Latency</th><th>Last Check</th><th>Actions</th></tr>
+            <tr><th class="sortable">Plugin</th><th class="sortable">Target</th><th class="sortable">Source</th><th class="sortable">Status</th><th class="sortable">Latency</th><th class="sortable">Last Check</th><th>Actions</th></tr>
         </thead>
         <tbody>
             {{range .PluginChecks}}

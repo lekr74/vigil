@@ -98,6 +98,16 @@ func (p *ExchangePlugin) Execute(ctx context.Context, target string, rawConfig j
 
 	owaURL := fmt.Sprintf("https://%s/owa/", target)
 
+	// Ensure OWA session is closed after the check to prevent MAPI session leaks.
+	// Exchange opens a MAPI session on login; without explicit logoff, sessions
+	// accumulate and eventually hit TooManyObjectsOpenedException.
+	authenticated := false
+	defer func() {
+		if authenticated {
+			logoffOWA(client, target)
+		}
+	}()
+
 	// Step 1: GET /owa/
 	start := time.Now()
 	statusCode, body, path, err := fetchOWA(ctx, client, owaURL)
@@ -126,6 +136,7 @@ func (p *ExchangePlugin) Execute(ctx context.Context, target string, rawConfig j
 			result.Details["Body"] = truncate(body, 1<<20)
 			return result, nil
 		}
+		authenticated = true
 
 		// Re-fetch OWA after authentication
 		statusCode, body, path, err = fetchOWA(ctx, client, owaURL)
@@ -256,6 +267,22 @@ func authenticateOWA(ctx context.Context, client *http.Client, host, username, p
 	resp.Body.Close()
 
 	return nil
+}
+
+// logoffOWA explicitly ends the OWA/MAPI session to free server-side resources.
+func logoffOWA(client *http.Client, host string) {
+	logoffURL := fmt.Sprintf("https://%s/owa/logoff.owa", host)
+	req, err := http.NewRequest("GET", logoffURL, nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("User-Agent", "Vigil-Exchange-Monitor/1.0")
+	resp, err := client.Do(req)
+	if err != nil {
+		return
+	}
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
 }
 
 func needsOWAAuthentication(statusCode int, path string, bodyLower string) bool {
