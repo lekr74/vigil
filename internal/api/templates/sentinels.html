@@ -21,6 +21,7 @@
             <th>IP</th>
             <th>SSH</th>
             <th>Arch</th>
+            <th>Stack</th>
             <th>Last Seen</th>
             <th>Actions</th>
         </tr>
@@ -34,6 +35,7 @@
             <td>{{if .IP}}<code>{{.IP}}</code>{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
             <td>{{if .SSHUser}}<code>{{.SSHUser}}</code>{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
             <td><span class="badge badge-neutral">{{if .Arch}}{{.Arch}}{{else}}amd64{{end}}</span></td>
+            <td>{{if .HasIPv6}}<span class="badge badge-up">Dual-stack</span>{{else}}<span class="badge badge-neutral">IPv4</span>{{end}}</td>
             <td>{{if .LastSeen}}{{.LastSeen.Format "2006-01-02 15:04"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
             <td>
                 <div class="actions">

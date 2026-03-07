@@ -94,11 +94,24 @@ type CheckResultPayload struct {
 	ConditionsMet *bool           `json:"conditions_met"`
 }
 
+// PushOption configures optional fields on the results payload.
+type PushOption func(body map[string]any)
+
+// WithIPv6Status adds has_ipv6 to the payload.
+func WithIPv6Status(hasIPv6 bool) PushOption {
+	return func(body map[string]any) {
+		body["has_ipv6"] = hasIPv6
+	}
+}
+
 // PushResults sends check results to the Vigil server.
-func (c *Client) PushResults(sentinelName string, results []CheckResultPayload) error {
+func (c *Client) PushResults(sentinelName string, results []CheckResultPayload, opts ...PushOption) error {
 	body := map[string]any{
 		"sentinel_name": sentinelName,
 		"results":       results,
+	}
+	for _, opt := range opts {
+		opt(body)
 	}
 	data, err := json.Marshal(body)
 	if err != nil {

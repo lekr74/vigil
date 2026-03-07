@@ -418,6 +418,7 @@ func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
 
 	var body struct {
 		SentinelName string `json:"sentinel_name"`
+		HasIPv6      *bool  `json:"has_ipv6,omitempty"`
 		Results      []struct {
 			CheckID       int64           `json:"check_id"`
 			Status        string          `json:"status"`
@@ -455,8 +456,11 @@ func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Update last_seen
+	// Update last_seen and IPv6 status
 	go db.UpdateSentinelLastSeen(s.DB, sent.ID)
+	if body.HasIPv6 != nil {
+		go db.UpdateSentinelIPv6(s.DB, sent.ID, *body.HasIPv6)
+	}
 
 	// Pre-load active checks for notification processing
 	var checkMap map[int64]db.ActiveCheck

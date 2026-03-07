@@ -150,7 +150,7 @@ func (r *Runner) executeCheck(ctx context.Context, check RemoteCheck) {
 				Message:       "sentinel has no IPv6 connectivity",
 				ConditionsMet: &met,
 			}
-			if err := r.client.PushResults(r.cfg.Sentinel.Name, []CheckResultPayload{payload}); err != nil {
+			if err := r.client.PushResults(r.cfg.Sentinel.Name, []CheckResultPayload{payload}, WithIPv6Status(false)); err != nil {
 				logger.Error("sentinel: failed to push skipped result", "error", err)
 			}
 			return
@@ -202,7 +202,11 @@ func (r *Runner) executeCheck(ctx context.Context, check RemoteCheck) {
 		ConditionsMet: &conditionsMet,
 	}
 
-	if err := r.client.PushResults(r.cfg.Sentinel.Name, []CheckResultPayload{payload}); err != nil {
+	r.ipv6mu.RLock()
+	ipv6Status := r.hasIPv6
+	r.ipv6mu.RUnlock()
+
+	if err := r.client.PushResults(r.cfg.Sentinel.Name, []CheckResultPayload{payload}, WithIPv6Status(ipv6Status)); err != nil {
 		logger.Error("sentinel: failed to push result", "error", err)
 		return
 	}

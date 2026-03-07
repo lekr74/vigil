@@ -444,6 +444,14 @@ func applyMigrations(db *sql.DB) {
 		slog.Info("migration: added deploy_token to sentinels")
 	}
 
+	// Add has_ipv6 column to sentinels
+	count = 0
+	db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('sentinels') WHERE name = 'has_ipv6'`).Scan(&count)
+	if count == 0 {
+		db.Exec(`ALTER TABLE sentinels ADD COLUMN has_ipv6 BOOLEAN NOT NULL DEFAULT false`)
+		slog.Info("migration: added has_ipv6 to sentinels")
+	}
+
 	// Create settings table (key-value store for system config, values are encrypted)
 	db.Exec(`CREATE TABLE IF NOT EXISTS settings (
 		key   TEXT PRIMARY KEY,

@@ -85,6 +85,7 @@ type Sentinel struct {
 	DeployToken string     `json:"-"`
 	AuthToken   string     `json:"-"`
 	Username    string     `json:"username,omitempty"`
+	HasIPv6     bool       `json:"has_ipv6"`
 	LastSeen    *time.Time `json:"last_seen,omitempty"`
 	Enabled     bool       `json:"enabled"`
 	CreatedAt   time.Time  `json:"created_at"`

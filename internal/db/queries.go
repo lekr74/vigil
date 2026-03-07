@@ -688,11 +688,11 @@ func CreateSentinel(db *sql.DB, s *Sentinel) error {
 	return nil
 }
 
-const sentinelCols = "id, name, display_name, location, ip, ssh_user, arch, deploy_token, auth_token, username, last_seen, enabled, created_at"
+const sentinelCols = "id, name, display_name, location, ip, ssh_user, arch, deploy_token, auth_token, username, has_ipv6, last_seen, enabled, created_at"
 
 func scanSentinel(row interface{ Scan(...any) error }) (*Sentinel, error) {
 	s := &Sentinel{}
-	err := row.Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.IP, &s.SSHUser, &s.Arch, &s.DeployToken, &s.AuthToken, &s.Username, &s.LastSeen, &s.Enabled, &s.CreatedAt)
+	err := row.Scan(&s.ID, &s.Name, &s.DisplayName, &s.Location, &s.IP, &s.SSHUser, &s.Arch, &s.DeployToken, &s.AuthToken, &s.Username, &s.HasIPv6, &s.LastSeen, &s.Enabled, &s.CreatedAt)
 	return s, err
 }
 
@@ -796,6 +796,14 @@ func UpdateSentinelLastSeen(db *sql.DB, id int64) error {
 	_, err := db.Exec("UPDATE sentinels SET last_seen = CURRENT_TIMESTAMP WHERE id = ?", id)
 	if err != nil {
 		return fmt.Errorf("db: update sentinel last_seen: %w", err)
+	}
+	return nil
+}
+
+func UpdateSentinelIPv6(db *sql.DB, id int64, hasIPv6 bool) error {
+	_, err := db.Exec("UPDATE sentinels SET has_ipv6 = ? WHERE id = ?", hasIPv6, id)
+	if err != nil {
+		return fmt.Errorf("db: update sentinel has_ipv6: %w", err)
 	}
 	return nil
 }
