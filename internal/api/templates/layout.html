@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>document.documentElement.setAttribute('data-theme',localStorage.getItem('vigil-theme')||(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'))</script>
+    <script src="/static/theme.js?v={{.Version}}"></script>
     <title>Vigil — {{.Title}}</title>
     <link rel="icon" type="image/png" href="/static/vigil-icon.png">
     <link href="https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
 <body>
     <nav>
         <a href="/" class="nav-brand">Vigil</a>
-        <button class="nav-hamburger" onclick="toggleNav()" aria-label="Toggle menu">{{icon "vi-menu"}}</button>
+        <button class="nav-hamburger" data-action="toggle-nav" aria-label="Toggle menu">{{icon "vi-menu"}}</button>
         <div class="nav-links" id="nav-links">
             {{if .IsAdmin}}
             <a href="/" {{if eq .CurrentPath "/"}}class="active"{{end}}>{{icon "vi-dashboard"}} Dashboard</a>
@@ -31,19 +31,13 @@
             {{end}}
         </div>
         <div class="nav-right">
-            <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">
+            <button class="theme-toggle" data-action="toggle-theme" aria-label="Toggle theme">
                 <span class="theme-icon" id="theme-icon-light">{{icon "vi-sun"}}</span>
                 <span class="theme-icon" id="theme-icon-dark" style="display:none">{{icon "vi-moon"}}</span>
             </button>
             <span class="nav-user"><span class="status-dot"></span> {{.Username}} <a href="/auth/logout" title="Logout">{{icon "vi-logout"}}</a></span>
         </div>
     </nav>
-    <script>
-    function toggleNav(){var l=document.getElementById('nav-links');if(l)l.classList.toggle('open')}
-    function updateThemeIcons(t){var s=document.getElementById('theme-icon-light'),m=document.getElementById('theme-icon-dark');if(s&&m){s.style.display=t==='dark'?'':'none';m.style.display=t==='light'?'':'none'}}
-    function toggleTheme(){var h=document.documentElement,c=h.getAttribute('data-theme')||'dark',n=c==='dark'?'light':'dark';h.setAttribute('data-theme',n);localStorage.setItem('vigil-theme',n);updateThemeIcons(n);document.querySelectorAll('iframe[data-grafana-src]').forEach(function(f){if(f.src)f.src=f.src.replace(/&theme=(dark|light)/,'&theme='+n)})}
-    updateThemeIcons(document.documentElement.getAttribute('data-theme')||'dark');
-    </script>
     <main class="container">
         {{template "content" .}}
     </main>
@@ -57,7 +51,7 @@
             <p class="confirm-message" id="confirm-message"></p>
         </div>
         <div class="dialog-footer">
-            <button class="btn btn-secondary" onclick="closeDialog('confirm-dialog')">Cancel</button>
+            <button class="btn btn-secondary" data-action="close-dialog" data-dialog="confirm-dialog">Cancel</button>
             <button class="btn btn-danger" id="confirm-ok">Confirm</button>
         </div>
     </dialog>

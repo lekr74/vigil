@@ -11,7 +11,7 @@
         <h1>{{.Host.Hostname}}</h1>
         <p class="page-subtitle">{{.Host.DisplayName}} — {{.Host.Description}}</p>
     </div>
-    <button class="btn btn-secondary" data-edit="{{json .Host}}" onclick="handleEdit(this, 'edit-host-dialog')">Edit Host</button>
+    <button class="btn btn-secondary" data-edit="{{json .Host}}" data-action="handle-edit" data-dialog="edit-host-dialog">Edit Host</button>
 </div>
 
 <!-- Tabs -->
@@ -52,14 +52,14 @@
         <div class="card">
             <div class="card-header">
                 <span class="card-title">Aliases</span>
-                <button class="btn btn-secondary btn-sm" onclick="openDialog('add-alias-dialog')">+ Add</button>
+                <button class="btn btn-secondary btn-sm" data-action="open-dialog" data-dialog="add-alias-dialog">+ Add</button>
             </div>
             {{if .Aliases}}
             <ul class="alias-list">
                 {{range .Aliases}}
                 <li>
                     <span>{{.Alias}} <span class="alias-source">({{.Source}})</span></span>
-                    <button class="btn btn-danger btn-sm" data-name="{{.Alias}}" onclick="confirmAction('Delete alias ' + this.dataset.name + '?', () => deleteAlias({{.HostID}}, {{.ID}}))">{{icon "vi-dismiss"}}</button>
+                    <button class="btn btn-danger btn-sm" data-name="{{.Alias}}" data-action="confirm-delete-alias" data-host-id="{{.HostID}}" data-id="{{.ID}}">{{icon "vi-dismiss"}}</button>
                 </li>
                 {{end}}
             </ul>
@@ -116,7 +116,7 @@
 
     <h2 class="section-heading" style="display:flex;align-items:center;justify-content:space-between">
         Active Checks (Plugins)
-        <button class="btn btn-secondary btn-sm" onclick="openAddCheckDialog()">+ Add Check</button>
+        <button class="btn btn-secondary btn-sm" data-action="open-add-check-dialog">+ Add Check</button>
     </h2>
     {{if .PluginChecks}}
     <div class="table-card">
@@ -143,7 +143,7 @@
                     <td>{{.Timestamp.Format "15:04:05"}}</td>
                     <td>
                         <div class="actions">
-                            <button class="btn-icon-sm btn-icon-ok" title="Trigger" onclick="triggerActiveCheck({{$check.ID}}, this)">{{icon "vi-trigger"}}</button>
+                            <button class="btn-icon-sm btn-icon-ok" title="Trigger" data-action="trigger-active-check" data-id="{{$check.ID}}">{{icon "vi-trigger"}}</button>
                             <a href="/active-checks/{{$check.ID}}" class="btn-icon-sm" title="Details">{{icon "vi-details"}}</a>
                         </div>
                     </td>
@@ -159,7 +159,7 @@
                 <td>-</td>
                 <td>
                     <div class="actions">
-                        <button class="btn-icon-sm btn-icon-ok" title="Trigger" onclick="triggerActiveCheck({{$check.ID}}, this)">{{icon "vi-trigger"}}</button>
+                        <button class="btn-icon-sm btn-icon-ok" title="Trigger" data-action="trigger-active-check" data-id="{{$check.ID}}">{{icon "vi-trigger"}}</button>
                         <a href="/active-checks/{{$check.ID}}" class="btn-icon-sm" title="Details">{{icon "vi-details"}}</a>
                     </div>
                 </td>
@@ -201,7 +201,7 @@
 <!-- Tab: Expectations -->
 <div class="tab-panel" id="tab-expectations">
     {{if .Services}}
-    <form onsubmit="event.preventDefault(); saveExpectations({{.Host.ID}})">
+    <form data-action="save-expectations" data-host-id="{{.Host.ID}}">
         <p style="color:var(--text-muted);font-size:14px;margin-bottom:var(--sp-md)">Select which services this host is expected to appear in.</p>
         <div class="table-card">
         <table>
@@ -237,7 +237,7 @@
         Select which channels receive alerts for all active checks on this host.
     </p>
     {{if .Channels}}
-    <form onsubmit="event.preventDefault(); saveHostChannels({{.Host.ID}}, this)">
+    <form data-action="save-host-channels" data-host-id="{{.Host.ID}}">
         <fieldset style="border:none;padding:0;margin:0">
             {{range .Channels}}
             <label style="display:flex;align-items:center;gap:var(--sp-sm);margin-bottom:var(--sp-sm)"><input type="checkbox" name="channel_ids" value="{{.ID}}" {{if index $.Data.HostChannelSet .ID}}checked{{end}}> {{.Name}} <span class="badge badge-neutral">{{.Type}}</span></label>
@@ -254,7 +254,7 @@
     <div class="danger-zone">
         <h3>Danger Zone</h3>
         <p>Deleting this host will remove all its aliases, expectations, and check data. This action cannot be undone.</p>
-        <button class="btn btn-danger" data-name="{{.Host.Hostname}}" onclick="confirmAction('Delete host ' + this.dataset.name + '? This cannot be undone.', () => deleteHost({{.Host.ID}}))">Delete Host</button>
+        <button class="btn btn-danger" data-name="{{.Host.Hostname}}" data-action="confirm-delete-host" data-id="{{.Host.ID}}">Delete Host</button>
     </div>
 </div>
 
@@ -263,7 +263,7 @@
 <!-- Edit Host Dialog -->
 <dialog id="edit-host-dialog">
     <div class="dialog-header"><h3>Edit Host</h3></div>
-    <form onsubmit="event.preventDefault(); updateHost({{with .Data}}{{.Host.ID}}{{end}}, this)">
+    <form data-action="update-host-detail" data-host-id="{{with .Data}}{{.Host.ID}}{{end}}">
         <div class="dialog-body">
             <div class="form-group"><label>Hostname</label><input type="text" name="hostname" required></div>
             <div class="form-group"><label>Display Name</label><input type="text" name="display_name"></div>
@@ -279,7 +279,7 @@
             <div class="form-group"><label>Tags <small>comma-separated</small></label><input type="text" name="tags"></div>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('edit-host-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="edit-host-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Save</button>
         </div>
     </form>
@@ -288,12 +288,12 @@
 <!-- Add Active Check Dialog -->
 <dialog id="add-ac-dialog">
     <div class="dialog-header"><h3>Add Active Check</h3></div>
-    <form onsubmit="event.preventDefault(); createActiveCheckFromHost(this)">
+    <form data-action="create-active-check-from-host">
         <div class="dialog-body">
             {{with .Data}}
             <input type="hidden" name="host_id" value="{{.Host.ID}}">
             <div class="form-group"><label>Plugin Type</label>
-                <select name="plugin_type" required onchange="onPluginTypeChange(this)">
+                <select name="plugin_type" required data-action="plugin-type-change">
                     <option value="http">HTTP</option>
                     <option value="tcp">TCP</option>
                     <option value="ping">Ping</option>
@@ -316,7 +316,7 @@
             {{end}}
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('add-ac-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="add-ac-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Create</button>
         </div>
     </form>
@@ -325,13 +325,13 @@
 <!-- Add Alias Dialog -->
 <dialog id="add-alias-dialog">
     <div class="dialog-header"><h3>Add Alias</h3></div>
-    <form onsubmit="event.preventDefault(); addAlias({{with .Data}}{{.Host.ID}}{{end}}, this)">
+    <form data-action="add-alias" data-host-id="{{with .Data}}{{.Host.ID}}{{end}}">
         <div class="dialog-body">
             <div class="form-group"><label>Alias</label><input type="text" name="alias" required placeholder="e.g. web01, 192.168.1.10"></div>
             <div class="form-group"><label>Source</label><input type="text" name="source" placeholder="e.g. dns, manual"></div>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="btn btn-secondary" onclick="closeDialog('add-alias-dialog')">Cancel</button>
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="add-alias-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Add</button>
         </div>
     </form>
