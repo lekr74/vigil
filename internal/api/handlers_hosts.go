@@ -65,6 +65,11 @@ func (s *Server) CreateHost(w http.ResponseWriter, r *http.Request) {
 		slog.Error("failed to set default expectations", "host", h.Hostname, "error", err)
 	}
 
+	// Auto-create a default ping check for this new host
+	if err := db.EnsureDefaultPingCheck(s.DB, h.ID, h.Hostname); err != nil {
+		slog.Error("failed to create default ping check", "host", h.Hostname, "error", err)
+	}
+
 	s.audit(r, "create_host", h.Hostname, fmt.Sprintf("id=%d", h.ID))
 	s.refreshMetrics()
 	writeJSON(w, http.StatusCreated, h)

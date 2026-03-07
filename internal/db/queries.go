@@ -444,6 +444,22 @@ func EnsureAllDefaultExpectations(db *sql.DB) (int64, error) {
 	return n, nil
 }
 
+// EnsureDefaultPingCheck creates a default "ping" active check for a host
+// if one does not already exist. Called automatically when a host is created.
+func EnsureDefaultPingCheck(db *sql.DB, hostID int64, hostname string) error {
+	_, err := db.Exec(`
+		INSERT INTO active_checks (host_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, notify_down_threshold, notify_up_threshold)
+		SELECT ?, 'ping', ?, '{"count":3}', 'PacketLoss == 0 && Latency < 50', 300, 10, true, 3, 1
+		WHERE NOT EXISTS (
+			SELECT 1 FROM active_checks WHERE host_id = ? AND plugin_type = 'ping'
+		)
+	`, hostID, hostname, hostID)
+	if err != nil {
+		return fmt.Errorf("db: ensure default ping check: %w", err)
+	}
+	return nil
+}
+
 // ============================================================
 // HOST ALIASES
 // ============================================================

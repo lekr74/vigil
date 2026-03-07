@@ -634,6 +634,7 @@ const _pluginPlaceholders = {
     tls:  'host:443',
     ping: 'hostname or IP',
     dns:  'example.com',
+    exchange: 'mail.example.com',
 };
 const _pluginConditionHints = {
     http: 'Status == 200 && ResponseTime < 500',
@@ -641,6 +642,7 @@ const _pluginConditionHints = {
     tls:  'CertificateExpirationHours > 168',
     ping: 'PacketLoss == 0 && Latency < 50',
     dns:  'DNSRCode == "NOERROR"',
+    exchange: 'Status == 200 && ResponseTime < 1000',
 };
 
 async function ensurePluginDefaults() {

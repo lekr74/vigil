@@ -94,6 +94,11 @@ func (s *Server) AdoptDiscovered(w http.ResponseWriter, r *http.Request) {
 		slog.Error("failed to set default expectations", "host", host.Hostname, "error", err)
 	}
 
+	// Auto-create a default ping check for this new host
+	if err := db.EnsureDefaultPingCheck(s.DB, host.ID, host.Hostname); err != nil {
+		slog.Error("failed to create default ping check", "host", host.Hostname, "error", err)
+	}
+
 	// Dismiss the discovered entry
 	db.DismissDiscoveredHost(s.DB, id)
 
