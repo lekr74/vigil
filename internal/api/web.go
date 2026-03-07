@@ -465,13 +465,33 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 	// Phase 3: plugin-based active checks for this host
 	pluginChecksDefs, _ := db.ListActiveChecksByHost(s.DB, id)
 	type PluginCheckWithResult struct {
-		Check   db.ActiveCheck
-		Results []db.ActiveCheckResult // one per source (server + sentinels)
+		Check       db.ActiveCheck
+		Results     []db.ActiveCheckResult // one per source (server + sentinels)
+		WorstStatus string                 // worst status across all sources
 	}
 	var pluginChecks []PluginCheckWithResult
 	for _, ac := range pluginChecksDefs {
 		results, _ := db.GetLastActiveCheckResultPerSource(s.DB, ac.ID)
-		pluginChecks = append(pluginChecks, PluginCheckWithResult{Check: ac, Results: results})
+		worst := "pending"
+		for _, r := range results {
+			switch r.Status {
+			case "down":
+				worst = "down"
+			case "degraded":
+				if worst != "down" {
+					worst = "degraded"
+				}
+			case "skipped":
+				if worst == "pending" || worst == "up" {
+					worst = "skipped"
+				}
+			case "up":
+				if worst == "pending" {
+					worst = "up"
+				}
+			}
+		}
+		pluginChecks = append(pluginChecks, PluginCheckWithResult{Check: ac, Results: results, WorstStatus: worst})
 	}
 
 	sentinelMap := s.buildSentinelMap()

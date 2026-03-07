@@ -1100,6 +1100,41 @@ input[type="checkbox"] {
   opacity: 0.8;
 }
 
+/* ======================== GROUPED CHECKS ======================== */
+
+.check-group-row {
+  cursor: pointer;
+}
+
+.check-group-row:hover {
+  background: var(--bg-hover);
+}
+
+.check-group-row td:first-child::before {
+  content: "\25B6";
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 10px;
+  transition: transform 0.15s;
+  color: var(--text-muted);
+}
+
+.check-group-row.expanded td:first-child::before {
+  transform: rotate(90deg);
+}
+
+.check-detail-row td {
+  padding-top: 4px;
+  padding-bottom: 4px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  border-top: none;
+}
+
+.check-detail-row td:first-child {
+  border-top: none;
+}
+
 /* ======================== TABS ======================== */
 
 .tabs {

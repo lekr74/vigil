@@ -122,50 +122,45 @@
     <div class="table-card">
     <table>
         <thead>
-            <tr><th class="sortable">Plugin</th><th class="sortable">Target</th><th class="sortable">Source</th><th class="sortable">Status</th><th class="sortable">Latency</th><th class="sortable">Last Check</th><th>Actions</th></tr>
+            <tr><th class="sortable">Plugin</th><th class="sortable">Target</th><th class="sortable">Status</th><th>Sources</th><th>Actions</th></tr>
         </thead>
         <tbody>
             {{range .PluginChecks}}
             {{$check := .Check}}
-            {{if .Results}}
-                {{range .Results}}
-                <tr>
-                    <td><span class="badge badge-neutral">{{$check.PluginType}}</span></td>
-                    <td class="mono">{{$check.Target}}</td>
-                    <td>{{if .SentinelID}}<span class="badge badge-neutral">{{index $sentinelMap (deref .SentinelID)}}</span>{{else}}<span class="badge badge-neutral">Server</span>{{end}}</td>
-                    <td>
-                        {{if eq .Status "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
-                        {{else if eq .Status "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
-                        {{else if eq .Status "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
-                        {{else if eq .Status "skipped"}}<span class="badge badge-neutral">{{icon "vi-status-degraded"}} skipped</span>
-                        {{else}}<span class="badge badge-neutral">-</span>{{end}}
-                    </td>
-                    <td>{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}</td>
-                    <td>{{.Timestamp.Format "15:04:05"}}</td>
-                    <td>
-                        <div class="actions">
-                            <button class="btn-icon-sm btn-icon-ok" title="Trigger" data-action="trigger-active-check" data-id="{{$check.ID}}">{{icon "vi-trigger"}}</button>
-                            <a href="/active-checks/{{$check.ID}}" class="btn-icon-sm" title="Details">{{icon "vi-details"}}</a>
-                            <button class="btn-icon-sm btn-icon-danger" title="Delete" data-action="confirm-delete-active-check" data-id="{{$check.ID}}">{{icon "vi-delete"}}</button>
-                        </div>
-                    </td>
-                </tr>
-                {{end}}
-            {{else}}
-            <tr>
+            {{$checkID := $check.ID}}
+            {{$results := .Results}}
+            <tr class="check-group-row" data-action="toggle-check-details" data-check="{{$checkID}}">
                 <td><span class="badge badge-neutral">{{$check.PluginType}}</span></td>
                 <td class="mono">{{$check.Target}}</td>
-                <td><span class="badge badge-neutral">-</span></td>
-                <td><span class="badge badge-neutral">pending</span></td>
-                <td>-</td>
-                <td>-</td>
+                <td>
+                    {{if eq .WorstStatus "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
+                    {{else if eq .WorstStatus "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
+                    {{else if eq .WorstStatus "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
+                    {{else if eq .WorstStatus "skipped"}}<span class="badge badge-neutral">{{icon "vi-status-degraded"}} skipped</span>
+                    {{else}}<span class="badge badge-neutral">pending</span>{{end}}
+                </td>
+                <td>{{len $results}} source{{if gt (len $results) 1}}s{{end}}</td>
                 <td>
                     <div class="actions">
-                        <button class="btn-icon-sm btn-icon-ok" title="Trigger" data-action="trigger-active-check" data-id="{{$check.ID}}">{{icon "vi-trigger"}}</button>
-                        <a href="/active-checks/{{$check.ID}}" class="btn-icon-sm" title="Details">{{icon "vi-details"}}</a>
-                        <button class="btn-icon-sm btn-icon-danger" title="Delete" data-action="confirm-delete-active-check" data-id="{{$check.ID}}">{{icon "vi-delete"}}</button>
+                        <button class="btn-icon-sm btn-icon-ok" title="Trigger" data-action="trigger-active-check" data-id="{{$checkID}}">{{icon "vi-trigger"}}</button>
+                        <a href="/active-checks/{{$checkID}}" class="btn-icon-sm" title="Details">{{icon "vi-details"}}</a>
+                        <button class="btn-icon-sm btn-icon-danger" title="Delete" data-action="confirm-delete-active-check" data-id="{{$checkID}}">{{icon "vi-delete"}}</button>
                     </div>
                 </td>
+            </tr>
+            {{range $results}}
+            <tr class="check-detail-row" data-parent="{{$checkID}}" hidden>
+                <td></td>
+                <td>{{if .SentinelID}}<span class="badge badge-neutral">{{index $sentinelMap (deref .SentinelID)}}</span>{{else}}<span class="badge badge-neutral">Server</span>{{end}}</td>
+                <td>
+                    {{if eq .Status "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
+                    {{else if eq .Status "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
+                    {{else if eq .Status "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
+                    {{else if eq .Status "skipped"}}<span class="badge badge-neutral">{{icon "vi-status-degraded"}} skipped</span>
+                    {{else}}<span class="badge badge-neutral">-</span>{{end}}
+                </td>
+                <td>{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}</td>
+                <td>{{.Timestamp.Format "15:04:05"}}</td>
             </tr>
             {{end}}
             {{end}}

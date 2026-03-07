@@ -1187,6 +1187,14 @@ document.addEventListener('click', (e) => {
         case 'confirm-adopt-host': confirmAction('Adopt host ' + el.dataset.name + '?', () => adoptHost(el.dataset.id)); break;
         case 'confirm-dismiss-host': confirmAction('Dismiss ' + el.dataset.name + '?', () => dismissHost(el.dataset.id)); break;
 
+        case 'toggle-check-details': {
+            const checkId = el.dataset.check;
+            const details = document.querySelectorAll(`tr.check-detail-row[data-parent="${checkId}"]`);
+            const expanded = el.classList.toggle('expanded');
+            details.forEach(r => r.hidden = !expanded);
+            break;
+        }
+
         case 'navigate': location.href = el.dataset.href; break;
     }
 });
