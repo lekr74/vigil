@@ -287,9 +287,7 @@ async function saveExpectations(hostId) {
     const checkboxes = document.querySelectorAll('.exp-checkbox');
     const expectations = [];
     checkboxes.forEach(cb => {
-        if (cb.checked) {
-            expectations.push({ service_id: parseInt(cb.dataset.serviceId), expected: true });
-        }
+        expectations.push({ service_id: parseInt(cb.dataset.serviceId), expected: cb.checked });
     });
     try {
         await apiCall('PUT', `/api/v1/hosts/${hostId}/expectations`, expectations);
