@@ -1243,14 +1243,59 @@ document.addEventListener('change', (e) => {
 });
 
 // ============================================================
-// Auto-refresh (replaces inline <script> in active check pages)
+// Auto-refresh — smooth partial update (no full page reload)
 // ============================================================
 
 (function() {
     const el = document.querySelector('[data-auto-refresh]');
     if (!el) return;
     const interval = parseInt(el.dataset.autoRefresh) || 15000;
-    setInterval(() => {
-        if (!document.querySelector('dialog[open]')) location.reload();
-    }, interval);
+
+    async function smoothRefresh() {
+        // Skip if a dialog is open or user is selecting text
+        if (document.querySelector('dialog[open]')) return;
+        if (window.getSelection && window.getSelection().toString()) return;
+
+        try {
+            const resp = await fetch(location.href);
+            if (!resp.ok) return;
+            const html = await resp.text();
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+            const newMain = doc.querySelector('main.container');
+            const curMain = document.querySelector('main.container');
+            if (!newMain || !curMain) return;
+
+            // Preserve UI state before replacing
+            const scrollY = window.scrollY;
+            const filterOpen = !document.getElementById('filter-panel')?.hidden;
+            const expandedChecks = new Set();
+            document.querySelectorAll('.check-group-row.expanded').forEach(r => {
+                expandedChecks.add(r.dataset.check);
+            });
+
+            // Replace content
+            curMain.innerHTML = newMain.innerHTML;
+
+            // Restore filter panel visibility
+            const fp = document.getElementById('filter-panel');
+            if (fp && filterOpen) fp.hidden = false;
+
+            // Restore expanded check groups
+            expandedChecks.forEach(id => {
+                const row = curMain.querySelector(`.check-group-row[data-check="${id}"]`);
+                if (row) {
+                    row.classList.add('expanded');
+                    curMain.querySelectorAll(`.check-detail-row[data-parent="${id}"]`).forEach(r => r.hidden = false);
+                }
+            });
+
+            // Restore scroll
+            window.scrollTo(0, scrollY);
+        } catch (e) {
+            // Network error — skip this cycle
+        }
+    }
+
+    setInterval(smoothRefresh, interval);
 })();
