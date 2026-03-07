@@ -628,19 +628,31 @@ async function dismissHost(id) {
 const _pluginDefaults = {};
 const _pluginPlaceholders = {
     http: 'https://example.com/health',
+    http4: 'https://example.com/health',
+    http6: 'https://example.com/health',
     tcp:  'host:port',
     tls:  'host:443',
     ping: 'hostname or IP',
+    ping4: 'hostname or IPv4 address',
+    ping6: 'hostname or IPv6 address',
     dns:  'example.com',
     exchange: 'mail.example.com',
+    exchange4: 'mail.example.com',
+    exchange6: 'mail.example.com',
 };
 const _pluginConditionHints = {
     http: 'Status == 200 && ResponseTime < 500',
+    http4: 'Status == 200 && ResponseTime < 500',
+    http6: 'Status == 200 && ResponseTime < 500',
     tcp:  'Connected == true && ResponseTime < 100',
     tls:  'CertificateExpirationHours > 168',
     ping: 'PacketLoss == 0 && Latency < 50',
+    ping4: 'PacketLoss == 0 && Latency < 50',
+    ping6: 'PacketLoss == 0 && Latency < 50',
     dns:  'DNSRCode == "NOERROR"',
     exchange: 'Status == 200 && ResponseTime < 1000',
+    exchange4: 'Status == 200 && ResponseTime < 1000',
+    exchange6: 'Status == 200 && ResponseTime < 1000',
 };
 
 async function ensurePluginDefaults() {

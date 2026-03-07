@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -23,13 +24,20 @@ type HTTPConfig struct {
 	InsecureSkipVerify bool              `json:"insecure_skip_verify"`
 }
 
-type HTTPPlugin struct{}
-
-func NewHTTPPlugin() *HTTPPlugin {
-	return &HTTPPlugin{}
+type HTTPPlugin struct {
+	ipVersion string // "", "4", or "6"
 }
 
-func (p *HTTPPlugin) Type() string { return "http" }
+func NewHTTPPlugin() *HTTPPlugin  { return &HTTPPlugin{} }
+func NewHTTP4Plugin() *HTTPPlugin { return &HTTPPlugin{ipVersion: "4"} }
+func NewHTTP6Plugin() *HTTPPlugin { return &HTTPPlugin{ipVersion: "6"} }
+
+func (p *HTTPPlugin) Type() string {
+	if p.ipVersion != "" {
+		return "http" + p.ipVersion
+	}
+	return "http"
+}
 
 func (p *HTTPPlugin) Validate(config json.RawMessage) error {
 	var cfg HTTPConfig
@@ -107,6 +115,12 @@ func (p *HTTPPlugin) Execute(ctx context.Context, target string, rawConfig json.
 		TLSClientConfig: &tls.Config{
 			InsecureSkipVerify: cfg.InsecureSkipVerify,
 		},
+	}
+	if p.ipVersion != "" {
+		network := "tcp" + p.ipVersion
+		transport.DialContext = func(ctx context.Context, _, addr string) (net.Conn, error) {
+			return (&net.Dialer{Timeout: 30 * time.Second}).DialContext(ctx, network, addr)
+		}
 	}
 
 	client := &http.Client{

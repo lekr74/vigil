@@ -163,3 +163,37 @@ func TestHTTPPlugin_DefaultConfig(t *testing.T) {
 		t.Fatal("expected non-empty default config")
 	}
 }
+
+func TestHTTP4Plugin_Type(t *testing.T) {
+	p := NewHTTP4Plugin()
+	if p.Type() != "http4" {
+		t.Fatalf("expected 'http4', got %q", p.Type())
+	}
+}
+
+func TestHTTP6Plugin_Type(t *testing.T) {
+	p := NewHTTP6Plugin()
+	if p.Type() != "http6" {
+		t.Fatalf("expected 'http6', got %q", p.Type())
+	}
+}
+
+func TestHTTP4Plugin_200OK(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(200)
+		w.Write([]byte(`{"status":"ok"}`))
+	}))
+	defer srv.Close()
+
+	p := NewHTTP4Plugin()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	result, err := p.Execute(ctx, srv.URL, json.RawMessage(`{"method":"GET"}`))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.Status != activechecks.StatusUp {
+		t.Fatalf("expected StatusUp, got %v", result.Status)
+	}
+}

@@ -445,7 +445,7 @@ func EnsureAllDefaultExpectations(db *sql.DB) (int64, error) {
 }
 
 // EnsureDefaultPingCheck creates a default "ping" active check for a host
-// if one does not already exist. Called automatically when a host is created.
+// if one does not already exist. Deprecated: use EnsureDefaultPingChecks.
 func EnsureDefaultPingCheck(db *sql.DB, hostID int64, hostname string) error {
 	_, err := db.Exec(`
 		INSERT INTO active_checks (host_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, notify_down_threshold, notify_up_threshold)
@@ -456,6 +456,24 @@ func EnsureDefaultPingCheck(db *sql.DB, hostID int64, hostname string) error {
 	`, hostID, hostname, hostID)
 	if err != nil {
 		return fmt.Errorf("db: ensure default ping check: %w", err)
+	}
+	return nil
+}
+
+// EnsureDefaultPingChecks creates default "ping4" and "ping6" active checks
+// for a host if they do not already exist. Called automatically on host creation.
+func EnsureDefaultPingChecks(db *sql.DB, hostID int64, hostname string) error {
+	for _, pluginType := range []string{"ping4", "ping6"} {
+		_, err := db.Exec(`
+			INSERT INTO active_checks (host_id, plugin_type, target, config, conditions, check_interval, timeout, enabled, notify_down_threshold, notify_up_threshold)
+			SELECT ?, ?, ?, '{"count":3}', 'PacketLoss == 0 && Latency < 50', 300, 10, true, 3, 1
+			WHERE NOT EXISTS (
+				SELECT 1 FROM active_checks WHERE host_id = ? AND plugin_type = ?
+			)
+		`, hostID, pluginType, hostname, hostID, pluginType)
+		if err != nil {
+			return fmt.Errorf("db: ensure default %s check: %w", pluginType, err)
+		}
 	}
 	return nil
 }

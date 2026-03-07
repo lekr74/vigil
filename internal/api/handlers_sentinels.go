@@ -480,7 +480,7 @@ func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	validStatuses := map[string]bool{"up": true, "down": true, "degraded": true}
+	validStatuses := map[string]bool{"up": true, "down": true, "degraded": true, "skipped": true}
 
 	inserted := 0
 	for _, res := range body.Results {

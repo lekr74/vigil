@@ -127,6 +127,12 @@ func (n *Notifier) Process(check db.ActiveCheck, result db.ActiveCheckResult, ho
 		n.states[key] = state
 	}
 
+	// Skipped results (e.g. sentinel lacks IPv6) should not affect alerting state
+	if result.Status == "skipped" {
+		n.mu.Unlock()
+		return
+	}
+
 	// First result ever: initialize state, don't notify
 	if !state.Initialized {
 		state.Initialized = true

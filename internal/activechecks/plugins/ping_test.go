@@ -60,3 +60,35 @@ func TestPingPlugin_DefaultConfig(t *testing.T) {
 		t.Fatal("expected non-empty default config")
 	}
 }
+
+func TestPing4Plugin_Type(t *testing.T) {
+	p := NewPing4Plugin()
+	if p.Type() != "ping4" {
+		t.Fatalf("expected 'ping4', got %q", p.Type())
+	}
+}
+
+func TestPing6Plugin_Type(t *testing.T) {
+	p := NewPing6Plugin()
+	if p.Type() != "ping6" {
+		t.Fatalf("expected 'ping6', got %q", p.Type())
+	}
+}
+
+func TestPing4Plugin_Localhost(t *testing.T) {
+	p := NewPing4Plugin()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	cfg := `{"count":2}`
+	result, err := p.Execute(ctx, "127.0.0.1", json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.Error != nil {
+		t.Skipf("ping may require permissions: %v", result.Error)
+	}
+	if result.Status != activechecks.StatusUp {
+		t.Fatalf("expected StatusUp for ping4 localhost, got %v: %s", result.Status, result.Message)
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/asrinfopro/vigil/internal/activechecks"
 	"github.com/asrinfopro/vigil/internal/activechecks/conditions"
@@ -380,7 +381,9 @@ func validateTarget(pluginType, target string) error {
 	if len(target) > 255 {
 		return fmt.Errorf("target too long (max 255 characters)")
 	}
-	switch pluginType {
+	// Normalize: "http4"/"http6" validate same as "http", etc.
+	baseType := strings.TrimRight(pluginType, "46")
+	switch baseType {
 	case "http":
 		if _, err := url.ParseRequestURI(target); err != nil {
 			return fmt.Errorf("invalid URL: %w", err)

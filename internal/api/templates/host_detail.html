@@ -295,11 +295,17 @@
             <div class="form-group"><label>Plugin Type</label>
                 <select name="plugin_type" required data-action="plugin-type-change">
                     <option value="http">HTTP</option>
+                    <option value="http4">HTTP (IPv4)</option>
+                    <option value="http6">HTTP (IPv6)</option>
                     <option value="tcp">TCP</option>
                     <option value="ping">Ping</option>
+                    <option value="ping4">Ping (IPv4)</option>
+                    <option value="ping6">Ping (IPv6)</option>
                     <option value="dns">DNS</option>
                     <option value="tls">TLS</option>
                     <option value="exchange">Exchange</option>
+                    <option value="exchange4">Exchange (IPv4)</option>
+                    <option value="exchange6">Exchange (IPv6)</option>
                 </select>
             </div>
             <div class="form-group"><label>Target</label><input type="text" name="target" required value="{{.Host.Hostname}}"></div>

@@ -1044,3 +1044,48 @@ func TestUpdateSentinelLastSeen(t *testing.T) {
 		t.Error("expected last_seen to be set")
 	}
 }
+
+// ============================================================
+// DEFAULT PING CHECKS
+// ============================================================
+
+func TestEnsureDefaultPingChecks(t *testing.T) {
+	db := setupTestDB(t)
+
+	h := &Host{Hostname: "ping-test-host"}
+	CreateHost(db, h)
+
+	// First call should create ping4 + ping6
+	if err := EnsureDefaultPingChecks(db, h.ID, h.Hostname); err != nil {
+		t.Fatalf("EnsureDefaultPingChecks failed: %v", err)
+	}
+
+	checks, err := ListActiveChecksByHost(db, h.ID)
+	if err != nil {
+		t.Fatalf("ListActiveChecks failed: %v", err)
+	}
+	if len(checks) != 2 {
+		t.Fatalf("expected 2 checks (ping4+ping6), got %d", len(checks))
+	}
+
+	types := map[string]bool{}
+	for _, c := range checks {
+		types[c.PluginType] = true
+		if c.Target != h.Hostname {
+			t.Errorf("expected target %q, got %q", h.Hostname, c.Target)
+		}
+	}
+	if !types["ping4"] || !types["ping6"] {
+		t.Fatalf("expected ping4 and ping6, got %v", types)
+	}
+
+	// Second call should be idempotent (no duplicates)
+	if err := EnsureDefaultPingChecks(db, h.ID, h.Hostname); err != nil {
+		t.Fatalf("EnsureDefaultPingChecks (idempotent) failed: %v", err)
+	}
+
+	checks, _ = ListActiveChecksByHost(db, h.ID)
+	if len(checks) != 2 {
+		t.Fatalf("expected 2 checks after idempotent call, got %d", len(checks))
+	}
+}

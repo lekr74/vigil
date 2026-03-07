@@ -19,6 +19,9 @@ type Runner struct {
 	mu        sync.Mutex
 	checks    []RemoteCheck
 	nextRunAt map[int64]time.Time // checkID → next run time
+
+	ipv6mu  sync.RWMutex
+	hasIPv6 bool
 }
 
 // NewRunner creates a new sentinel runner.
@@ -34,6 +37,9 @@ func NewRunner(cfg *Config) *Runner {
 func (r *Runner) Run(ctx context.Context) error {
 	slog.Info("sentinel: starting", "name", r.cfg.Sentinel.Name, "server", r.cfg.Vigil.URL)
 
+	// Detect IPv6 connectivity at startup
+	r.refreshIPv6()
+
 	// Initial config fetch
 	if err := r.pullConfig(); err != nil {
 		slog.Error("sentinel: initial config fetch failed", "error", err)
@@ -47,6 +53,9 @@ func (r *Runner) Run(ctx context.Context) error {
 	checkTicker := time.NewTicker(10 * time.Second)
 	defer checkTicker.Stop()
 
+	ipv6Ticker := time.NewTicker(5 * time.Minute)
+	defer ipv6Ticker.Stop()
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -58,6 +67,8 @@ func (r *Runner) Run(ctx context.Context) error {
 			}
 		case <-checkTicker.C:
 			r.runDueChecks(ctx)
+		case <-ipv6Ticker.C:
+			r.refreshIPv6()
 		}
 	}
 }
@@ -105,8 +116,46 @@ func (r *Runner) runDueChecks(ctx context.Context) {
 	}
 }
 
+func (r *Runner) refreshIPv6() {
+	has := checkIPv6Connectivity()
+	r.ipv6mu.Lock()
+	changed := r.hasIPv6 != has
+	r.hasIPv6 = has
+	r.ipv6mu.Unlock()
+	if changed {
+		slog.Info("sentinel: IPv6 connectivity changed", "has_ipv6", has)
+	} else {
+		slog.Debug("sentinel: IPv6 connectivity check", "has_ipv6", has)
+	}
+}
+
 func (r *Runner) executeCheck(ctx context.Context, check RemoteCheck) {
 	logger := slog.With("check_id", check.ID, "plugin", check.PluginType, "target", check.Target)
+
+	// Skip IPv6 checks if sentinel has no IPv6 connectivity
+	if activechecks.IsIPv6Plugin(check.PluginType) {
+		r.ipv6mu.RLock()
+		hasIPv6 := r.hasIPv6
+		r.ipv6mu.RUnlock()
+
+		if !hasIPv6 {
+			logger.Debug("sentinel: skipping IPv6 check (no connectivity)")
+			skipped := "skipped"
+			zero := 0
+			met := true
+			payload := CheckResultPayload{
+				CheckID:       check.ID,
+				Status:        skipped,
+				LatencyMs:     &zero,
+				Message:       "sentinel has no IPv6 connectivity",
+				ConditionsMet: &met,
+			}
+			if err := r.client.PushResults(r.cfg.Sentinel.Name, []CheckResultPayload{payload}); err != nil {
+				logger.Error("sentinel: failed to push skipped result", "error", err)
+			}
+			return
+		}
+	}
 
 	plugin, ok := activechecks.Get(check.PluginType)
 	if !ok {

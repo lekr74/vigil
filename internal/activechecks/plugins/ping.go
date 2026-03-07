@@ -17,11 +17,20 @@ type PingConfig struct {
 	Count int `json:"count"`
 }
 
-type PingPlugin struct{}
+type PingPlugin struct {
+	ipVersion string // "", "4", or "6"
+}
 
-func NewPingPlugin() *PingPlugin { return &PingPlugin{} }
+func NewPingPlugin() *PingPlugin  { return &PingPlugin{} }
+func NewPing4Plugin() *PingPlugin { return &PingPlugin{ipVersion: "4"} }
+func NewPing6Plugin() *PingPlugin { return &PingPlugin{ipVersion: "6"} }
 
-func (p *PingPlugin) Type() string { return "ping" }
+func (p *PingPlugin) Type() string {
+	if p.ipVersion != "" {
+		return "ping" + p.ipVersion
+	}
+	return "ping"
+}
 
 const maxPingCount = 100
 
@@ -65,7 +74,11 @@ func (p *PingPlugin) Execute(ctx context.Context, target string, rawConfig json.
 
 	// fping -C <count> -q -p 200 <target>
 	// Output on stderr: "target : rtt1 rtt2 rtt3" (- for lost packets)
-	args := []string{"-C", strconv.Itoa(cfg.Count), "-q", "-p", "200", target}
+	args := []string{"-C", strconv.Itoa(cfg.Count), "-q", "-p", "200"}
+	if p.ipVersion != "" {
+		args = append(args, "-"+p.ipVersion)
+	}
+	args = append(args, target)
 	cmd := exec.CommandContext(ctx, "fping", args...)
 
 	var stderr bytes.Buffer

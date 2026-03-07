@@ -249,6 +249,20 @@ func TestExchangePlugin_MissingCredentials(t *testing.T) {
 	}
 }
 
+func TestExchange4Plugin_Type(t *testing.T) {
+	p := NewExchange4Plugin()
+	if p.Type() != "exchange4" {
+		t.Fatalf("expected 'exchange4', got %q", p.Type())
+	}
+}
+
+func TestExchange6Plugin_Type(t *testing.T) {
+	p := NewExchange6Plugin()
+	if p.Type() != "exchange6" {
+		t.Fatalf("expected 'exchange6', got %q", p.Type())
+	}
+}
+
 func TestExchangePlugin_NeedsOWAAuthentication(t *testing.T) {
 	tests := []struct {
 		name       string

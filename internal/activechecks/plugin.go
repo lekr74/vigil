@@ -3,6 +3,7 @@ package activechecks
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 )
 
@@ -12,7 +13,13 @@ const (
 	StatusUp       CheckStatus = "up"
 	StatusDown     CheckStatus = "down"
 	StatusDegraded CheckStatus = "degraded"
+	StatusSkipped  CheckStatus = "skipped"
 )
+
+// IsIPv6Plugin returns true if the plugin type requires IPv6 connectivity.
+func IsIPv6Plugin(pluginType string) bool {
+	return strings.HasSuffix(pluginType, "6")
+}
 
 type CheckResult struct {
 	Status    CheckStatus

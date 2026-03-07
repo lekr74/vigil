@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"strings"
@@ -21,11 +22,20 @@ type ExchangeConfig struct {
 	InsecureSkipVerify bool   `json:"insecure_skip_verify"`
 }
 
-type ExchangePlugin struct{}
+type ExchangePlugin struct {
+	ipVersion string // "", "4", or "6"
+}
 
-func NewExchangePlugin() *ExchangePlugin { return &ExchangePlugin{} }
+func NewExchangePlugin() *ExchangePlugin    { return &ExchangePlugin{} }
+func NewExchange4Plugin() *ExchangePlugin   { return &ExchangePlugin{ipVersion: "4"} }
+func NewExchange6Plugin() *ExchangePlugin   { return &ExchangePlugin{ipVersion: "6"} }
 
-func (p *ExchangePlugin) Type() string { return "exchange" }
+func (p *ExchangePlugin) Type() string {
+	if p.ipVersion != "" {
+		return "exchange" + p.ipVersion
+	}
+	return "exchange"
+}
 
 func (p *ExchangePlugin) Validate(config json.RawMessage) error {
 	if len(config) == 0 {
@@ -68,15 +78,22 @@ func (p *ExchangePlugin) Execute(ctx context.Context, target string, rawConfig j
 	}
 
 	jar, _ := cookiejar.New(nil)
-	client := &http.Client{
-		Jar: jar,
-		Transport: &http.Transport{
-			TLSClientConfig: &tls.Config{
-				InsecureSkipVerify: cfg.InsecureSkipVerify,
-				ServerName:         target,
-			},
+	transport := &http.Transport{
+		TLSClientConfig: &tls.Config{
+			InsecureSkipVerify: cfg.InsecureSkipVerify,
+			ServerName:         target,
 		},
-		Timeout: time.Duration(cfg.TimeoutSeconds) * time.Second,
+	}
+	if p.ipVersion != "" {
+		network := "tcp" + p.ipVersion
+		transport.DialContext = func(ctx context.Context, _, addr string) (net.Conn, error) {
+			return (&net.Dialer{Timeout: time.Duration(cfg.TimeoutSeconds) * time.Second}).DialContext(ctx, network, addr)
+		}
+	}
+	client := &http.Client{
+		Jar:       jar,
+		Transport: transport,
+		Timeout:   time.Duration(cfg.TimeoutSeconds) * time.Second,
 	}
 
 	owaURL := fmt.Sprintf("https://%s/owa/", target)
