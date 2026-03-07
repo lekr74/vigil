@@ -128,7 +128,16 @@ document.addEventListener('click', (e) => {
     panels.forEach(p => p.classList.remove('active'));
     const target = document.getElementById('tab-' + tabId);
     if (target) target.classList.add('active');
+    history.replaceState(null, '', '#' + tabId);
 });
+
+// Restore active tab from URL hash on page load
+(function restoreTab() {
+    const hash = location.hash.replace('#', '');
+    if (!hash) return;
+    const btn = document.querySelector(`.tab-btn[data-tab="${hash}"]`);
+    if (btn) btn.click();
+})();
 
 // ============================================================
 // Filter toggle
@@ -791,7 +800,7 @@ async function deleteActiveCheck(id) {
     try {
         await apiCall('DELETE', `/api/v1/active-checks/${id}`);
         showToast('Active check deleted');
-        setTimeout(() => location.href = '/active-checks', 500);
+        setTimeout(() => location.reload(), 500);
     } catch (e) {
         showToast(e.message, 'error');
     }

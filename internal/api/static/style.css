@@ -1357,6 +1357,7 @@ dialog {
   max-width: 520px;
   width: calc(100% - var(--sp-xl) * 2);
   padding: 0;
+  margin: auto;
   color: var(--text-secondary);
 }
 
