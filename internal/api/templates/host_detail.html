@@ -178,61 +178,93 @@
     </div>
     {{end}}{{end}}{{end}}{{end}}
 
-    {{if .HealthMetrics.Metrics}}
-    <h2 class="section-heading">Exchange Health <small style="font-weight:normal;color:var(--pico-muted-color)">updated {{.HealthMetrics.UpdatedAt.Format "2006-01-02 15:04"}}</small></h2>
+    {{if .HealthMap}}
+    <h2 class="section-heading">Exchange Health <small style="font-weight:normal;color:var(--text-muted)">updated {{.HealthUpdatedAt.Format "2006-01-02 15:04"}}</small></h2>
+    <div class="stat-grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">
+        {{with metricVal .HealthMap "exchange_health"}}
+        <div class="stat-card">
+            <div class="stat-value" style="{{if eq .Status "ok"}}color:var(--color-up){{else if eq .Status "warning"}}color:var(--color-degraded){{else}}color:var(--color-down){{end}}">
+                {{if eq .Status "ok"}}OK{{else if eq .Status "warning"}}WARN{{else}}CRIT{{end}}
+            </div>
+            <div class="stat-label">Overall</div>
+        </div>
+        {{end}}
+        {{with metricVal .HealthMap "dag_healthy"}}
+        <div class="stat-card">
+            <div class="stat-value" style="{{if ge .MetricValue 1.0}}color:var(--color-up){{else}}color:var(--color-down){{end}}">
+                {{if ge .MetricValue 1.0}}OK{{else}}FAIL{{end}}
+            </div>
+            <div class="stat-label">DAG</div>
+        </div>
+        {{end}}
+        {{with metricVal .HealthMap "dag_copy_queue_length"}}
+        <div class="stat-card">
+            <div class="stat-value {{if gt .MetricValue 0.0}}danger{{end}}">{{printf "%.0f" .MetricValue}}</div>
+            <div class="stat-label">Copy Queue</div>
+        </div>
+        {{end}}
+        {{with metricVal .HealthMap "dag_replay_queue_length"}}
+        <div class="stat-card">
+            <div class="stat-value {{if gt .MetricValue 0.0}}danger{{end}}">{{printf "%.0f" .MetricValue}}</div>
+            <div class="stat-label">Replay Queue</div>
+        </div>
+        {{end}}
+        {{with metricVal .HealthMap "disk_free_percent"}}
+        <div class="stat-card">
+            <div class="stat-value" style="{{if lt .MetricValue 10.0}}color:var(--color-down){{else if lt .MetricValue 20.0}}color:var(--color-degraded){{else}}color:var(--color-up){{end}}">{{printf "%.0f" .MetricValue}}%</div>
+            <div class="stat-label">Disk Free</div>
+        </div>
+        {{end}}
+        {{with metricVal .HealthMap "cert_days_remaining"}}
+        <div class="stat-card">
+            <div class="stat-value" style="{{if lt .MetricValue 15.0}}color:var(--color-down){{else if lt .MetricValue 30.0}}color:var(--color-degraded){{else}}color:var(--color-up){{end}}">{{printf "%.0f" .MetricValue}}</div>
+            <div class="stat-label">Cert (days)</div>
+        </div>
+        {{end}}
+    </div>
+    {{end}}
+
+    {{if .QueueMap}}
+    <h2 class="section-heading">Mail Queue <small style="font-weight:normal;color:var(--text-muted)">updated {{.QueueUpdatedAt.Format "2006-01-02 15:04"}}</small></h2>
+    <div class="stat-grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr));margin-bottom:var(--sp-md)">
+        {{with metricVal .QueueMap "mail_queue_total"}}
+        <div class="stat-card">
+            <div class="stat-value {{if eq .Status "critical"}}danger{{end}}">{{printf "%.0f" .MetricValue}}</div>
+            <div class="stat-label">Total Messages</div>
+        </div>
+        {{end}}
+        {{with metricVal .QueueMap "mail_queue_problem_count"}}
+        <div class="stat-card">
+            <div class="stat-value {{if gt .MetricValue 0.0}}danger{{end}}">{{printf "%.0f" .MetricValue}}</div>
+            <div class="stat-label">Problem Queues</div>
+        </div>
+        {{end}}
+    </div>
+    {{if .QueueList}}
     <div class="table-card">
     <table>
         <thead>
-            <tr><th class="sortable">Metric</th><th class="sortable">Value</th><th>Labels</th><th class="sortable">Status</th><th>Message</th></tr>
+            <tr><th>Queue</th><th>Type</th><th>Next Hop</th><th>Messages</th><th>Status</th></tr>
         </thead>
         <tbody>
-            {{range .HealthMetrics.Metrics}}
+            {{range .QueueList}}
             <tr>
-                <td><code>{{.MetricName}}</code></td>
-                <td class="mono">
-                    {{if eq .Unit "percent"}}{{printf "%.1f" .MetricValue}}%
-                    {{else}}{{printf "%.0f" .MetricValue}}{{if .Unit}} {{.Unit}}{{end}}{{end}}
-                </td>
-                <td>{{range $k, $v := .Labels}}<span class="badge badge-neutral" style="margin:1px">{{$k}}={{$v}}</span>{{end}}</td>
+                <td class="mono">{{.Queue}}</td>
+                <td><span class="badge badge-neutral">{{.DeliveryType}}</span></td>
+                <td>{{.NextHop}}</td>
+                <td class="mono">{{printf "%.0f" .MessageCount}}</td>
                 <td>
                     {{if eq .Status "ok"}}<span class="badge badge-up">ok</span>
                     {{else if eq .Status "warning"}}<span class="badge badge-warning">warning</span>
                     {{else if eq .Status "critical"}}<span class="badge badge-danger">critical</span>
                     {{else}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}
                 </td>
-                <td>{{.Message}}</td>
             </tr>
             {{end}}
         </tbody>
     </table>
     </div>
     {{end}}
-
-    {{if .QueueMetrics.Metrics}}
-    <h2 class="section-heading">Mail Queue <small style="font-weight:normal;color:var(--pico-muted-color)">updated {{.QueueMetrics.UpdatedAt.Format "2006-01-02 15:04"}}</small></h2>
-    <div class="table-card">
-    <table>
-        <thead>
-            <tr><th class="sortable">Metric</th><th class="sortable">Value</th><th>Labels</th><th class="sortable">Status</th><th>Message</th></tr>
-        </thead>
-        <tbody>
-            {{range .QueueMetrics.Metrics}}
-            <tr>
-                <td><code>{{.MetricName}}</code></td>
-                <td class="mono">{{printf "%.0f" .MetricValue}}{{if .Unit}} {{.Unit}}{{end}}</td>
-                <td>{{range $k, $v := .Labels}}<span class="badge badge-neutral" style="margin:1px">{{$k}}={{$v}}</span>{{end}}</td>
-                <td>
-                    {{if eq .Status "ok"}}<span class="badge badge-up">ok</span>
-                    {{else if eq .Status "warning"}}<span class="badge badge-warning">warning</span>
-                    {{else if eq .Status "critical"}}<span class="badge badge-danger">critical</span>
-                    {{else}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}
-                </td>
-                <td>{{.Message}}</td>
-            </tr>
-            {{end}}
-        </tbody>
-    </table>
-    </div>
     {{end}}
 
     {{if .MailboxDomains}}

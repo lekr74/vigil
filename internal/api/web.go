@@ -91,6 +91,13 @@ var funcMap = template.FuncMap{
 		}
 		return math.Round(float64(num)*1000/float64(denom)) / 10
 	},
+	"metricVal": func(m map[string]db.HostMetric, key string) *db.HostMetric {
+		v, ok := m[key]
+		if !ok {
+			return nil
+		}
+		return &v
+	},
 	"divf": func(num, denom float64) float64 {
 		if denom == 0 {
 			return 0
@@ -569,15 +576,21 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		Domain string
 		Rows   []*MailboxRow
 	}
-	type MetricCategory struct {
-		Metrics   []db.HostMetric
-		UpdatedAt time.Time
-	}
-
 	mailboxMap := make(map[string]*MailboxRow)
 	var mailboxUpdatedAt time.Time
-	health := &MetricCategory{}
-	queue := &MetricCategory{}
+	healthMap := make(map[string]db.HostMetric)
+	var healthUpdatedAt time.Time
+	queueMap := make(map[string]db.HostMetric)
+	// queueByQueue groups mail_queue_messages by queue identity for per-queue display
+	type QueueInfo struct {
+		Queue        string
+		DeliveryType string
+		NextHop      string
+		MessageCount float64
+		Status       string
+	}
+	var queueList []QueueInfo
+	var queueUpdatedAt time.Time
 	var otherMetrics []db.HostMetric
 
 	for _, m := range hostMetrics {
@@ -608,14 +621,23 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 				mailboxUpdatedAt = m.UpdatedAt
 			}
 		case healthMetrics[m.MetricName]:
-			health.Metrics = append(health.Metrics, m)
-			if m.UpdatedAt.After(health.UpdatedAt) {
-				health.UpdatedAt = m.UpdatedAt
+			healthMap[m.MetricName] = m
+			if m.UpdatedAt.After(healthUpdatedAt) {
+				healthUpdatedAt = m.UpdatedAt
 			}
 		case queueMetrics[m.MetricName]:
-			queue.Metrics = append(queue.Metrics, m)
-			if m.UpdatedAt.After(queue.UpdatedAt) {
-				queue.UpdatedAt = m.UpdatedAt
+			queueMap[m.MetricName] = m
+			if m.MetricName == "mail_queue_messages" {
+				queueList = append(queueList, QueueInfo{
+					Queue:        m.Labels["queue"],
+					DeliveryType: m.Labels["delivery_type"],
+					NextHop:      m.Labels["next_hop"],
+					MessageCount: m.MetricValue,
+					Status:       m.Status,
+				})
+			}
+			if m.UpdatedAt.After(queueUpdatedAt) {
+				queueUpdatedAt = m.UpdatedAt
 			}
 		default:
 			otherMetrics = append(otherMetrics, m)
@@ -668,8 +690,11 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"HostTags":       hostTags,
 		"TagKeys":        tagKeys,
 		"HostMetrics":        otherMetrics,
-		"HealthMetrics":      health,
-		"QueueMetrics":       queue,
+		"HealthMap":          healthMap,
+		"HealthUpdatedAt":    healthUpdatedAt,
+		"QueueMap":           queueMap,
+		"QueueList":          queueList,
+		"QueueUpdatedAt":     queueUpdatedAt,
 		"MailboxDomains":     mailboxDomains,
 		"MailboxUpdatedAt":   mailboxUpdatedAt,
 	}
