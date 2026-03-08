@@ -538,10 +538,15 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 
 	type MailboxRow struct {
 		User    string
+		Domain  string
 		Size    float64 // bytes
 		Percent float64
 		Status  string
 		Message string
+	}
+	type MailboxDomain struct {
+		Domain string
+		Rows   []*MailboxRow
 	}
 	mailboxMap := make(map[string]*MailboxRow)
 	var otherMetrics []db.HostMetric
@@ -550,7 +555,11 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		if user != "" && (m.MetricName == "mailbox_size_bytes" || m.MetricName == "mailbox_usage_percent") {
 			row, ok := mailboxMap[user]
 			if !ok {
-				row = &MailboxRow{User: user}
+				domain := user
+				if idx := strings.LastIndex(user, "@"); idx >= 0 {
+					domain = user[idx+1:]
+				}
+				row = &MailboxRow{User: user, Domain: domain}
 				mailboxMap[user] = row
 			}
 			if m.MetricName == "mailbox_size_bytes" {
@@ -564,18 +573,32 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 			otherMetrics = append(otherMetrics, m)
 		}
 	}
-	var mailboxRows []*MailboxRow
+	// Group by domain
+	domainMap := make(map[string]*MailboxDomain)
 	for _, row := range mailboxMap {
-		mailboxRows = append(mailboxRows, row)
-	}
-	sort.Slice(mailboxRows, func(i, j int) bool {
-		// Sort by status severity first (critical > warning > ok), then by percent desc
-		statusOrder := map[string]int{"critical": 0, "warning": 1, "ok": 2}
-		si, sj := statusOrder[mailboxRows[i].Status], statusOrder[mailboxRows[j].Status]
-		if si != sj {
-			return si < sj
+		d, ok := domainMap[row.Domain]
+		if !ok {
+			d = &MailboxDomain{Domain: row.Domain}
+			domainMap[row.Domain] = d
 		}
-		return mailboxRows[i].Percent > mailboxRows[j].Percent
+		d.Rows = append(d.Rows, row)
+	}
+	var mailboxDomains []*MailboxDomain
+	for _, d := range domainMap {
+		// Sort rows within domain: severity then percent desc
+		sort.Slice(d.Rows, func(i, j int) bool {
+			statusOrder := map[string]int{"critical": 0, "warning": 1, "ok": 2}
+			si, sj := statusOrder[d.Rows[i].Status], statusOrder[d.Rows[j].Status]
+			if si != sj {
+				return si < sj
+			}
+			return d.Rows[i].Percent > d.Rows[j].Percent
+		})
+		mailboxDomains = append(mailboxDomains, d)
+	}
+	// Sort domains alphabetically
+	sort.Slice(mailboxDomains, func(i, j int) bool {
+		return mailboxDomains[i].Domain < mailboxDomains[j].Domain
 	})
 
 	data := map[string]any{
@@ -597,8 +620,8 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"HostChannelSet": hostChannelSet,
 		"HostTags":       hostTags,
 		"TagKeys":        tagKeys,
-		"HostMetrics":    otherMetrics,
-		"MailboxRows":    mailboxRows,
+		"HostMetrics":     otherMetrics,
+		"MailboxDomains":  mailboxDomains,
 	}
 
 	renderTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data))
