@@ -91,13 +91,6 @@ var funcMap = template.FuncMap{
 		}
 		return math.Round(float64(num)*1000/float64(denom)) / 10
 	},
-	"metricVal": func(m map[string]db.HostMetric, key string) *db.HostMetric {
-		v, ok := m[key]
-		if !ok {
-			return nil
-		}
-		return &v
-	},
 	"divf": func(num, denom float64) float64 {
 		if denom == 0 {
 			return 0
@@ -578,10 +571,36 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	mailboxMap := make(map[string]*MailboxRow)
 	var mailboxUpdatedAt time.Time
-	healthMap := make(map[string]db.HostMetric)
+
+	// Exchange Health — structured data for stat cards
+	type DAGCopy struct {
+		Database    string
+		Status      string
+		CopyQueue   float64
+		CopyStatus  string
+		ReplayQueue float64
+		ReplayStatus string
+	}
+	type DiskInfo struct {
+		Drive   string
+		FreePct float64
+		Status  string
+		Message string
+	}
+	type CertInfo struct {
+		Subject    string
+		DaysLeft   float64
+		Status     string
+		Message    string
+	}
+	var healthOverall *db.HostMetric
+	dagMap := make(map[string]*DAGCopy) // keyed by database label
+	var diskList []DiskInfo
+	var certList []CertInfo
 	var healthUpdatedAt time.Time
-	queueMap := make(map[string]db.HostMetric)
-	// queueByQueue groups mail_queue_messages by queue identity for per-queue display
+	hasHealthMetrics := false
+
+	// Mail Queue
 	type QueueInfo struct {
 		Queue        string
 		DeliveryType string
@@ -589,8 +608,12 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		MessageCount float64
 		Status       string
 	}
+	var queueTotal *db.HostMetric
+	var queueProblemCount *db.HostMetric
 	var queueList []QueueInfo
 	var queueUpdatedAt time.Time
+	hasQueueMetrics := false
+
 	var otherMetrics []db.HostMetric
 
 	for _, m := range hostMetrics {
@@ -621,13 +644,68 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 				mailboxUpdatedAt = m.UpdatedAt
 			}
 		case healthMetrics[m.MetricName]:
-			healthMap[m.MetricName] = m
+			hasHealthMetrics = true
 			if m.UpdatedAt.After(healthUpdatedAt) {
 				healthUpdatedAt = m.UpdatedAt
 			}
+			switch m.MetricName {
+			case "exchange_health":
+				mc := m
+				healthOverall = &mc
+			case "dag_healthy":
+				db := m.Labels["database"]
+				d, ok := dagMap[db]
+				if !ok {
+					d = &DAGCopy{Database: db}
+					dagMap[db] = d
+				}
+				d.Status = m.Status
+			case "dag_copy_queue_length":
+				db := m.Labels["database"]
+				d, ok := dagMap[db]
+				if !ok {
+					d = &DAGCopy{Database: db}
+					dagMap[db] = d
+				}
+				d.CopyQueue = m.MetricValue
+				d.CopyStatus = m.Status
+			case "dag_replay_queue_length":
+				db := m.Labels["database"]
+				d, ok := dagMap[db]
+				if !ok {
+					d = &DAGCopy{Database: db}
+					dagMap[db] = d
+				}
+				d.ReplayQueue = m.MetricValue
+				d.ReplayStatus = m.Status
+			case "disk_free_percent":
+				diskList = append(diskList, DiskInfo{
+					Drive:   m.Labels["drive"],
+					FreePct: m.MetricValue,
+					Status:  m.Status,
+					Message: m.Message,
+				})
+			case "cert_days_remaining":
+				certList = append(certList, CertInfo{
+					Subject:  m.Labels["subject"],
+					DaysLeft: m.MetricValue,
+					Status:   m.Status,
+					Message:  m.Message,
+				})
+			}
 		case queueMetrics[m.MetricName]:
-			queueMap[m.MetricName] = m
-			if m.MetricName == "mail_queue_messages" {
+			hasQueueMetrics = true
+			if m.UpdatedAt.After(queueUpdatedAt) {
+				queueUpdatedAt = m.UpdatedAt
+			}
+			switch m.MetricName {
+			case "mail_queue_total":
+				mc := m
+				queueTotal = &mc
+			case "mail_queue_problem_count":
+				mc := m
+				queueProblemCount = &mc
+			case "mail_queue_messages":
 				queueList = append(queueList, QueueInfo{
 					Queue:        m.Labels["queue"],
 					DeliveryType: m.Labels["delivery_type"],
@@ -636,13 +714,27 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 					Status:       m.Status,
 				})
 			}
-			if m.UpdatedAt.After(queueUpdatedAt) {
-				queueUpdatedAt = m.UpdatedAt
-			}
 		default:
 			otherMetrics = append(otherMetrics, m)
 		}
 	}
+
+	// Build DAG list sorted by database name
+	var dagList []DAGCopy
+	for _, d := range dagMap {
+		dagList = append(dagList, *d)
+	}
+	sort.Slice(dagList, func(i, j int) bool {
+		return dagList[i].Database < dagList[j].Database
+	})
+	// Sort disks by drive letter
+	sort.Slice(diskList, func(i, j int) bool {
+		return diskList[i].Drive < diskList[j].Drive
+	})
+	// Sort certs by days left (ascending = most urgent first)
+	sort.Slice(certList, func(i, j int) bool {
+		return certList[i].DaysLeft < certList[j].DaysLeft
+	})
 
 	// Group mailboxes by domain
 	domainMap := make(map[string]*MailboxDomain)
@@ -690,9 +782,15 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"HostTags":       hostTags,
 		"TagKeys":        tagKeys,
 		"HostMetrics":        otherMetrics,
-		"HealthMap":          healthMap,
+		"HasHealth":          hasHealthMetrics,
+		"HealthOverall":      healthOverall,
+		"DAGList":            dagList,
+		"DiskList":           diskList,
+		"CertList":           certList,
 		"HealthUpdatedAt":    healthUpdatedAt,
-		"QueueMap":           queueMap,
+		"HasQueue":           hasQueueMetrics,
+		"QueueTotal":         queueTotal,
+		"QueueProblemCount":  queueProblemCount,
 		"QueueList":          queueList,
 		"QueueUpdatedAt":     queueUpdatedAt,
 		"MailboxDomains":     mailboxDomains,
