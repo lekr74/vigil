@@ -31,7 +31,10 @@
                 <dd>{{if .Host.GroupID}}<span class="badge badge-info">{{index $groupMap (deref .Host.GroupID)}}</span>{{else}}<span class="badge badge-neutral">none</span>{{end}}</dd>
                 <dt>Tags</dt>
                 <dd>
-                    {{if .Host.Tags}}<div class="tag-list">{{range $i, $t := split .Host.Tags ", "}}<span class="tag">{{$t}}</span>{{end}}</div>{{else}}<span class="badge badge-neutral">none</span>{{end}}
+                    <div style="display:flex;align-items:center;gap:var(--sp-sm);flex-wrap:wrap">
+                        {{if .HostTags}}{{range .HostTags}}<span class="badge badge-info"><strong>{{.Key}}</strong>:{{.Value}}</span>{{end}}{{else}}<span class="badge badge-neutral">none</span>{{end}}
+                        <button class="btn btn-secondary btn-sm" data-action="open-dialog" data-dialog="edit-tags-dialog">Edit</button>
+                    </div>
                 </dd>
                 <dt>Created</dt><dd>{{.Host.CreatedAt.Format "2006-01-02 15:04"}}</dd>
                 <dt>Updated</dt><dd>{{.Host.UpdatedAt.Format "2006-01-02 15:04"}}</dd>
@@ -173,13 +176,47 @@
     </div>
     {{end}}
 
-    {{if not .Checks}}{{if not .ActiveChecks}}{{if not .PluginChecks}}
+    {{if not .Checks}}{{if not .ActiveChecks}}{{if not .PluginChecks}}{{if not .HostMetrics}}
     <div class="empty-state">
         <div class="empty-icon">{{icon "vi-search"}}</div>
         <p>No check results yet</p>
         <p class="empty-hint">Checks will appear here once providers have run</p>
     </div>
-    {{end}}{{end}}{{end}}
+    {{end}}{{end}}{{end}}{{end}}
+
+    {{if .HostMetrics}}
+    <h2 class="section-heading">Metrics</h2>
+    <div class="table-card">
+    <table>
+        <thead>
+            <tr><th class="sortable">Metric</th><th class="sortable">Value</th><th>Labels</th><th class="sortable">Status</th><th>Message</th><th class="sortable">Updated</th></tr>
+        </thead>
+        <tbody>
+            {{range .HostMetrics}}
+            <tr>
+                <td><code>{{.MetricName}}</code></td>
+                <td class="mono">
+                    {{if eq .Unit "bytes"}}{{if ge .MetricValue 1073741824.0}}{{printf "%.1f" (pct .MetricValue 1073741824.0)}} GB{{else if ge .MetricValue 1048576.0}}{{printf "%.1f" (pct .MetricValue 1048576.0)}} MB{{else if ge .MetricValue 1024.0}}{{printf "%.1f" (pct .MetricValue 1024.0)}} KB{{else}}{{printf "%.0f" .MetricValue}} B{{end}}
+                    {{else if eq .Unit "percent"}}{{printf "%.1f" .MetricValue}}%
+                    {{else}}{{printf "%.0f" .MetricValue}}{{if .Unit}} {{.Unit}}{{end}}{{end}}
+                </td>
+                <td>
+                    {{range $k, $v := .Labels}}<span class="badge badge-neutral" style="margin:1px">{{$k}}={{$v}}</span>{{end}}
+                </td>
+                <td>
+                    {{if eq .Status "ok"}}<span class="badge badge-up">ok</span>
+                    {{else if eq .Status "warning"}}<span class="badge badge-warning">warning</span>
+                    {{else if eq .Status "critical"}}<span class="badge badge-danger">critical</span>
+                    {{else}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}
+                </td>
+                <td>{{.Message}}</td>
+                <td>{{.UpdatedAt.Format "15:04:05"}}</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+    </div>
+    {{end}}
 
     {{if $.Config.Grafana.BaseURL}}
     <h2 class="section-heading">Performance Graphs</h2>
@@ -323,6 +360,34 @@
         <div class="dialog-footer">
             <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="add-ac-dialog">Cancel</button>
             <button type="submit" class="btn btn-primary">Create</button>
+        </div>
+    </form>
+</dialog>
+
+<!-- Edit Tags Dialog -->
+<dialog id="edit-tags-dialog">
+    <div class="dialog-header"><h3>Edit Tags</h3></div>
+    <form data-action="save-host-tags" data-host-id="{{with .Data}}{{.Host.ID}}{{end}}">
+        <div class="dialog-body">
+            <p style="color:var(--text-muted);font-size:14px;margin-bottom:var(--sp-md)">Add key:value tags to this host. Examples: <code>client:IMS</code>, <code>role:exchange</code>, <code>env:production</code></p>
+            <div id="tags-editor">
+                {{with .Data}}{{range .HostTags}}
+                <div class="tag-row" style="display:flex;gap:var(--sp-sm);margin-bottom:var(--sp-sm);align-items:center">
+                    <input type="text" name="tag_key" value="{{.Key}}" placeholder="key" style="flex:1" list="tag-keys-list">
+                    <span>:</span>
+                    <input type="text" name="tag_value" value="{{.Value}}" placeholder="value" style="flex:1">
+                    <button type="button" class="btn btn-danger btn-sm" data-action="remove-tag-row">{{icon "vi-dismiss"}}</button>
+                </div>
+                {{end}}{{end}}
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="add-tag-row" style="margin-top:var(--sp-sm)">+ Add Tag</button>
+            <datalist id="tag-keys-list">
+                {{with .Data}}{{range .TagKeys}}<option value="{{.}}">{{end}}{{end}}
+            </datalist>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="btn btn-secondary" data-action="close-dialog" data-dialog="edit-tags-dialog">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Tags</button>
         </div>
     </form>
 </dialog>

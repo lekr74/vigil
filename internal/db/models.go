@@ -200,3 +200,23 @@ type ActiveCheckHistoryPoint struct {
 	Status    string    `json:"status"`
 	LatencyMs *int      `json:"latency_ms"`
 }
+
+type Tag struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+type HostMetric struct {
+	ID          int64             `json:"id"`
+	HostID      int64             `json:"host_id"`
+	MetricName  string            `json:"metric_name"`
+	MetricValue float64           `json:"metric_value"`
+	Unit        string            `json:"unit"`
+	Labels      map[string]string `json:"labels"`
+	Status      string            `json:"status"`
+	Message     string            `json:"message"`
+	UpdatedAt   time.Time         `json:"updated_at"`
+
+	// Transient field (not persisted, populated by JOIN)
+	Hostname string `json:"hostname,omitempty"`
+}

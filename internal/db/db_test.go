@@ -1089,3 +1089,329 @@ func TestEnsureDefaultPingChecks(t *testing.T) {
 		t.Fatalf("expected 2 checks after idempotent call, got %d", len(checks))
 	}
 }
+
+// ============================================================
+// HOST TAGS
+// ============================================================
+
+func TestSetAndGetHostTags(t *testing.T) {
+	db := setupTestDB(t)
+	h := &Host{Hostname: "tag-host-01"}
+	CreateHost(db, h)
+
+	tags := []Tag{
+		{Key: "client", Value: "acme"},
+		{Key: "role", Value: "exchange"},
+		{Key: "env", Value: "production"},
+	}
+	if err := SetHostTags(db, h.ID, tags); err != nil {
+		t.Fatalf("SetHostTags failed: %v", err)
+	}
+
+	got, err := GetHostTags(db, h.ID)
+	if err != nil {
+		t.Fatalf("GetHostTags failed: %v", err)
+	}
+	if len(got) != 3 {
+		t.Fatalf("expected 3 tags, got %d", len(got))
+	}
+	// Tags are ordered by key, value
+	if got[0].Key != "client" || got[0].Value != "acme" {
+		t.Errorf("tag[0] = %v, want client:acme", got[0])
+	}
+}
+
+func TestSetHostTags_Replace(t *testing.T) {
+	db := setupTestDB(t)
+	h := &Host{Hostname: "tag-host-02"}
+	CreateHost(db, h)
+
+	SetHostTags(db, h.ID, []Tag{{Key: "old", Value: "val"}})
+	SetHostTags(db, h.ID, []Tag{{Key: "new", Value: "val"}})
+
+	got, _ := GetHostTags(db, h.ID)
+	if len(got) != 1 {
+		t.Fatalf("expected 1 tag after replace, got %d", len(got))
+	}
+	if got[0].Key != "new" {
+		t.Errorf("expected key=new, got %s", got[0].Key)
+	}
+}
+
+func TestListHostsByTag(t *testing.T) {
+	db := setupTestDB(t)
+	h1 := &Host{Hostname: "exchange-01"}
+	h2 := &Host{Hostname: "web-01"}
+	CreateHost(db, h1)
+	CreateHost(db, h2)
+
+	SetHostTags(db, h1.ID, []Tag{{Key: "client", Value: "acme"}})
+	SetHostTags(db, h2.ID, []Tag{{Key: "client", Value: "other"}})
+
+	hosts, err := ListHostsByTag(db, "client", "acme")
+	if err != nil {
+		t.Fatalf("ListHostsByTag failed: %v", err)
+	}
+	if len(hosts) != 1 {
+		t.Fatalf("expected 1 host, got %d", len(hosts))
+	}
+	if hosts[0].Hostname != "exchange-01" {
+		t.Errorf("expected exchange-01, got %s", hosts[0].Hostname)
+	}
+}
+
+func TestListTagKeysAndValues(t *testing.T) {
+	db := setupTestDB(t)
+	h := &Host{Hostname: "tagkv-host"}
+	CreateHost(db, h)
+
+	SetHostTags(db, h.ID, []Tag{
+		{Key: "client", Value: "acme"},
+		{Key: "role", Value: "exchange"},
+	})
+
+	keys, err := ListTagKeys(db)
+	if err != nil {
+		t.Fatalf("ListTagKeys failed: %v", err)
+	}
+	if len(keys) != 2 {
+		t.Fatalf("expected 2 keys, got %d", len(keys))
+	}
+
+	values, err := ListTagValues(db, "client")
+	if err != nil {
+		t.Fatalf("ListTagValues failed: %v", err)
+	}
+	if len(values) != 1 || values[0] != "acme" {
+		t.Errorf("expected [acme], got %v", values)
+	}
+}
+
+func TestListHostsWithTagFilter(t *testing.T) {
+	db := setupTestDB(t)
+	h1 := &Host{Hostname: "filter-host-01"}
+	h2 := &Host{Hostname: "filter-host-02"}
+	CreateHost(db, h1)
+	CreateHost(db, h2)
+
+	SetHostTags(db, h1.ID, []Tag{{Key: "client", Value: "IMS"}})
+	SetHostTags(db, h2.ID, []Tag{{Key: "client", Value: "other"}})
+
+	hosts, err := ListHosts(db, "client:IMS", "", "")
+	if err != nil {
+		t.Fatalf("ListHosts with tag filter failed: %v", err)
+	}
+	if len(hosts) != 1 {
+		t.Fatalf("expected 1 host, got %d", len(hosts))
+	}
+	if hosts[0].Hostname != "filter-host-01" {
+		t.Errorf("expected filter-host-01, got %s", hosts[0].Hostname)
+	}
+}
+
+// ============================================================
+// HOST METRICS
+// ============================================================
+
+func TestUpsertAndGetHostMetrics(t *testing.T) {
+	db := setupTestDB(t)
+	h := &Host{Hostname: "metric-host-01"}
+	CreateHost(db, h)
+
+	m := &HostMetric{
+		MetricName:  "mailbox_size_bytes",
+		MetricValue: 5120000000,
+		Unit:        "bytes",
+		Labels:      map[string]string{"user": "dupont@client.fr"},
+		Status:      "critical",
+		Message:     "Quota 96% used",
+	}
+	if err := UpsertHostMetric(db, h.ID, m); err != nil {
+		t.Fatalf("UpsertHostMetric failed: %v", err)
+	}
+
+	metrics, err := GetHostMetrics(db, h.ID)
+	if err != nil {
+		t.Fatalf("GetHostMetrics failed: %v", err)
+	}
+	if len(metrics) != 1 {
+		t.Fatalf("expected 1 metric, got %d", len(metrics))
+	}
+	if metrics[0].MetricName != "mailbox_size_bytes" {
+		t.Errorf("name = %s, want mailbox_size_bytes", metrics[0].MetricName)
+	}
+	if metrics[0].Status != "critical" {
+		t.Errorf("status = %s, want critical", metrics[0].Status)
+	}
+	if metrics[0].Labels["user"] != "dupont@client.fr" {
+		t.Errorf("labels[user] = %s, want dupont@client.fr", metrics[0].Labels["user"])
+	}
+}
+
+func TestUpsertHostMetric_Update(t *testing.T) {
+	db := setupTestDB(t)
+	h := &Host{Hostname: "metric-update-host"}
+	CreateHost(db, h)
+
+	m := &HostMetric{
+		MetricName:  "dag_healthy",
+		MetricValue: 1,
+		Unit:        "",
+		Labels:      map[string]string{"database": "DB01"},
+		Status:      "ok",
+		Message:     "All copies healthy",
+	}
+	UpsertHostMetric(db, h.ID, m)
+
+	// Update same metric
+	m.MetricValue = 0
+	m.Status = "critical"
+	m.Message = "Unhealthy"
+	if err := UpsertHostMetric(db, h.ID, m); err != nil {
+		t.Fatalf("UpsertHostMetric (update) failed: %v", err)
+	}
+
+	metrics, _ := GetHostMetrics(db, h.ID)
+	if len(metrics) != 1 {
+		t.Fatalf("expected 1 metric after upsert, got %d", len(metrics))
+	}
+	if metrics[0].MetricValue != 0 {
+		t.Errorf("value = %f, want 0", metrics[0].MetricValue)
+	}
+	if metrics[0].Status != "critical" {
+		t.Errorf("status = %s, want critical", metrics[0].Status)
+	}
+}
+
+func TestUpsertHostMetrics_Batch(t *testing.T) {
+	db := setupTestDB(t)
+	h := &Host{Hostname: "metric-batch-host"}
+	CreateHost(db, h)
+
+	metrics := []HostMetric{
+		{MetricName: "mailbox_size_bytes", MetricValue: 1000, Unit: "bytes", Labels: map[string]string{"user": "a@b.com"}, Status: "ok"},
+		{MetricName: "mailbox_size_bytes", MetricValue: 2000, Unit: "bytes", Labels: map[string]string{"user": "c@d.com"}, Status: "warning"},
+		{MetricName: "dag_healthy", MetricValue: 1, Unit: "", Labels: map[string]string{"database": "DB01"}, Status: "ok"},
+	}
+	if err := UpsertHostMetrics(db, h.ID, metrics); err != nil {
+		t.Fatalf("UpsertHostMetrics failed: %v", err)
+	}
+
+	got, _ := GetHostMetrics(db, h.ID)
+	if len(got) != 3 {
+		t.Fatalf("expected 3 metrics, got %d", len(got))
+	}
+}
+
+func TestGetHostMetricsByName(t *testing.T) {
+	db := setupTestDB(t)
+	h := &Host{Hostname: "metric-filter-host"}
+	CreateHost(db, h)
+
+	UpsertHostMetrics(db, h.ID, []HostMetric{
+		{MetricName: "mailbox_size_bytes", MetricValue: 1000, Labels: map[string]string{"user": "a@b.com"}, Status: "ok"},
+		{MetricName: "dag_healthy", MetricValue: 1, Labels: map[string]string{"database": "DB01"}, Status: "ok"},
+	})
+
+	got, err := GetHostMetricsByName(db, h.ID, "mailbox_size_bytes")
+	if err != nil {
+		t.Fatalf("GetHostMetricsByName failed: %v", err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("expected 1, got %d", len(got))
+	}
+}
+
+func TestListMetricAlerts(t *testing.T) {
+	db := setupTestDB(t)
+	h := &Host{Hostname: "alert-host"}
+	CreateHost(db, h)
+
+	UpsertHostMetrics(db, h.ID, []HostMetric{
+		{MetricName: "metric_ok", MetricValue: 1, Labels: map[string]string{}, Status: "ok"},
+		{MetricName: "metric_warn", MetricValue: 80, Labels: map[string]string{}, Status: "warning", Message: "high usage"},
+		{MetricName: "metric_crit", MetricValue: 99, Labels: map[string]string{}, Status: "critical", Message: "very high"},
+	})
+
+	alerts, err := ListMetricAlerts(db)
+	if err != nil {
+		t.Fatalf("ListMetricAlerts failed: %v", err)
+	}
+	if len(alerts) != 2 {
+		t.Fatalf("expected 2 alerts (warning+critical), got %d", len(alerts))
+	}
+	// Critical should come first
+	if alerts[0].Status != "critical" {
+		t.Errorf("first alert status = %s, want critical", alerts[0].Status)
+	}
+	if alerts[0].Hostname != "alert-host" {
+		t.Errorf("hostname = %s, want alert-host", alerts[0].Hostname)
+	}
+}
+
+func TestDeleteStaleMetrics(t *testing.T) {
+	db := setupTestDB(t)
+	h := &Host{Hostname: "stale-host"}
+	CreateHost(db, h)
+
+	UpsertHostMetric(db, h.ID, &HostMetric{
+		MetricName: "old_metric", MetricValue: 1, Labels: map[string]string{}, Status: "ok",
+	})
+
+	// Force updated_at to be old
+	db.Exec("UPDATE host_metrics SET updated_at = datetime('now', '-48 hours')")
+
+	count, err := DeleteStaleMetrics(db, 24*time.Hour)
+	if err != nil {
+		t.Fatalf("DeleteStaleMetrics failed: %v", err)
+	}
+	if count != 1 {
+		t.Errorf("expected 1 deleted, got %d", count)
+	}
+
+	remaining, _ := GetHostMetrics(db, h.ID)
+	if len(remaining) != 0 {
+		t.Errorf("expected 0 remaining metrics, got %d", len(remaining))
+	}
+}
+
+func TestListMetricNames(t *testing.T) {
+	db := setupTestDB(t)
+	h := &Host{Hostname: "names-host"}
+	CreateHost(db, h)
+
+	UpsertHostMetrics(db, h.ID, []HostMetric{
+		{MetricName: "mailbox_size_bytes", MetricValue: 1, Labels: map[string]string{}, Status: "ok"},
+		{MetricName: "dag_healthy", MetricValue: 1, Labels: map[string]string{}, Status: "ok"},
+	})
+
+	names, err := ListMetricNames(db)
+	if err != nil {
+		t.Fatalf("ListMetricNames failed: %v", err)
+	}
+	if len(names) != 2 {
+		t.Fatalf("expected 2 names, got %d", len(names))
+	}
+}
+
+func TestMigrations_HostTags(t *testing.T) {
+	db := setupTestDB(t)
+
+	// Verify host_tags table exists
+	var count int
+	err := db.QueryRow("SELECT COUNT(*) FROM host_tags").Scan(&count)
+	if err != nil {
+		t.Errorf("host_tags table does not exist: %v", err)
+	}
+}
+
+func TestMigrations_HostMetrics(t *testing.T) {
+	db := setupTestDB(t)
+
+	// Verify host_metrics table exists
+	var count int
+	err := db.QueryRow("SELECT COUNT(*) FROM host_metrics").Scan(&count)
+	if err != nil {
+		t.Errorf("host_metrics table does not exist: %v", err)
+	}
+}

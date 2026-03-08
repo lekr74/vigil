@@ -1053,6 +1053,45 @@ async function saveHostChannels(hostId, form) {
     }
 }
 
+// ============================================================
+// Host Tags
+// ============================================================
+
+function addTagRow() {
+    const editor = document.getElementById('tags-editor');
+    if (!editor) return;
+    const row = document.createElement('div');
+    row.className = 'tag-row';
+    row.style.cssText = 'display:flex;gap:var(--sp-sm);margin-bottom:var(--sp-sm);align-items:center';
+    row.innerHTML = `
+        <input type="text" name="tag_key" placeholder="key" style="flex:1" list="tag-keys-list">
+        <span>:</span>
+        <input type="text" name="tag_value" placeholder="value" style="flex:1">
+        <button type="button" class="btn btn-danger btn-sm" data-action="remove-tag-row">&times;</button>
+    `;
+    editor.appendChild(row);
+}
+
+async function saveHostTags(hostId) {
+    const dialog = document.getElementById('edit-tags-dialog');
+    const keys = dialog.querySelectorAll('input[name="tag_key"]');
+    const values = dialog.querySelectorAll('input[name="tag_value"]');
+    const tags = [];
+    for (let i = 0; i < keys.length; i++) {
+        const k = keys[i].value.trim();
+        const v = values[i].value.trim();
+        if (k) tags.push({ key: k, value: v });
+    }
+    try {
+        await apiCall('PUT', `/api/v1/hosts/${hostId}/tags`, tags);
+        showToast('Tags saved');
+        closeDialog('edit-tags-dialog');
+        location.reload();
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
 async function triggerActiveCheck(id, btn) {
     btn.classList.add('spin');
     btn.disabled = true;
@@ -1186,6 +1225,8 @@ document.addEventListener('click', (e) => {
 
         case 'confirm-adopt-host': confirmAction('Adopt host ' + el.dataset.name + '?', () => adoptHost(el.dataset.id)); break;
         case 'confirm-dismiss-host': confirmAction('Dismiss ' + el.dataset.name + '?', () => dismissHost(el.dataset.id)); break;
+        case 'add-tag-row': addTagRow(); break;
+        case 'remove-tag-row': el.closest('.tag-row').remove(); break;
 
         case 'toggle-check-details': {
             const checkId = el.dataset.check;
@@ -1212,6 +1253,7 @@ document.addEventListener('submit', (e) => {
         case 'add-alias': addAlias(form.dataset.hostId, form); break;
         case 'save-expectations': saveExpectations(form.dataset.hostId); break;
         case 'save-host-channels': saveHostChannels(form.dataset.hostId, form); break;
+        case 'save-host-tags': saveHostTags(form.dataset.hostId); break;
         case 'create-group': createGroup(form); break;
         case 'update-group': updateGroup(form.elements.id.value, form); break;
         case 'update-group-detail': updateGroup(form.dataset.groupId, form); break;

@@ -342,6 +342,12 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
+	// Metric alerts (warning/critical)
+	metricAlerts, _ := db.ListMetricAlerts(s.DB)
+
+	// Client filter values for dropdown
+	clientValues, _ := db.ListTagValues(s.DB, "client")
+
 	data := map[string]any{
 		"Summary":           summary,
 		"Gaps":              gaps,
@@ -352,6 +358,8 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 		"AvgUptime":         avgUptime,
 		"ChecksWithHistory": checksWithHistory,
 		"HostMap":           hostMap,
+		"MetricAlerts":      metricAlerts,
+		"ClientValues":      clientValues,
 	}
 
 	renderTemplate(w, "dashboard.html", s.newPageData(r, "Dashboard", data))
@@ -383,12 +391,16 @@ func (s *Server) webHosts(w http.ResponseWriter, r *http.Request) {
 		groupMap[g.ID] = name
 	}
 
+	// Client values for filter dropdown
+	clientValues, _ := db.ListTagValues(s.DB, "client")
+
 	data := map[string]any{
 		"Hosts":          hosts,
 		"Services":       services,
 		"Groups":         groups,
 		"GroupMap":        groupMap,
 		"CheckSummaries": checkSummaries,
+		"ClientValues":   clientValues,
 		"Filter": map[string]string{
 			"tag":    tag,
 			"search": search,
@@ -510,6 +522,13 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		hostChannelSet[cid] = true
 	}
 
+	// Host tags (key:value)
+	hostTags, _ := db.GetHostTags(s.DB, id)
+	tagKeys, _ := db.ListTagKeys(s.DB)
+
+	// Host metrics
+	hostMetrics, _ := db.GetHostMetrics(s.DB, id)
+
 	data := map[string]any{
 		"Host":           host,
 		"Checks":         checks,
@@ -527,6 +546,9 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"Channels":       channels,
 		"HostChannelIDs": hostChannelIDs,
 		"HostChannelSet": hostChannelSet,
+		"HostTags":       hostTags,
+		"TagKeys":        tagKeys,
+		"HostMetrics":    hostMetrics,
 	}
 
 	renderTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data))

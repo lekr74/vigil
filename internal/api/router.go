@@ -113,6 +113,7 @@ func registerProtectedRoutes(r chi.Router, s *Server) {
 	r.Route("/api/v1/sentinel", func(r chi.Router) {
 		r.Get("/config", s.GetSentinelConfig)
 		r.Post("/results", s.PostSentinelResults)
+		r.Post("/metrics", s.PostSentinelMetrics)
 	})
 
 	// Admin-only routes
@@ -137,6 +138,9 @@ func registerProtectedRoutes(r chi.Router, s *Server) {
 			r.Get("/hosts/{id}/active-checks", s.ListActiveChecksByHostAPI)
 			r.Get("/hosts/{id}/channels", s.ListHostChannelsAPI)
 			r.Put("/hosts/{id}/channels", s.SetHostChannelsAPI)
+			r.Get("/hosts/{id}/tags", s.GetHostTags)
+			r.Put("/hosts/{id}/tags", s.SetHostTags)
+			r.Get("/hosts/{id}/metrics", s.GetHostMetrics)
 
 			// Service Groups
 			r.Get("/groups", s.ListGroups)
@@ -196,6 +200,14 @@ func registerProtectedRoutes(r chi.Router, s *Server) {
 			r.Put("/channels/{id}", s.UpdateNotificationChannel)
 			r.Delete("/channels/{id}", s.DeleteNotificationChannel)
 			r.Post("/channels/{id}/test", s.TestNotificationChannel)
+
+			// Tags
+			r.Get("/tags", s.ListTagKeys)
+			r.Get("/tags/{key}/values", s.ListTagValues)
+
+			// Metrics (read)
+			r.Get("/metrics/alerts", s.GetMetricAlerts)
+			r.Get("/metrics/names", s.GetMetricNames)
 
 			// Discovered hosts
 			r.Get("/discovered", s.ListDiscovered)
