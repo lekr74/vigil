@@ -47,6 +47,11 @@ func (s *Server) PostSentinelMetrics(w http.ResponseWriter, r *http.Request) {
 	// Resolve host by hostname
 	host, err := db.FindHostByIdentifier(s.DB, body.Host)
 	if err != nil {
+		slog.Error("sentinel metrics: failed to find host", "host", body.Host, "error", err)
+		writeError(w, http.StatusInternalServerError, "internal server error")
+		return
+	}
+	if host == nil {
 		// Auto-create host if not found
 		host = &db.Host{
 			Hostname: body.Host,

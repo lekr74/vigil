@@ -1048,10 +1048,12 @@ func UpsertDiscoveredHost(db *sql.DB, identifier string, serviceID int64, metada
 }
 
 func FindHostByIdentifier(db *sql.DB, identifier string) (*Host, error) {
+	const cols = "id, hostname, display_name, description, tags, group_id, created_at, updated_at"
+
 	// Try exact hostname match first
 	h := &Host{}
 	err := db.QueryRow(
-		"SELECT id, hostname, display_name, description, tags, group_id, created_at, updated_at FROM hosts WHERE hostname = ?", identifier,
+		"SELECT "+cols+" FROM hosts WHERE hostname = ?", identifier,
 	).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.GroupID, &h.CreatedAt, &h.UpdatedAt)
 	if err == nil {
 		return h, nil
@@ -1060,12 +1062,34 @@ func FindHostByIdentifier(db *sql.DB, identifier string) (*Host, error) {
 		return nil, fmt.Errorf("db: find host by hostname: %w", err)
 	}
 
-	// Try alias match
+	// Try case-insensitive hostname match (e.g. "EX2" → "ex2.monmailpro.lu")
+	err = db.QueryRow(
+		"SELECT "+cols+" FROM hosts WHERE LOWER(hostname) = LOWER(?)", identifier,
+	).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.GroupID, &h.CreatedAt, &h.UpdatedAt)
+	if err == nil {
+		return h, nil
+	}
+	if err != sql.ErrNoRows {
+		return nil, fmt.Errorf("db: find host by hostname ci: %w", err)
+	}
+
+	// Try short hostname prefix match (e.g. "EX2" matches "ex2.monmailpro.lu")
+	err = db.QueryRow(
+		"SELECT "+cols+" FROM hosts WHERE LOWER(hostname) LIKE LOWER(?) || '.%' LIMIT 1", identifier,
+	).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.GroupID, &h.CreatedAt, &h.UpdatedAt)
+	if err == nil {
+		return h, nil
+	}
+	if err != sql.ErrNoRows {
+		return nil, fmt.Errorf("db: find host by short hostname: %w", err)
+	}
+
+	// Try alias match (case-insensitive)
 	err = db.QueryRow(`
 		SELECT h.id, h.hostname, h.display_name, h.description, h.tags, h.group_id, h.created_at, h.updated_at
 		FROM hosts h
 		JOIN host_aliases ha ON ha.host_id = h.id
-		WHERE ha.alias = ?
+		WHERE LOWER(ha.alias) = LOWER(?)
 		LIMIT 1
 	`, identifier).Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.GroupID, &h.CreatedAt, &h.UpdatedAt)
 	if err == nil {
