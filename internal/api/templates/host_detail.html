@@ -135,14 +135,8 @@
             <tr class="check-group-row" data-action="toggle-check-details" data-check="{{$checkID}}">
                 <td><span class="badge badge-neutral">{{$check.PluginType}}</span></td>
                 <td class="mono">{{$check.Target}}</td>
-                <td>
-                    {{if eq .WorstStatus "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
-                    {{else if eq .WorstStatus "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
-                    {{else if eq .WorstStatus "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
-                    {{else if eq .WorstStatus "skipped"}}<span class="badge badge-neutral">{{icon "vi-status-degraded"}} skipped</span>
-                    {{else}}<span class="badge badge-neutral">pending</span>{{end}}
-                </td>
-                <td>{{if .UpCount}}<span class="badge badge-up">{{.UpCount}} up</span>{{end}}{{if .DegradedCount}}<span class="badge badge-degraded">{{.DegradedCount}} degraded</span>{{end}}{{if .DownCount}}<span class="badge badge-down">{{.DownCount}} down</span>{{end}}</td>
+                <td>{{if .UpCount}}<span class="badge badge-up">{{.UpCount}} up</span> {{end}}{{if .DegradedCount}}<span class="badge badge-degraded">{{.DegradedCount}} degraded</span> {{end}}{{if .DownCount}}<span class="badge badge-down">{{.DownCount}} down</span> {{end}}{{if not (len $results)}}<span class="badge badge-neutral">pending</span>{{end}}</td>
+                <td>{{len $results}} source{{if gt (len $results) 1}}s{{end}}</td>
                 <td>
                     <div class="actions">
                         <button class="btn-icon-sm btn-icon-ok" title="Trigger" data-action="trigger-active-check" data-id="{{$checkID}}">{{icon "vi-trigger"}}</button>
