@@ -179,7 +179,7 @@
     {{end}}{{end}}{{end}}{{end}}
 
     {{if .MailboxDomains}}
-    <h2 class="section-heading">Mailboxes</h2>
+    <h2 class="section-heading">Mailboxes <small style="font-weight:normal;color:var(--pico-muted-color)">updated {{.MailboxUpdatedAt.Format "2006-01-02 15:04"}}</small></h2>
     {{range .MailboxDomains}}
     <details class="plugin-group">
         <summary><strong>{{.Domain}}</strong> <span class="badge badge-neutral">{{len .Rows}}</span></summary>

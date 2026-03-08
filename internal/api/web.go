@@ -557,6 +557,7 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	mailboxMap := make(map[string]*MailboxRow)
 	var otherMetrics []db.HostMetric
+	var mailboxUpdatedAt time.Time
 	for _, m := range hostMetrics {
 		user := m.Labels["user"]
 		if user != "" && (m.MetricName == "mailbox_size_bytes" || m.MetricName == "mailbox_usage_percent") {
@@ -575,6 +576,9 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 				row.Message = m.Message
 			} else if m.MetricName == "mailbox_usage_percent" {
 				row.Percent = m.MetricValue
+			}
+			if m.UpdatedAt.After(mailboxUpdatedAt) {
+				mailboxUpdatedAt = m.UpdatedAt
 			}
 		} else {
 			otherMetrics = append(otherMetrics, m)
@@ -627,8 +631,9 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"HostChannelSet": hostChannelSet,
 		"HostTags":       hostTags,
 		"TagKeys":        tagKeys,
-		"HostMetrics":     otherMetrics,
-		"MailboxDomains":  mailboxDomains,
+		"HostMetrics":        otherMetrics,
+		"MailboxDomains":     mailboxDomains,
+		"MailboxUpdatedAt":   mailboxUpdatedAt,
 	}
 
 	renderTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data))
