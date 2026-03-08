@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"os"
@@ -458,6 +459,77 @@ func applyMigrations(db *sql.DB) {
 		value TEXT NOT NULL
 	)`)
 	slog.Info("migration: ensured settings table")
+
+	// Create host_tags table (key:value tags on hosts)
+	db.Exec(`CREATE TABLE IF NOT EXISTS host_tags (
+		host_id INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+		key     TEXT NOT NULL,
+		value   TEXT NOT NULL DEFAULT '',
+		PRIMARY KEY (host_id, key, value)
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_host_tags_key_value ON host_tags(key, value)`)
+	slog.Info("migration: ensured host_tags table")
+
+	// Migrate existing JSON tags to host_tags table
+	migrateJSONTagsToHostTags(db)
+
+	// Create host_metrics table (current-state metrics pushed by sentinels/scripts)
+	db.Exec(`CREATE TABLE IF NOT EXISTS host_metrics (
+		id           INTEGER PRIMARY KEY AUTOINCREMENT,
+		host_id      INTEGER NOT NULL REFERENCES hosts(id) ON DELETE CASCADE,
+		metric_name  TEXT NOT NULL,
+		metric_value REAL NOT NULL,
+		unit         TEXT NOT NULL DEFAULT '',
+		labels       TEXT NOT NULL DEFAULT '{}',
+		status       TEXT NOT NULL DEFAULT 'ok',
+		message      TEXT NOT NULL DEFAULT '',
+		updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(host_id, metric_name, labels)
+	)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_hm_host ON host_metrics(host_id)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_hm_name ON host_metrics(metric_name)`)
+	db.Exec(`CREATE INDEX IF NOT EXISTS idx_hm_status ON host_metrics(status)`)
+	slog.Info("migration: ensured host_metrics table")
+}
+
+// migrateJSONTagsToHostTags migrates old JSON array tags from hosts.tags to the host_tags table.
+// A simple tag "exchange" becomes key="tag", value="exchange".
+// This is idempotent: it only migrates hosts that have JSON tags but no entries in host_tags yet.
+func migrateJSONTagsToHostTags(db *sql.DB) {
+	rows, err := db.Query(`SELECT id, tags FROM hosts WHERE tags IS NOT NULL AND tags != '' AND tags != '[]'`)
+	if err != nil {
+		slog.Warn("migration: failed to query hosts for tag migration", "error", err)
+		return
+	}
+	defer rows.Close()
+
+	var migrated int
+	for rows.Next() {
+		var hostID int64
+		var tagsJSON string
+		if err := rows.Scan(&hostID, &tagsJSON); err != nil {
+			continue
+		}
+
+		// Check if already migrated (has any host_tags entries)
+		var count int
+		db.QueryRow(`SELECT COUNT(*) FROM host_tags WHERE host_id = ?`, hostID).Scan(&count)
+		if count > 0 {
+			continue
+		}
+
+		var tags []string
+		if err := json.Unmarshal([]byte(tagsJSON), &tags); err != nil {
+			continue
+		}
+		for _, t := range tags {
+			db.Exec(`INSERT OR IGNORE INTO host_tags (host_id, key, value) VALUES (?, 'tag', ?)`, hostID, t)
+		}
+		migrated++
+	}
+	if migrated > 0 {
+		slog.Info("migration: migrated JSON tags to host_tags", "hosts", migrated)
+	}
 }
 
 // OpenMemoryForTest opens an in-memory SQLite database and registers cleanup.

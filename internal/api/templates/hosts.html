@@ -16,7 +16,13 @@
 <form method="get" action="/hosts" id="filter-panel" class="filter-panel" {{if not (or $filter.search $filter.tag $filter.group)}}hidden{{end}}>
     <div class="filter-row">
         <input type="text" name="search" placeholder="Search hostname..." value="{{$filter.search}}">
-        <input type="text" name="tag" placeholder="Tag..." value="{{$filter.tag}}">
+        <input type="text" name="tag" placeholder="Tag (key:value)..." value="{{$filter.tag}}">
+        {{if .ClientValues}}
+        <select onchange="if(this.value){document.querySelector('input[name=tag]').value='client:'+this.value;this.form.submit()}">
+            <option value="">Filter by client...</option>
+            {{range .ClientValues}}<option value="{{.}}" {{if eq $filter.tag (printf "client:%s" .)}}selected{{end}}>{{.}}</option>{{end}}
+        </select>
+        {{end}}
         <select name="group">
             <option value="">All groups</option>
             {{range .Groups}}

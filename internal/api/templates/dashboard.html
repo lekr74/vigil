@@ -6,6 +6,14 @@
 {{with .Summary}}
 <div class="page-header">
     <h1>Dashboard</h1>
+    {{if $d.ClientValues}}
+    <form method="get" action="/" style="margin:0">
+        <select name="client" onchange="this.form.submit()" style="min-width:180px">
+            <option value="">All clients</option>
+            {{range $d.ClientValues}}<option value="{{.}}">{{.}}</option>{{end}}
+        </select>
+    </form>
+    {{end}}
 </div>
 
 <!-- ==================== Stat Cards ==================== -->
@@ -213,6 +221,34 @@
             <td>{{.Title}}</td>
             <td>{{.StartedAt.Format "Jan 02 15:04"}}</td>
             <td>{{incidentDuration .}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+<!-- ==================== Metric Alerts ==================== -->
+{{if .MetricAlerts}}
+<h2 class="section-heading">Metric Alerts ({{len .MetricAlerts}})</h2>
+<div class="table-card">
+<table>
+    <thead>
+        <tr><th>Host</th><th>Metric</th><th>Labels</th><th>Status</th><th>Message</th><th>Updated</th></tr>
+    </thead>
+    <tbody>
+        {{range .MetricAlerts}}
+        <tr>
+            <td><strong>{{.Hostname}}</strong></td>
+            <td><code>{{.MetricName}}</code></td>
+            <td>{{range $k, $v := .Labels}}<span class="badge badge-neutral" style="margin:1px">{{$k}}={{$v}}</span>{{end}}</td>
+            <td>
+                {{if eq .Status "warning"}}<span class="badge badge-warning">warning</span>
+                {{else if eq .Status "critical"}}<span class="badge badge-danger">critical</span>
+                {{else}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}
+            </td>
+            <td>{{.Message}}</td>
+            <td>{{.UpdatedAt.Format "15:04:05"}}</td>
         </tr>
         {{end}}
     </tbody>

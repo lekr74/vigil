@@ -92,8 +92,16 @@ func ListHosts(db *sql.DB, tag, search, groupName string) ([]Host, error) {
 	}
 
 	if tag != "" {
-		conditions = append(conditions, "h.tags LIKE ?")
-		args = append(args, "%\""+tag+"\"%")
+		// Support key:value format for host_tags table
+		if parts := strings.SplitN(tag, ":", 2); len(parts) == 2 {
+			query += ` JOIN host_tags ht ON ht.host_id = h.id`
+			conditions = append(conditions, "ht.key = ? AND ht.value = ?")
+			args = append(args, parts[0], parts[1])
+		} else {
+			// Legacy: search in old JSON tags column
+			conditions = append(conditions, "h.tags LIKE ?")
+			args = append(args, "%\""+tag+"\"%")
+		}
 	}
 	if search != "" {
 		conditions = append(conditions, "(h.hostname LIKE ? OR h.display_name LIKE ?)")
@@ -1853,6 +1861,259 @@ func GetServiceAvailability(database *sql.DB, since time.Time) ([]ServiceAvailab
 		avail = append(avail, sa)
 	}
 	return avail, nil
+}
+
+// ============================================================
+// PUBLIC STATUS PAGE
+// ============================================================
+
+// ============================================================
+// HOST TAGS
+// ============================================================
+
+func SetHostTags(database *sql.DB, hostID int64, tags []Tag) error {
+	tx, err := database.Begin()
+	if err != nil {
+		return fmt.Errorf("db: begin tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	if _, err := tx.Exec(`DELETE FROM host_tags WHERE host_id = ?`, hostID); err != nil {
+		return fmt.Errorf("db: delete host tags: %w", err)
+	}
+	for _, t := range tags {
+		if t.Key == "" {
+			continue
+		}
+		if _, err := tx.Exec(`INSERT INTO host_tags (host_id, key, value) VALUES (?, ?, ?)`, hostID, t.Key, t.Value); err != nil {
+			return fmt.Errorf("db: insert host tag: %w", err)
+		}
+	}
+	return tx.Commit()
+}
+
+func GetHostTags(database *sql.DB, hostID int64) ([]Tag, error) {
+	rows, err := database.Query(`SELECT key, value FROM host_tags WHERE host_id = ? ORDER BY key, value`, hostID)
+	if err != nil {
+		return nil, fmt.Errorf("db: get host tags: %w", err)
+	}
+	defer rows.Close()
+
+	var tags []Tag
+	for rows.Next() {
+		var t Tag
+		if err := rows.Scan(&t.Key, &t.Value); err != nil {
+			return nil, fmt.Errorf("db: scan host tag: %w", err)
+		}
+		tags = append(tags, t)
+	}
+	return tags, nil
+}
+
+func ListHostsByTag(database *sql.DB, key, value string) ([]Host, error) {
+	rows, err := database.Query(`
+		SELECT h.id, h.hostname, h.display_name, h.description, h.tags, h.group_id, h.created_at, h.updated_at
+		FROM hosts h
+		JOIN host_tags ht ON ht.host_id = h.id
+		WHERE ht.key = ? AND ht.value = ?
+		ORDER BY h.hostname`, key, value)
+	if err != nil {
+		return nil, fmt.Errorf("db: list hosts by tag: %w", err)
+	}
+	defer rows.Close()
+
+	var hosts []Host
+	for rows.Next() {
+		var h Host
+		if err := rows.Scan(&h.ID, &h.Hostname, &h.DisplayName, &h.Description, &h.Tags, &h.GroupID, &h.CreatedAt, &h.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan host by tag: %w", err)
+		}
+		hosts = append(hosts, h)
+	}
+	return hosts, nil
+}
+
+func ListTagKeys(database *sql.DB) ([]string, error) {
+	rows, err := database.Query(`SELECT DISTINCT key FROM host_tags ORDER BY key`)
+	if err != nil {
+		return nil, fmt.Errorf("db: list tag keys: %w", err)
+	}
+	defer rows.Close()
+
+	var keys []string
+	for rows.Next() {
+		var k string
+		if err := rows.Scan(&k); err != nil {
+			return nil, fmt.Errorf("db: scan tag key: %w", err)
+		}
+		keys = append(keys, k)
+	}
+	return keys, nil
+}
+
+func ListTagValues(database *sql.DB, key string) ([]string, error) {
+	rows, err := database.Query(`SELECT DISTINCT value FROM host_tags WHERE key = ? ORDER BY value`, key)
+	if err != nil {
+		return nil, fmt.Errorf("db: list tag values: %w", err)
+	}
+	defer rows.Close()
+
+	var values []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, fmt.Errorf("db: scan tag value: %w", err)
+		}
+		values = append(values, v)
+	}
+	return values, nil
+}
+
+// ============================================================
+// HOST METRICS
+// ============================================================
+
+func UpsertHostMetric(database *sql.DB, hostID int64, m *HostMetric) error {
+	labelsJSON, err := json.Marshal(m.Labels)
+	if err != nil {
+		return fmt.Errorf("db: marshal metric labels: %w", err)
+	}
+	_, err = database.Exec(`
+		INSERT INTO host_metrics (host_id, metric_name, metric_value, unit, labels, status, message, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+		ON CONFLICT(host_id, metric_name, labels)
+		DO UPDATE SET metric_value = excluded.metric_value, unit = excluded.unit,
+			status = excluded.status, message = excluded.message, updated_at = CURRENT_TIMESTAMP`,
+		hostID, m.MetricName, m.MetricValue, m.Unit, string(labelsJSON), m.Status, m.Message)
+	if err != nil {
+		return fmt.Errorf("db: upsert host metric: %w", err)
+	}
+	return nil
+}
+
+func UpsertHostMetrics(database *sql.DB, hostID int64, metrics []HostMetric) error {
+	tx, err := database.Begin()
+	if err != nil {
+		return fmt.Errorf("db: begin tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	stmt, err := tx.Prepare(`
+		INSERT INTO host_metrics (host_id, metric_name, metric_value, unit, labels, status, message, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+		ON CONFLICT(host_id, metric_name, labels)
+		DO UPDATE SET metric_value = excluded.metric_value, unit = excluded.unit,
+			status = excluded.status, message = excluded.message, updated_at = CURRENT_TIMESTAMP`)
+	if err != nil {
+		return fmt.Errorf("db: prepare upsert: %w", err)
+	}
+	defer stmt.Close()
+
+	for _, m := range metrics {
+		labelsJSON, err := json.Marshal(m.Labels)
+		if err != nil {
+			return fmt.Errorf("db: marshal metric labels: %w", err)
+		}
+		if _, err := stmt.Exec(hostID, m.MetricName, m.MetricValue, m.Unit, string(labelsJSON), m.Status, m.Message); err != nil {
+			return fmt.Errorf("db: upsert host metric %q: %w", m.MetricName, err)
+		}
+	}
+	return tx.Commit()
+}
+
+func GetHostMetrics(database *sql.DB, hostID int64) ([]HostMetric, error) {
+	return queryHostMetrics(database, `
+		SELECT id, host_id, metric_name, metric_value, unit, labels, status, message, updated_at
+		FROM host_metrics WHERE host_id = ? ORDER BY metric_name, labels`, hostID)
+}
+
+func GetHostMetricsByName(database *sql.DB, hostID int64, name string) ([]HostMetric, error) {
+	return queryHostMetrics(database, `
+		SELECT id, host_id, metric_name, metric_value, unit, labels, status, message, updated_at
+		FROM host_metrics WHERE host_id = ? AND metric_name = ? ORDER BY labels`, hostID, name)
+}
+
+func ListMetricNames(database *sql.DB) ([]string, error) {
+	rows, err := database.Query(`SELECT DISTINCT metric_name FROM host_metrics ORDER BY metric_name`)
+	if err != nil {
+		return nil, fmt.Errorf("db: list metric names: %w", err)
+	}
+	defer rows.Close()
+
+	var names []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, fmt.Errorf("db: scan metric name: %w", err)
+		}
+		names = append(names, n)
+	}
+	return names, nil
+}
+
+func ListMetricsInStatus(database *sql.DB, status string) ([]HostMetric, error) {
+	return queryHostMetrics(database, `
+		SELECT hm.id, hm.host_id, hm.metric_name, hm.metric_value, hm.unit, hm.labels, hm.status, hm.message, hm.updated_at
+		FROM host_metrics hm WHERE hm.status = ? ORDER BY hm.updated_at DESC`, status)
+}
+
+func ListMetricAlerts(database *sql.DB) ([]HostMetric, error) {
+	rows, err := database.Query(`
+		SELECT hm.id, hm.host_id, hm.metric_name, hm.metric_value, hm.unit, hm.labels, hm.status, hm.message, hm.updated_at, h.hostname
+		FROM host_metrics hm
+		JOIN hosts h ON h.id = hm.host_id
+		WHERE hm.status IN ('warning', 'critical')
+		ORDER BY CASE hm.status WHEN 'critical' THEN 0 ELSE 1 END, hm.updated_at DESC`)
+	if err != nil {
+		return nil, fmt.Errorf("db: list metric alerts: %w", err)
+	}
+	defer rows.Close()
+
+	var metrics []HostMetric
+	for rows.Next() {
+		var m HostMetric
+		var labelsJSON string
+		if err := rows.Scan(&m.ID, &m.HostID, &m.MetricName, &m.MetricValue, &m.Unit, &labelsJSON, &m.Status, &m.Message, &m.UpdatedAt, &m.Hostname); err != nil {
+			return nil, fmt.Errorf("db: scan metric alert: %w", err)
+		}
+		if err := json.Unmarshal([]byte(labelsJSON), &m.Labels); err != nil {
+			m.Labels = map[string]string{}
+		}
+		metrics = append(metrics, m)
+	}
+	return metrics, nil
+}
+
+func DeleteStaleMetrics(database *sql.DB, olderThan time.Duration) (int64, error) {
+	cutoff := time.Now().Add(-olderThan)
+	result, err := database.Exec(`DELETE FROM host_metrics WHERE updated_at < ?`, cutoff)
+	if err != nil {
+		return 0, fmt.Errorf("db: delete stale metrics: %w", err)
+	}
+	count, _ := result.RowsAffected()
+	return count, nil
+}
+
+func queryHostMetrics(database *sql.DB, query string, args ...any) ([]HostMetric, error) {
+	rows, err := database.Query(query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("db: query host metrics: %w", err)
+	}
+	defer rows.Close()
+
+	var metrics []HostMetric
+	for rows.Next() {
+		var m HostMetric
+		var labelsJSON string
+		if err := rows.Scan(&m.ID, &m.HostID, &m.MetricName, &m.MetricValue, &m.Unit, &labelsJSON, &m.Status, &m.Message, &m.UpdatedAt); err != nil {
+			return nil, fmt.Errorf("db: scan host metric: %w", err)
+		}
+		if err := json.Unmarshal([]byte(labelsJSON), &m.Labels); err != nil {
+			m.Labels = map[string]string{}
+		}
+		metrics = append(metrics, m)
+	}
+	return metrics, nil
 }
 
 // ============================================================

@@ -49,6 +49,10 @@ type Metrics struct {
 	// Sentinel metrics
 	SentinelLastSeen   *prometheus.GaugeVec
 	SentinelChecksTotal *prometheus.GaugeVec
+
+	// Host metrics (pushed by sentinels/scripts)
+	HostMetricValue  *prometheus.GaugeVec
+	HostMetricStatus *prometheus.GaugeVec
 }
 
 func New(db *sql.DB) *Metrics {
@@ -154,6 +158,15 @@ func New(db *sql.DB) *Metrics {
 			Name: "vigil_active_check_last_run_timestamp",
 			Help: "Timestamp of last active check run",
 		}, []string{"host", "service", "plugin", "target", "source"}),
+
+		HostMetricValue: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "vigil_host_metric",
+			Help: "Host metric value pushed by sentinel/scripts",
+		}, []string{"hostname", "metric", "unit"}),
+		HostMetricStatus: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "vigil_host_metric_status",
+			Help: "Host metric status (1=active for given status)",
+		}, []string{"hostname", "metric", "status"}),
 	}
 
 	reg.MustRegister(
@@ -179,6 +192,8 @@ func New(db *sql.DB) *Metrics {
 		m.ActiveCheckStatus,
 		m.ActiveCheckPluginLatency,
 		m.ActiveCheckLastRun,
+		m.HostMetricValue,
+		m.HostMetricStatus,
 	)
 
 	return m
@@ -195,6 +210,7 @@ func (m *Metrics) Refresh() {
 	m.refreshPerGroupGaps()
 	m.refreshPerHostServiceStatus()
 	m.refreshActiveChecks()
+	m.refreshHostMetrics()
 }
 
 func (m *Metrics) refreshGlobalCounts() {
@@ -368,6 +384,33 @@ func (m *Metrics) refreshPerHostServiceStatus() {
 			continue
 		}
 		m.HostServiceGap.WithLabelValues(hostname, service, group).Set(1)
+	}
+}
+
+func (m *Metrics) refreshHostMetrics() {
+	m.HostMetricValue.Reset()
+	m.HostMetricStatus.Reset()
+
+	rows, err := m.db.Query(`
+		SELECT h.hostname, hm.metric_name, hm.metric_value, hm.unit, hm.status
+		FROM host_metrics hm
+		JOIN hosts h ON h.id = hm.host_id
+	`)
+	if err != nil {
+		slog.Error("metrics: failed to query host_metrics", "error", err)
+		return
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var hostname, metric, unit, status string
+		var value float64
+		if err := rows.Scan(&hostname, &metric, &value, &unit, &status); err != nil {
+			slog.Error("metrics: failed to scan host_metric row", "error", err)
+			continue
+		}
+		m.HostMetricValue.WithLabelValues(hostname, metric, unit).Set(value)
+		m.HostMetricStatus.WithLabelValues(hostname, metric, status).Set(1)
 	}
 }
 

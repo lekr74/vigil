@@ -46,6 +46,7 @@ func (p *Pruner) prune() {
 	p.pruneAuditLog()
 	p.pruneDiscoveredHosts()
 	p.pruneActiveCheckResults()
+	p.pruneStaleHostMetrics()
 }
 
 func (p *Pruner) pruneAuditLog() {
@@ -75,6 +76,20 @@ func (p *Pruner) pruneDiscoveredHosts() {
 	rows, _ := result.RowsAffected()
 	if rows > 0 {
 		slog.Info("housekeeping: pruned discovered_hosts", "rows_deleted", rows)
+	}
+}
+
+func (p *Pruner) pruneStaleHostMetrics() {
+	result, err := p.db.Exec(
+		"DELETE FROM host_metrics WHERE updated_at < datetime('now', '-24 hours')",
+	)
+	if err != nil {
+		slog.Error("housekeeping: failed to prune stale host_metrics", "error", err)
+		return
+	}
+	rows, _ := result.RowsAffected()
+	if rows > 0 {
+		slog.Info("housekeeping: pruned stale host_metrics", "rows_deleted", rows)
 	}
 }
 
