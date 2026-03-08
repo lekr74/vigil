@@ -90,6 +90,12 @@ var funcMap = template.FuncMap{
 		}
 		return math.Round(float64(num)*1000/float64(denom)) / 10
 	},
+	"divf": func(num, denom float64) float64 {
+		if denom == 0 {
+			return 0
+		}
+		return num / denom
+	},
 	"json": func(v any) string {
 		b, _ := json.Marshal(v)
 		return string(b)
