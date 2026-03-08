@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -532,8 +533,50 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 	hostTags, _ := db.GetHostTags(s.DB, id)
 	tagKeys, _ := db.ListTagKeys(s.DB)
 
-	// Host metrics
+	// Host metrics — split into mailbox metrics (grouped by user) and other metrics
 	hostMetrics, _ := db.GetHostMetrics(s.DB, id)
+
+	type MailboxRow struct {
+		User    string
+		Size    float64 // bytes
+		Percent float64
+		Status  string
+		Message string
+	}
+	mailboxMap := make(map[string]*MailboxRow)
+	var otherMetrics []db.HostMetric
+	for _, m := range hostMetrics {
+		user := m.Labels["user"]
+		if user != "" && (m.MetricName == "mailbox_size_bytes" || m.MetricName == "mailbox_usage_percent") {
+			row, ok := mailboxMap[user]
+			if !ok {
+				row = &MailboxRow{User: user}
+				mailboxMap[user] = row
+			}
+			if m.MetricName == "mailbox_size_bytes" {
+				row.Size = m.MetricValue
+				row.Status = m.Status
+				row.Message = m.Message
+			} else if m.MetricName == "mailbox_usage_percent" {
+				row.Percent = m.MetricValue
+			}
+		} else {
+			otherMetrics = append(otherMetrics, m)
+		}
+	}
+	var mailboxRows []*MailboxRow
+	for _, row := range mailboxMap {
+		mailboxRows = append(mailboxRows, row)
+	}
+	sort.Slice(mailboxRows, func(i, j int) bool {
+		// Sort by status severity first (critical > warning > ok), then by percent desc
+		statusOrder := map[string]int{"critical": 0, "warning": 1, "ok": 2}
+		si, sj := statusOrder[mailboxRows[i].Status], statusOrder[mailboxRows[j].Status]
+		if si != sj {
+			return si < sj
+		}
+		return mailboxRows[i].Percent > mailboxRows[j].Percent
+	})
 
 	data := map[string]any{
 		"Host":           host,
@@ -554,7 +597,8 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"HostChannelSet": hostChannelSet,
 		"HostTags":       hostTags,
 		"TagKeys":        tagKeys,
-		"HostMetrics":    hostMetrics,
+		"HostMetrics":    otherMetrics,
+		"MailboxRows":    mailboxRows,
 	}
 
 	renderTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data))
