@@ -142,7 +142,7 @@
                     {{else if eq .WorstStatus "skipped"}}<span class="badge badge-neutral">{{icon "vi-status-degraded"}} skipped</span>
                     {{else}}<span class="badge badge-neutral">pending</span>{{end}}
                 </td>
-                <td>{{len $results}} source{{if gt (len $results) 1}}s{{end}}</td>
+                <td>{{if .UpCount}}<span class="badge badge-up">{{.UpCount}} up</span>{{end}}{{if .DegradedCount}}<span class="badge badge-degraded">{{.DegradedCount}} degraded</span>{{end}}{{if .DownCount}}<span class="badge badge-down">{{.DownCount}} down</span>{{end}}</td>
                 <td>
                     <div class="actions">
                         <button class="btn-icon-sm btn-icon-ok" title="Trigger" data-action="trigger-active-check" data-id="{{$checkID}}">{{icon "vi-trigger"}}</button>
