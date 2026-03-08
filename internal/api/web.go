@@ -540,13 +540,27 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 	hostTags, _ := db.GetHostTags(s.DB, id)
 	tagKeys, _ := db.ListTagKeys(s.DB)
 
-	// Host metrics — split into mailbox metrics (grouped by user) and other metrics
+	// Host metrics — categorize into Exchange Health, Mail Queue, Mailboxes, Other
 	hostMetrics, _ := db.GetHostMetrics(s.DB, id)
+
+	// Metric category definitions
+	healthMetrics := map[string]bool{
+		"exchange_health": true, "dag_healthy": true,
+		"dag_copy_queue_length": true, "dag_replay_queue_length": true,
+		"disk_free_percent": true, "cert_days_remaining": true,
+	}
+	queueMetrics := map[string]bool{
+		"mail_queue_total": true, "mail_queue_messages": true,
+		"mail_queue_problem_count": true,
+	}
+	mailboxMetrics := map[string]bool{
+		"mailbox_size_bytes": true, "mailbox_usage_percent": true,
+	}
 
 	type MailboxRow struct {
 		User    string
 		Domain  string
-		Size    float64 // bytes
+		Size    float64
 		Percent float64
 		Status  string
 		Message string
@@ -555,12 +569,25 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		Domain string
 		Rows   []*MailboxRow
 	}
+	type MetricCategory struct {
+		Metrics   []db.HostMetric
+		UpdatedAt time.Time
+	}
+
 	mailboxMap := make(map[string]*MailboxRow)
-	var otherMetrics []db.HostMetric
 	var mailboxUpdatedAt time.Time
+	health := &MetricCategory{}
+	queue := &MetricCategory{}
+	var otherMetrics []db.HostMetric
+
 	for _, m := range hostMetrics {
-		user := m.Labels["user"]
-		if user != "" && (m.MetricName == "mailbox_size_bytes" || m.MetricName == "mailbox_usage_percent") {
+		switch {
+		case mailboxMetrics[m.MetricName]:
+			user := m.Labels["user"]
+			if user == "" {
+				otherMetrics = append(otherMetrics, m)
+				continue
+			}
 			row, ok := mailboxMap[user]
 			if !ok {
 				domain := user
@@ -574,17 +601,28 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 				row.Size = m.MetricValue
 				row.Status = m.Status
 				row.Message = m.Message
-			} else if m.MetricName == "mailbox_usage_percent" {
+			} else {
 				row.Percent = m.MetricValue
 			}
 			if m.UpdatedAt.After(mailboxUpdatedAt) {
 				mailboxUpdatedAt = m.UpdatedAt
 			}
-		} else {
+		case healthMetrics[m.MetricName]:
+			health.Metrics = append(health.Metrics, m)
+			if m.UpdatedAt.After(health.UpdatedAt) {
+				health.UpdatedAt = m.UpdatedAt
+			}
+		case queueMetrics[m.MetricName]:
+			queue.Metrics = append(queue.Metrics, m)
+			if m.UpdatedAt.After(queue.UpdatedAt) {
+				queue.UpdatedAt = m.UpdatedAt
+			}
+		default:
 			otherMetrics = append(otherMetrics, m)
 		}
 	}
-	// Group by domain
+
+	// Group mailboxes by domain
 	domainMap := make(map[string]*MailboxDomain)
 	for _, row := range mailboxMap {
 		d, ok := domainMap[row.Domain]
@@ -596,7 +634,6 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	var mailboxDomains []*MailboxDomain
 	for _, d := range domainMap {
-		// Sort rows within domain: severity then percent desc
 		sort.Slice(d.Rows, func(i, j int) bool {
 			statusOrder := map[string]int{"critical": 0, "warning": 1, "ok": 2}
 			si, sj := statusOrder[d.Rows[i].Status], statusOrder[d.Rows[j].Status]
@@ -607,7 +644,6 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		})
 		mailboxDomains = append(mailboxDomains, d)
 	}
-	// Sort domains alphabetically
 	sort.Slice(mailboxDomains, func(i, j int) bool {
 		return mailboxDomains[i].Domain < mailboxDomains[j].Domain
 	})
@@ -632,6 +668,8 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"HostTags":       hostTags,
 		"TagKeys":        tagKeys,
 		"HostMetrics":        otherMetrics,
+		"HealthMetrics":      health,
+		"QueueMetrics":       queue,
 		"MailboxDomains":     mailboxDomains,
 		"MailboxUpdatedAt":   mailboxUpdatedAt,
 	}

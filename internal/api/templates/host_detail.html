@@ -178,6 +178,63 @@
     </div>
     {{end}}{{end}}{{end}}{{end}}
 
+    {{if .HealthMetrics.Metrics}}
+    <h2 class="section-heading">Exchange Health <small style="font-weight:normal;color:var(--pico-muted-color)">updated {{.HealthMetrics.UpdatedAt.Format "2006-01-02 15:04"}}</small></h2>
+    <div class="table-card">
+    <table>
+        <thead>
+            <tr><th class="sortable">Metric</th><th class="sortable">Value</th><th>Labels</th><th class="sortable">Status</th><th>Message</th></tr>
+        </thead>
+        <tbody>
+            {{range .HealthMetrics.Metrics}}
+            <tr>
+                <td><code>{{.MetricName}}</code></td>
+                <td class="mono">
+                    {{if eq .Unit "percent"}}{{printf "%.1f" .MetricValue}}%
+                    {{else}}{{printf "%.0f" .MetricValue}}{{if .Unit}} {{.Unit}}{{end}}{{end}}
+                </td>
+                <td>{{range $k, $v := .Labels}}<span class="badge badge-neutral" style="margin:1px">{{$k}}={{$v}}</span>{{end}}</td>
+                <td>
+                    {{if eq .Status "ok"}}<span class="badge badge-up">ok</span>
+                    {{else if eq .Status "warning"}}<span class="badge badge-warning">warning</span>
+                    {{else if eq .Status "critical"}}<span class="badge badge-danger">critical</span>
+                    {{else}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}
+                </td>
+                <td>{{.Message}}</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+    </div>
+    {{end}}
+
+    {{if .QueueMetrics.Metrics}}
+    <h2 class="section-heading">Mail Queue <small style="font-weight:normal;color:var(--pico-muted-color)">updated {{.QueueMetrics.UpdatedAt.Format "2006-01-02 15:04"}}</small></h2>
+    <div class="table-card">
+    <table>
+        <thead>
+            <tr><th class="sortable">Metric</th><th class="sortable">Value</th><th>Labels</th><th class="sortable">Status</th><th>Message</th></tr>
+        </thead>
+        <tbody>
+            {{range .QueueMetrics.Metrics}}
+            <tr>
+                <td><code>{{.MetricName}}</code></td>
+                <td class="mono">{{printf "%.0f" .MetricValue}}{{if .Unit}} {{.Unit}}{{end}}</td>
+                <td>{{range $k, $v := .Labels}}<span class="badge badge-neutral" style="margin:1px">{{$k}}={{$v}}</span>{{end}}</td>
+                <td>
+                    {{if eq .Status "ok"}}<span class="badge badge-up">ok</span>
+                    {{else if eq .Status "warning"}}<span class="badge badge-warning">warning</span>
+                    {{else if eq .Status "critical"}}<span class="badge badge-danger">critical</span>
+                    {{else}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}
+                </td>
+                <td>{{.Message}}</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+    </div>
+    {{end}}
+
     {{if .MailboxDomains}}
     <h2 class="section-heading">Mailboxes <small style="font-weight:normal;color:var(--pico-muted-color)">updated {{.MailboxUpdatedAt.Format "2006-01-02 15:04"}}</small></h2>
     {{range .MailboxDomains}}
