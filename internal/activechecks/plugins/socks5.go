@@ -76,6 +76,14 @@ func (p *SOCKS5Plugin) DefaultConfig() json.RawMessage {
 	return json.RawMessage(`{"username":"","password":"","test_url":"https://ipv4.icanhazip.com","expected_ip":"","timeout_seconds":15,"insecure_skip_verify":false}`)
 }
 
+func (p *SOCKS5Plugin) Meta() activechecks.PluginMeta {
+	return activechecks.PluginMeta{
+		DisplayName:   "SOCKS5 Proxy",
+		Placeholder:   "154.41.95.130:30052",
+		ConditionHint: "Connected == true && ResponseTime < 5000",
+	}
+}
+
 func socks5TestURLHost(rawURL string) (string, error) {
 	u, err := url.ParseRequestURI(rawURL)
 	if err != nil {

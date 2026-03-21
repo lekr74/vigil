@@ -39,6 +39,14 @@ func (p *TCPPlugin) DefaultConfig() json.RawMessage {
 	return json.RawMessage(`{"banner_check":"","send_data":""}`)
 }
 
+func (p *TCPPlugin) Meta() activechecks.PluginMeta {
+	return activechecks.PluginMeta{
+		DisplayName:   "TCP",
+		Placeholder:   "host:port",
+		ConditionHint: "Connected == true && ResponseTime < 100",
+	}
+}
+
 func (p *TCPPlugin) Execute(ctx context.Context, target string, rawConfig json.RawMessage) (*activechecks.CheckResult, error) {
 	host, _, _ := net.SplitHostPort(target)
 	if host == "" {

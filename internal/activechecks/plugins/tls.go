@@ -46,6 +46,14 @@ func (p *TLSPlugin) DefaultConfig() json.RawMessage {
 	return json.RawMessage(`{"warning_days":30,"critical_days":7,"check_chain":true,"expected_issuer":""}`)
 }
 
+func (p *TLSPlugin) Meta() activechecks.PluginMeta {
+	return activechecks.PluginMeta{
+		DisplayName:   "TLS",
+		Placeholder:   "host:443",
+		ConditionHint: "CertificateExpirationHours > 168",
+	}
+}
+
 func (p *TLSPlugin) Execute(ctx context.Context, target string, rawConfig json.RawMessage) (*activechecks.CheckResult, error) {
 	var cfg TLSConfig
 	if len(rawConfig) > 0 {

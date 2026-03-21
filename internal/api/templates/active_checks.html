@@ -9,27 +9,14 @@
     <h1>Active Checks</h1>
     <div class="header-actions">
         <button class="btn btn-secondary btn-icon" data-action="toggle-filter" title="Filter">{{icon "vi-search"}}</button>
-        <button class="btn btn-primary" data-action="open-dialog" data-dialog="add-ac-dialog">+ Add</button>
+        <button class="btn btn-primary" data-action="open-add-check-dialog">+ Add</button>
     </div>
 </div>
 
 <form method="get" action="/active-checks" id="filter-panel" class="filter-panel" {{if not (or $filter.plugin_type $filter.status)}}hidden{{end}}>
     <div class="filter-row">
-        <select name="plugin_type">
+        <select name="plugin_type" data-plugin-select data-selected="{{$filter.plugin_type}}">
             <option value="">All plugins</option>
-            <option value="http" {{if eq $filter.plugin_type "http"}}selected{{end}}>HTTP</option>
-            <option value="http4" {{if eq $filter.plugin_type "http4"}}selected{{end}}>HTTP (IPv4)</option>
-            <option value="http6" {{if eq $filter.plugin_type "http6"}}selected{{end}}>HTTP (IPv6)</option>
-            <option value="tcp" {{if eq $filter.plugin_type "tcp"}}selected{{end}}>TCP</option>
-            <option value="ping" {{if eq $filter.plugin_type "ping"}}selected{{end}}>Ping</option>
-            <option value="ping4" {{if eq $filter.plugin_type "ping4"}}selected{{end}}>Ping (IPv4)</option>
-            <option value="ping6" {{if eq $filter.plugin_type "ping6"}}selected{{end}}>Ping (IPv6)</option>
-            <option value="dns" {{if eq $filter.plugin_type "dns"}}selected{{end}}>DNS</option>
-            <option value="tls" {{if eq $filter.plugin_type "tls"}}selected{{end}}>TLS</option>
-            <option value="exchange" {{if eq $filter.plugin_type "exchange"}}selected{{end}}>Exchange</option>
-            <option value="exchange4" {{if eq $filter.plugin_type "exchange4"}}selected{{end}}>Exchange (IPv4)</option>
-            <option value="exchange6" {{if eq $filter.plugin_type "exchange6"}}selected{{end}}>Exchange (IPv6)</option>
-            <option value="socks5" {{if eq $filter.plugin_type "socks5"}}selected{{end}}>SOCKS5 Proxy</option>
         </select>
         <select name="status">
             <option value="">All statuses</option>
@@ -115,21 +102,7 @@
                 </select>
             </div>
             <div class="form-group"><label>Plugin Type</label>
-                <select name="plugin_type" required data-action="plugin-type-change">
-                    <option value="http">HTTP</option>
-                    <option value="http4">HTTP (IPv4)</option>
-                    <option value="http6">HTTP (IPv6)</option>
-                    <option value="tcp">TCP</option>
-                    <option value="ping">Ping</option>
-                    <option value="ping4">Ping (IPv4)</option>
-                    <option value="ping6">Ping (IPv6)</option>
-                    <option value="dns">DNS</option>
-                    <option value="tls">TLS</option>
-                    <option value="exchange">Exchange</option>
-                    <option value="exchange4">Exchange (IPv4)</option>
-                    <option value="exchange6">Exchange (IPv6)</option>
-                    <option value="socks5">SOCKS5 Proxy</option>
-                </select>
+                <select name="plugin_type" required data-action="plugin-type-change" data-plugin-select></select>
             </div>
             <div class="form-group"><label>Target</label><input type="text" name="target" required placeholder="https://example.com/health"></div>
             <div class="form-row">

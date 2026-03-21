@@ -52,6 +52,24 @@ func (p *PingPlugin) DefaultConfig() json.RawMessage {
 	return json.RawMessage(`{"count":4}`)
 }
 
+func (p *PingPlugin) Meta() activechecks.PluginMeta {
+	displayName := "Ping"
+	placeholder := "hostname or IP"
+	if p.ipVersion != "" {
+		displayName += " (IPv" + p.ipVersion + ")"
+		if p.ipVersion == "4" {
+			placeholder = "hostname or IPv4 address"
+		} else if p.ipVersion == "6" {
+			placeholder = "hostname or IPv6 address"
+		}
+	}
+	return activechecks.PluginMeta{
+		DisplayName:   displayName,
+		Placeholder:   placeholder,
+		ConditionHint: "PacketLoss == 0 && Latency < 50",
+	}
+}
+
 func (p *PingPlugin) Execute(ctx context.Context, target string, rawConfig json.RawMessage) (*activechecks.CheckResult, error) {
 	if err := activechecks.IsAllowedTarget(target); err != nil {
 		return nil, fmt.Errorf("SSRF blocked: %w", err)

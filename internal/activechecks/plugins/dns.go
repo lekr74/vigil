@@ -46,6 +46,14 @@ func (p *DNSPlugin) DefaultConfig() json.RawMessage {
 	return json.RawMessage(`{"record_type":"A","resolver":"","expected_value":""}`)
 }
 
+func (p *DNSPlugin) Meta() activechecks.PluginMeta {
+	return activechecks.PluginMeta{
+		DisplayName:   "DNS",
+		Placeholder:   "example.com",
+		ConditionHint: `DNSRCode == "NOERROR"`,
+	}
+}
+
 func (p *DNSPlugin) Execute(ctx context.Context, target string, rawConfig json.RawMessage) (*activechecks.CheckResult, error) {
 	var cfg DNSConfig
 	if len(rawConfig) > 0 {

@@ -30,10 +30,22 @@ type CheckResult struct {
 	Timestamp time.Time
 }
 
+// PluginMeta describes the UI-facing metadata for an active check plugin.
+type PluginMeta struct {
+	DisplayName   string `json:"display_name"`
+	Placeholder   string `json:"placeholder"`
+	ConditionHint string `json:"condition_hint"`
+}
+
 // Plugin is the interface that each active check type implements.
 type Plugin interface {
 	Type() string
 	Validate(config json.RawMessage) error
 	Execute(ctx context.Context, target string, config json.RawMessage) (*CheckResult, error)
 	DefaultConfig() json.RawMessage
+}
+
+// PluginWithMeta is implemented by plugins that expose UI metadata.
+type PluginWithMeta interface {
+	Meta() PluginMeta
 }

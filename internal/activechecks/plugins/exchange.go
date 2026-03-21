@@ -26,9 +26,9 @@ type ExchangePlugin struct {
 	ipVersion string // "", "4", or "6"
 }
 
-func NewExchangePlugin() *ExchangePlugin    { return &ExchangePlugin{} }
-func NewExchange4Plugin() *ExchangePlugin   { return &ExchangePlugin{ipVersion: "4"} }
-func NewExchange6Plugin() *ExchangePlugin   { return &ExchangePlugin{ipVersion: "6"} }
+func NewExchangePlugin() *ExchangePlugin  { return &ExchangePlugin{} }
+func NewExchange4Plugin() *ExchangePlugin { return &ExchangePlugin{ipVersion: "4"} }
+func NewExchange6Plugin() *ExchangePlugin { return &ExchangePlugin{ipVersion: "6"} }
 
 func (p *ExchangePlugin) Type() string {
 	if p.ipVersion != "" {
@@ -56,6 +56,19 @@ func (p *ExchangePlugin) Validate(config json.RawMessage) error {
 
 func (p *ExchangePlugin) DefaultConfig() json.RawMessage {
 	return json.RawMessage(`{"username":"","password":"","timeout_seconds":60,"insecure_skip_verify":true}`)
+}
+
+func (p *ExchangePlugin) Meta() activechecks.PluginMeta {
+	displayName := "Exchange"
+	placeholder := "mail.example.com"
+	if p.ipVersion != "" {
+		displayName += " (IPv" + p.ipVersion + ")"
+	}
+	return activechecks.PluginMeta{
+		DisplayName:   displayName,
+		Placeholder:   placeholder,
+		ConditionHint: "Status == 200 && ResponseTime < 1000",
+	}
 }
 
 func (p *ExchangePlugin) Execute(ctx context.Context, target string, rawConfig json.RawMessage) (*activechecks.CheckResult, error) {

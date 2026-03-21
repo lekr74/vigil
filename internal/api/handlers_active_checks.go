@@ -359,10 +359,22 @@ func (s *Server) ListPlugins(w http.ResponseWriter, r *http.Request) {
 	result := make([]map[string]any, 0, len(pluginTypes))
 	for _, pt := range pluginTypes {
 		p, _ := activechecks.Get(pt)
-		result = append(result, map[string]any{
+		entry := map[string]any{
 			"type":           pt,
 			"default_config": json.RawMessage(p.DefaultConfig()),
-		})
+			"display_name":   pt,
+			"placeholder":    "",
+			"condition_hint": "",
+		}
+		if metaProvider, ok := p.(activechecks.PluginWithMeta); ok {
+			meta := metaProvider.Meta()
+			if meta.DisplayName != "" {
+				entry["display_name"] = meta.DisplayName
+			}
+			entry["placeholder"] = meta.Placeholder
+			entry["condition_hint"] = meta.ConditionHint
+		}
+		result = append(result, entry)
 	}
 	writeJSON(w, http.StatusOK, result)
 }

@@ -634,82 +634,210 @@ async function dismissHost(id) {
 // Active Checks
 // ============================================================
 
-const _pluginDefaults = {};
-const _pluginPlaceholders = {
-    http: 'https://example.com/health',
-    http4: 'https://example.com/health',
-    http6: 'https://example.com/health',
-    tcp:  'host:port',
-    tls:  'host:443',
-    ping: 'hostname or IP',
-    ping4: 'hostname or IPv4 address',
-    ping6: 'hostname or IPv6 address',
-    dns:  'example.com',
-    exchange: 'mail.example.com',
-    exchange4: 'mail.example.com',
-    exchange6: 'mail.example.com',
-    socks5: '154.41.95.130:30052',
-};
-const _pluginConditionHints = {
-    http: 'Status == 200 && ResponseTime < 500',
-    http4: 'Status == 200 && ResponseTime < 500',
-    http6: 'Status == 200 && ResponseTime < 500',
-    tcp:  'Connected == true && ResponseTime < 100',
-    tls:  'CertificateExpirationHours > 168',
-    ping: 'PacketLoss == 0 && Latency < 50',
-    ping4: 'PacketLoss == 0 && Latency < 50',
-    ping6: 'PacketLoss == 0 && Latency < 50',
-    dns:  'DNSRCode == "NOERROR"',
-    exchange: 'Status == 200 && ResponseTime < 1000',
-    exchange4: 'Status == 200 && ResponseTime < 1000',
-    exchange6: 'Status == 200 && ResponseTime < 1000',
-    socks5: 'Connected == true && ResponseTime < 5000',
-};
+let _pluginRegistryPromise = null;
+let _pluginRegistry = new Map();
 
-async function ensurePluginDefaults() {
-    if (Object.keys(_pluginDefaults).length > 0) return;
-    try {
-        const plugins = await apiCall('GET', '/api/v1/active-checks/plugins');
-        for (const p of plugins) {
-            _pluginDefaults[p.type] = JSON.stringify(p.default_config, null, 2);
-        }
-    } catch (e) {
-        _pluginDefaults.http = '{\n  "method": "GET"\n}';
-        _pluginDefaults.tcp = '{}';
-        _pluginDefaults.ping = '{\n  "count": 3\n}';
-        _pluginDefaults.dns = '{\n  "record_type": "A",\n  "resolver": "8.8.8.8:53"\n}';
-        _pluginDefaults.tls = '{\n  "warning_days": 30,\n  "critical_days": 7\n}';
+function pluginBaseType(type) {
+    return (type || '').replace(/[46]$/, '');
+}
+
+function titleCase(value) {
+    return value
+        .split(/[-_\s]+/)
+        .filter(Boolean)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+        .join(' ');
+}
+
+function pluginDisplayName(type) {
+    const base = pluginBaseType(type);
+    const suffix = type?.endsWith('4') ? ' (IPv4)' : type?.endsWith('6') ? ' (IPv6)' : '';
+    switch (base) {
+        case 'http':
+            return `HTTP${suffix}`;
+        case 'tcp':
+            return 'TCP';
+        case 'tls':
+            return 'TLS';
+        case 'ping':
+            return `Ping${suffix}`;
+        case 'dns':
+            return 'DNS';
+        case 'exchange':
+            return `Exchange${suffix}`;
+        case 'socks5':
+            return 'SOCKS5 Proxy';
+        default:
+            return titleCase(base) + suffix;
     }
+}
+
+function inferPluginMetaFromDefaults(defaultConfig) {
+    const has = (key) => Object.prototype.hasOwnProperty.call(defaultConfig, key);
+    if (has('method') || has('body') || has('headers') || has('follow_redirects')) {
+        return {
+            placeholder: 'https://example.com/health',
+            conditionHint: 'Status == 200 && ResponseTime < 500',
+        };
+    }
+    if (has('username') && has('password') && has('test_url')) {
+        return {
+            placeholder: '154.41.95.130:30052',
+            conditionHint: 'Connected == true && ResponseTime < 5000',
+        };
+    }
+    if (has('banner_check') || has('send_data')) {
+        return {
+            placeholder: 'host:port',
+            conditionHint: 'Connected == true && ResponseTime < 100',
+        };
+    }
+    if (has('warning_days') || has('critical_days') || has('check_chain')) {
+        return {
+            placeholder: 'host:443',
+            conditionHint: 'CertificateExpirationHours > 168',
+        };
+    }
+    if (has('record_type') || has('resolver') || has('expected_value')) {
+        return {
+            placeholder: 'example.com',
+            conditionHint: 'DNSRCode == "NOERROR"',
+        };
+    }
+    if (has('count') || has('interval_ms')) {
+        return {
+            placeholder: 'hostname or IP',
+            conditionHint: 'PacketLoss == 0 && Latency < 50',
+        };
+    }
+    if (has('username') && has('password')) {
+        return {
+            placeholder: 'mail.example.com',
+            conditionHint: 'Status == 200 && ResponseTime < 1000',
+        };
+    }
+    return {
+        placeholder: '',
+        conditionHint: '',
+    };
+}
+
+function normalizePluginRecord(plugin) {
+    const defaultConfig = plugin.default_config || {};
+    const inferred = inferPluginMetaFromDefaults(defaultConfig);
+    return {
+        type: plugin.type,
+        displayName: plugin.display_name || pluginDisplayName(plugin.type),
+        placeholder: plugin.placeholder || inferred.placeholder || '',
+        conditionHint: plugin.condition_hint || inferred.conditionHint || '',
+        defaultConfig: JSON.stringify(defaultConfig, null, 2),
+    };
+}
+
+async function ensurePluginRegistry() {
+    if (_pluginRegistryPromise) return _pluginRegistryPromise;
+    _pluginRegistryPromise = apiCall('GET', '/api/v1/active-checks/plugins')
+        .then((plugins) => {
+            const registry = new Map();
+            for (const plugin of plugins) {
+                registry.set(plugin.type, normalizePluginRecord(plugin));
+            }
+            _pluginRegistry = registry;
+            return registry;
+        })
+        .catch((err) => {
+            _pluginRegistry = new Map();
+            _pluginRegistryPromise = null;
+            return _pluginRegistry;
+        });
+    return _pluginRegistryPromise;
+}
+
+async function populatePluginSelect(select) {
+    const registry = await ensurePluginRegistry();
+    const selectedValue = select.dataset.selected || select.value || '';
+    const entries = Array.from(registry.values());
+    select.innerHTML = '';
+
+    if (!entries.length) {
+        const opt = document.createElement('option');
+        opt.value = selectedValue;
+        opt.textContent = selectedValue || 'No plugins available';
+        opt.selected = true;
+        select.appendChild(opt);
+        return;
+    }
+
+    if (!select.required) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = 'All plugins';
+        select.appendChild(opt);
+    }
+
+    for (const plugin of entries) {
+        const opt = document.createElement('option');
+        opt.value = plugin.type;
+        opt.textContent = plugin.displayName;
+        select.appendChild(opt);
+    }
+
+    if (selectedValue && registry.has(selectedValue)) {
+        select.value = selectedValue;
+    } else if (select.required && registry.has('http')) {
+        select.value = 'http';
+    } else if (select.required && entries.length > 0) {
+        select.value = entries[0].type;
+    } else {
+        select.value = selectedValue;
+    }
+}
+
+async function refreshPluginSelects(root = document) {
+    const selects = root.querySelectorAll('[data-plugin-select]');
+    if (!selects.length) return;
+    await ensurePluginRegistry();
+    for (const select of selects) {
+        await populatePluginSelect(select);
+    }
+}
+
+async function initializePluginSelects(root = document) {
+    const selects = Array.from(root.querySelectorAll('[data-plugin-select]'));
+    if (!selects.length) return;
+    await refreshPluginSelects(root);
+    for (const select of selects) {
+        await applyPluginMetaToForm(select);
+    }
+}
+
+async function applyPluginMetaToForm(select) {
+    const form = select.closest('form');
+    if (!form) return;
+    await ensurePluginRegistry();
+    const meta = _pluginRegistry.get(select.value);
+    const targetInput = form.querySelector('[name="target"]');
+    if (targetInput && meta) targetInput.placeholder = meta.placeholder || '';
+    const configArea = form.querySelector('[name="config"]');
+    if (configArea && meta) configArea.value = meta.defaultConfig || '{}';
+    const condArea = form.querySelector('[name="conditions"]');
+    if (condArea && meta) condArea.placeholder = meta.conditionHint || '';
 }
 
 async function onPluginTypeChange(select) {
-    const form = select.closest('form');
-    const pluginType = select.value;
-    await ensurePluginDefaults();
-    const targetInput = form.querySelector('[name="target"]');
-    if (targetInput) targetInput.placeholder = _pluginPlaceholders[pluginType] || '';
-    const configArea = form.querySelector('[name="config"]');
-    if (configArea) configArea.value = _pluginDefaults[pluginType] || '{}';
-    const condArea = form.querySelector('[name="conditions"]');
-    if (condArea) condArea.placeholder = _pluginConditionHints[pluginType] || '';
+    await applyPluginMetaToForm(select);
 }
 
-const _origOpenDialog = openDialog;
-openDialog = function(id) {
-    _origOpenDialog(id);
-    if (id === 'add-ac-dialog') {
-        const dlg = document.getElementById(id);
-        const select = dlg.querySelector('[name="plugin_type"]');
-        if (select) onPluginTypeChange(select);
-    }
-};
-
-function openAddCheckDialog() {
+async function openAddCheckDialog() {
     const dlg = document.getElementById('add-ac-dialog');
-    dlg.showModal();
+    if (!dlg) return;
+    await initializePluginSelects(dlg);
     const select = dlg.querySelector('[name="plugin_type"]');
-    if (select) onPluginTypeChange(select);
+    if (select) await applyPluginMetaToForm(select);
+    dlg.showModal();
 }
+
+void initializePluginSelects();
 
 async function createActiveCheckFromHost(form) {
     const btn = form.querySelector('[type="submit"]');
@@ -1320,6 +1448,7 @@ document.addEventListener('change', (e) => {
 
             // Replace content
             curMain.innerHTML = newMain.innerHTML;
+            await initializePluginSelects(curMain);
 
             // Restore filter panel visibility
             const fp = document.getElementById('filter-panel');

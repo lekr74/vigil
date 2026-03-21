@@ -69,6 +69,19 @@ func (p *HTTPPlugin) DefaultConfig() json.RawMessage {
 	return json.RawMessage(`{"method":"GET","headers":{},"body":"","follow_redirects":true,"insecure_skip_verify":false}`)
 }
 
+func (p *HTTPPlugin) Meta() activechecks.PluginMeta {
+	displayName := "HTTP"
+	placeholder := "https://example.com/health"
+	if p.ipVersion != "" {
+		displayName += " (IPv" + p.ipVersion + ")"
+	}
+	return activechecks.PluginMeta{
+		DisplayName:   displayName,
+		Placeholder:   placeholder,
+		ConditionHint: "Status == 200 && ResponseTime < 500",
+	}
+}
+
 func (p *HTTPPlugin) Execute(ctx context.Context, target string, rawConfig json.RawMessage) (*activechecks.CheckResult, error) {
 	if err := activechecks.IsAllowedTarget(httpHost(target)); err != nil {
 		return nil, fmt.Errorf("SSRF blocked: %w", err)
