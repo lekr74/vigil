@@ -353,3 +353,89 @@ Accept self-signed certificates (only check expiry):
   }
 }
 ```
+
+---
+
+## SOCKS5
+
+Validates a SOCKS5 proxy by connecting through it and making an HTTP request to a test URL. Confirms end-to-end proxy functionality including authentication.
+
+**Plugin type**: `socks5`
+
+**Target**: `host:port` of the SOCKS5 proxy (e.g. `154.41.95.130:30052`).
+
+### Configuration
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `username` | string | *required* | SOCKS5 authentication username |
+| `password` | string | *required* | SOCKS5 authentication password |
+| `test_url` | string | `https://ipv4.icanhazip.com` | URL fetched through the proxy to validate connectivity |
+| `expected_ip` | string | `""` | Expected public IP. If set, mismatch = `down`. If empty, any success = `up` |
+| `timeout_seconds` | int | `15` | Timeout for the proxied HTTP request |
+| `insecure_skip_verify` | bool | `false` | Skip TLS verification for the test URL |
+
+### Default Status Logic
+
+| Condition | Check Status |
+|-----------|-------------|
+| Proxy connects, HTTP 2xx, IP matches expected | `up` |
+| Proxy connects, HTTP 2xx, no expected_ip set | `up` |
+| Proxy connects, HTTP 2xx, empty body | `degraded` |
+| Proxy connects, HTTP 2xx, IP mismatch | `down` |
+| Proxy connects, HTTP non-2xx | `down` |
+| Connection failed (auth, timeout, refused) | `down` |
+
+### Result Details
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `Connected` | bool | Whether the proxy accepted the connection |
+| `Status` | int | HTTP status code from the test URL |
+| `ResponseTime` | int | Total round-trip time in milliseconds (proxy + HTTP) |
+| `PublicIP` | string | Public IP address returned by the test URL |
+
+### Examples
+
+Basic proxy check (just verify it works):
+
+```json
+{
+  "plugin_type": "socks5",
+  "target": "154.41.95.130:30052",
+  "config": {
+    "username": "myuser",
+    "password": "mypass"
+  }
+}
+```
+
+With IP validation and latency condition:
+
+```json
+{
+  "plugin_type": "socks5",
+  "target": "154.41.95.130:30052",
+  "config": {
+    "username": "myuser",
+    "password": "mypass",
+    "expected_ip": "154.41.95.130"
+  },
+  "conditions": "Connected == true && ResponseTime < 5000"
+}
+```
+
+Custom test URL:
+
+```json
+{
+  "plugin_type": "socks5",
+  "target": "217.9.10.130:30052",
+  "config": {
+    "username": "myuser",
+    "password": "mypass",
+    "test_url": "https://api.ipify.org",
+    "timeout_seconds": 10
+  }
+}
+```
