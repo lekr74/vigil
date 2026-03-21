@@ -8,12 +8,17 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/asrinfopro/vigil/internal/activechecks"
 	"golang.org/x/net/proxy"
 )
+
+var newSOCKS5Dialer = func(network, address string, auth *proxy.Auth, forward proxy.Dialer) (proxy.Dialer, error) {
+	return proxy.SOCKS5(network, address, auth, forward)
+}
 
 // SOCKS5Config holds the configuration for the SOCKS5 proxy check.
 type SOCKS5Config struct {
@@ -59,11 +64,31 @@ func (p *SOCKS5Plugin) Validate(config json.RawMessage) error {
 	if cfg.TimeoutSeconds < 0 {
 		return fmt.Errorf("timeout_seconds must be >= 0")
 	}
+	if cfg.TestURL != "" {
+		if _, err := socks5TestURLHost(cfg.TestURL); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
 func (p *SOCKS5Plugin) DefaultConfig() json.RawMessage {
 	return json.RawMessage(`{"username":"","password":"","test_url":"https://ipv4.icanhazip.com","expected_ip":"","timeout_seconds":15,"insecure_skip_verify":false}`)
+}
+
+func socks5TestURLHost(rawURL string) (string, error) {
+	u, err := url.ParseRequestURI(rawURL)
+	if err != nil {
+		return "", fmt.Errorf("invalid test_url: %w", err)
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return "", fmt.Errorf("test_url must use http or https")
+	}
+	host := u.Hostname()
+	if host == "" {
+		return "", fmt.Errorf("test_url must include a hostname")
+	}
+	return host, nil
 }
 
 func (p *SOCKS5Plugin) Execute(ctx context.Context, target string, rawConfig json.RawMessage) (*activechecks.CheckResult, error) {
@@ -95,6 +120,13 @@ func (p *SOCKS5Plugin) Execute(ctx context.Context, target string, rawConfig jso
 	if testURL == "" {
 		testURL = "https://ipv4.icanhazip.com"
 	}
+	testHost, err := socks5TestURLHost(testURL)
+	if err != nil {
+		return nil, err
+	}
+	if err := activechecks.IsAllowedTarget(testHost); err != nil {
+		return nil, fmt.Errorf("SSRF blocked: %w", err)
+	}
 
 	result := &activechecks.CheckResult{
 		Timestamp: time.Now(),
@@ -106,7 +138,7 @@ func (p *SOCKS5Plugin) Execute(ctx context.Context, target string, rawConfig jso
 		User:     cfg.Username,
 		Password: cfg.Password,
 	}
-	dialer, err := proxy.SOCKS5("tcp", target, auth, proxy.Direct)
+	dialer, err := newSOCKS5Dialer("tcp", target, auth, proxy.Direct)
 	if err != nil {
 		result.Status = activechecks.StatusDown
 		result.Message = fmt.Sprintf("Failed to create SOCKS5 dialer: %v", err)
@@ -115,12 +147,14 @@ func (p *SOCKS5Plugin) Execute(ctx context.Context, target string, rawConfig jso
 		result.Details["ResponseTime"] = 0
 		return result, nil
 	}
+	contextDialer, ok := dialer.(proxy.ContextDialer)
+	if !ok {
+		return nil, fmt.Errorf("socks5 dialer does not support context")
+	}
 
 	// Build HTTP client that routes through the SOCKS5 proxy
 	transport := &http.Transport{
-		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			return dialer.Dial(network, addr)
-		},
+		DialContext: contextDialer.DialContext,
 		TLSClientConfig: &tls.Config{
 			InsecureSkipVerify: cfg.InsecureSkipVerify,
 		},

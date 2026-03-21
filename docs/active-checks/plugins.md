@@ -370,7 +370,7 @@ Validates a SOCKS5 proxy by connecting through it and making an HTTP request to 
 |-------|------|---------|-------------|
 | `username` | string | *required* | SOCKS5 authentication username |
 | `password` | string | *required* | SOCKS5 authentication password |
-| `test_url` | string | `https://ipv4.icanhazip.com` | URL fetched through the proxy to validate connectivity |
+| `test_url` | string | `https://ipv4.icanhazip.com` | Absolute `http`/`https` URL fetched through the proxy to validate connectivity |
 | `expected_ip` | string | `""` | Expected public IP. If set, mismatch = `down`. If empty, any success = `up` |
 | `timeout_seconds` | int | `15` | Timeout for the proxied HTTP request |
 | `insecure_skip_verify` | bool | `false` | Skip TLS verification for the test URL |
@@ -439,3 +439,5 @@ Custom test URL:
   }
 }
 ```
+
+`test_url` is subject to the same private-target restrictions as other active checks unless `allow_private_targets` is enabled.

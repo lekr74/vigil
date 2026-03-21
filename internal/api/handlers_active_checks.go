@@ -388,7 +388,7 @@ func validateTarget(pluginType, target string) error {
 		if _, err := url.ParseRequestURI(target); err != nil {
 			return fmt.Errorf("invalid URL: %w", err)
 		}
-	case "tcp", "tls":
+	case "tcp", "tls", "socks5":
 		if _, _, err := net.SplitHostPort(target); err != nil {
 			return fmt.Errorf("must be host:port format: %w", err)
 		}
