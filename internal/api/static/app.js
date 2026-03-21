@@ -648,6 +648,7 @@ const _pluginPlaceholders = {
     exchange: 'mail.example.com',
     exchange4: 'mail.example.com',
     exchange6: 'mail.example.com',
+    socks5: '154.41.95.130:30052',
 };
 const _pluginConditionHints = {
     http: 'Status == 200 && ResponseTime < 500',
@@ -662,6 +663,7 @@ const _pluginConditionHints = {
     exchange: 'Status == 200 && ResponseTime < 1000',
     exchange4: 'Status == 200 && ResponseTime < 1000',
     exchange6: 'Status == 200 && ResponseTime < 1000',
+    socks5: 'Connected == true && ResponseTime < 5000',
 };
 
 async function ensurePluginDefaults() {

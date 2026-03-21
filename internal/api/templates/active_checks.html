@@ -29,6 +29,7 @@
             <option value="exchange" {{if eq $filter.plugin_type "exchange"}}selected{{end}}>Exchange</option>
             <option value="exchange4" {{if eq $filter.plugin_type "exchange4"}}selected{{end}}>Exchange (IPv4)</option>
             <option value="exchange6" {{if eq $filter.plugin_type "exchange6"}}selected{{end}}>Exchange (IPv6)</option>
+            <option value="socks5" {{if eq $filter.plugin_type "socks5"}}selected{{end}}>SOCKS5 Proxy</option>
         </select>
         <select name="status">
             <option value="">All statuses</option>
@@ -127,6 +128,7 @@
                     <option value="exchange">Exchange</option>
                     <option value="exchange4">Exchange (IPv4)</option>
                     <option value="exchange6">Exchange (IPv6)</option>
+                    <option value="socks5">SOCKS5 Proxy</option>
                 </select>
             </div>
             <div class="form-group"><label>Target</label><input type="text" name="target" required placeholder="https://example.com/health"></div>
