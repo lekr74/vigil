@@ -39,21 +39,12 @@ func main() {
 
 	activechecks.AllowPrivateTargets = cfg.AllowPrivateTargets
 
-	if cfg.TimeSeries.EffectiveDriver() != "sqlite" {
-		slog.Error("unsupported timeseries backend on this branch", "driver", cfg.TimeSeries.EffectiveDriver())
-		os.Exit(1)
-	}
-
-	var st store.OpenedStore
+	var relational store.OpenedStore
 	switch cfg.Database.EffectiveDriver() {
 	case "sqlite":
-		if cfg.TimeSeries.EffectiveDriver() != "sqlite" {
-			slog.Error("unsupported timeseries driver for sqlite backend", "driver", cfg.TimeSeries.EffectiveDriver())
-			os.Exit(1)
-		}
-		st, err = store.OpenSQLite(cfg.Database.Path)
+		relational, err = store.OpenSQLite(cfg.Database.Path)
 	case "postgres":
-		st, err = store.OpenPostgres(store.PostgresOptions{
+		relational, err = store.OpenPostgres(store.PostgresOptions{
 			Host:         cfg.Database.Postgres.Host,
 			Port:         cfg.Database.Postgres.Port,
 			Database:     cfg.Database.Postgres.Database,
@@ -64,7 +55,7 @@ func main() {
 			MaxIdleConns: cfg.Database.Postgres.MaxIdleConns,
 		})
 		if err == nil {
-			slog.Info("postgres backend enabled", "note", "historical data remains in PostgreSQL on this branch; InfluxDB is still pending")
+			slog.Info("postgres backend enabled")
 		}
 	default:
 		slog.Error("unsupported relational backend", "driver", cfg.Database.EffectiveDriver())
@@ -72,6 +63,30 @@ func main() {
 	}
 	if err != nil {
 		slog.Error("failed to open store", "driver", cfg.Database.EffectiveDriver(), "error", err)
+		os.Exit(1)
+	}
+
+	var st store.OpenedStore = relational
+	switch cfg.TimeSeries.EffectiveDriver() {
+	case "sqlite":
+	case "influxdb":
+		influxStore, openErr := store.OpenInfluxActiveChecks(store.InfluxActiveCheckOptions{
+			URL:       cfg.TimeSeries.InfluxDB.URL,
+			Token:     cfg.TimeSeries.InfluxDB.Token,
+			Org:       cfg.TimeSeries.InfluxDB.Org,
+			Bucket:    cfg.TimeSeries.InfluxDB.Bucket,
+			UserAgent: "vigil",
+		})
+		if openErr != nil {
+			_ = relational.Close()
+			slog.Error("failed to open timeseries store", "driver", cfg.TimeSeries.EffectiveDriver(), "error", openErr)
+			os.Exit(1)
+		}
+		st = store.NewCompositeStore(relational, influxStore)
+		slog.Info("influxdb active-check history enabled", "bucket", cfg.TimeSeries.InfluxDB.Bucket)
+	default:
+		_ = relational.Close()
+		slog.Error("unsupported timeseries backend", "driver", cfg.TimeSeries.EffectiveDriver())
 		os.Exit(1)
 	}
 	defer st.Close()

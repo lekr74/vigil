@@ -92,7 +92,7 @@ When `driver=sqlite`, the database is created automatically on first run with WA
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `driver` | `sqlite` | Forward-compatibility field for Phase 3. Must remain `sqlite` on this branch. |
+| `driver` | `sqlite` | Time-series backend. Use `sqlite` or `influxdb`. |
 
 #### `timeseries.influxdb`
 
@@ -105,7 +105,7 @@ When `driver=sqlite`, the database is created automatically on first run with WA
 | `retention` | `30d` | Target retention policy |
 
 !!! info
-    `timeseries.driver=influxdb` is not enabled on this branch yet. Historical data still lives in PostgreSQL when `database.driver=postgres`.
+    When `timeseries.driver=influxdb`, active check history is stored in InfluxDB. Current-state `host_metrics` remains in the relational backend on this branch so existing alert and dashboard queries keep working unchanged.
 
 ### `auth`
 

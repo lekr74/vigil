@@ -56,7 +56,10 @@ See [Conditions](conditions.md) for full documentation.
 | `created_at` | DATETIME | Creation timestamp |
 | `updated_at` | DATETIME | Last update timestamp |
 
-### `active_check_results` table
+### `active_check_results` storage
+
+When `timeseries.driver=sqlite`, results are stored in the relational
+`active_check_results` table with:
 
 | Column | Type | Description |
 |--------|------|-------------|
@@ -68,6 +71,9 @@ See [Conditions](conditions.md) for full documentation.
 | `message` | TEXT | Human-readable result message |
 | `details` | TEXT (JSON) | Plugin-specific result details |
 | `conditions_met` | BOOLEAN | Whether the condition expression passed |
+
+When `timeseries.driver=influxdb`, the same history is written to InfluxDB while
+`active_checks` definitions remain relational.
 
 ## Scheduling
 
@@ -81,7 +87,9 @@ POST /api/v1/active-checks/{id}/trigger
 
 ## Housekeeping
 
-Results in `active_check_results` older than **30 days** are automatically purged by the housekeeping pruner. Deletion happens in batches of 1000 rows to avoid SQLite lock contention.
+In relational legacy mode, results older than **30 days** are automatically
+purged by the housekeeping pruner. When InfluxDB is enabled, retention is
+handled by the bucket policy instead.
 
 ## Prometheus Metrics
 

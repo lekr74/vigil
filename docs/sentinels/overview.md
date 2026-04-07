@@ -20,7 +20,7 @@ Sentinels are lightweight remote agents that execute active checks from distribu
 
 - The **server** continues executing all active checks in parallel
 - Each **sentinel** also executes all enabled active checks (by default)
-- Results from all sources are stored in the same `active_check_results` table with a `sentinel_id` field
+- Results from all sources are stored together with a `sentinel_id` source marker
 - You can exclude specific checks per sentinel using **exclusions**
 
 ## Setup

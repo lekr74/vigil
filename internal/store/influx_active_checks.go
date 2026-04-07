@@ -1,0 +1,444 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+	"time"
+
+	influxdb2 "github.com/influxdata/influxdb-client-go/v2"
+	influxapi "github.com/influxdata/influxdb-client-go/v2/api"
+	queryapi "github.com/influxdata/influxdb-client-go/v2/api/query"
+)
+
+const (
+	influxActiveCheckResultsMeasurement = "active_check_results"
+	influxEpochStart                    = "1970-01-01T00:00:00Z"
+)
+
+type InfluxActiveCheckOptions struct {
+	URL       string
+	Token     string
+	Org       string
+	Bucket    string
+	Timeout   time.Duration
+	UserAgent string
+}
+
+type InfluxActiveCheckStore struct {
+	client  influxdb2.Client
+	writer  influxapi.WriteAPIBlocking
+	query   influxapi.QueryAPI
+	org     string
+	bucket  string
+	timeout time.Duration
+}
+
+func OpenInfluxActiveChecks(opts InfluxActiveCheckOptions) (*InfluxActiveCheckStore, error) {
+	if opts.URL == "" {
+		return nil, fmt.Errorf("store: influxdb url is required")
+	}
+	if opts.Token == "" {
+		return nil, fmt.Errorf("store: influxdb token is required")
+	}
+	if opts.Org == "" {
+		return nil, fmt.Errorf("store: influxdb org is required")
+	}
+	if opts.Bucket == "" {
+		return nil, fmt.Errorf("store: influxdb bucket is required")
+	}
+	if opts.Timeout <= 0 {
+		opts.Timeout = 15 * time.Second
+	}
+	if opts.UserAgent == "" {
+		opts.UserAgent = "vigil"
+	}
+
+	client := influxdb2.NewClientWithOptions(
+		opts.URL,
+		opts.Token,
+		influxdb2.DefaultOptions().
+			SetHTTPRequestTimeout(uint(opts.Timeout.Seconds())).
+			SetApplicationName(opts.UserAgent),
+	)
+
+	ctx, cancel := context.WithTimeout(context.Background(), opts.Timeout)
+	defer cancel()
+
+	ok, err := client.Ping(ctx)
+	if err != nil {
+		client.Close()
+		return nil, fmt.Errorf("store: ping influxdb: %w", err)
+	}
+	if !ok {
+		client.Close()
+		return nil, fmt.Errorf("store: influxdb ping returned not ready")
+	}
+
+	return &InfluxActiveCheckStore{
+		client:  client,
+		writer:  client.WriteAPIBlocking(opts.Org, opts.Bucket),
+		query:   client.QueryAPI(opts.Org),
+		org:     opts.Org,
+		bucket:  opts.Bucket,
+		timeout: opts.Timeout,
+	}, nil
+}
+
+func (s *InfluxActiveCheckStore) Close() error {
+	if s.client != nil {
+		s.client.Close()
+	}
+	return nil
+}
+
+func (s *InfluxActiveCheckStore) InsertActiveCheckResult(r *ActiveCheckResult, meta ActiveCheckResultMeta) error {
+	if r == nil {
+		return fmt.Errorf("store: active check result is nil")
+	}
+	if r.Timestamp.IsZero() {
+		r.Timestamp = time.Now().UTC()
+	}
+	if r.ID == 0 {
+		r.ID = r.Timestamp.UnixNano()
+	}
+
+	tags := map[string]string{
+		"check_id":    strconv.FormatInt(r.CheckID, 10),
+		"host_id":     strconv.FormatInt(meta.HostID, 10),
+		"sentinel_id": influxSentinelTag(r.SentinelID),
+		"status":      r.Status,
+	}
+	fields := map[string]any{
+		"result_id": int64(r.ID),
+		"message":   r.Message,
+		"details":   string(r.Details),
+		"up_value":  influxAvailabilityValue(r.Status),
+	}
+	if r.LatencyMs != nil {
+		fields["latency_ms"] = int64(*r.LatencyMs)
+	}
+	if r.ConditionsMet != nil {
+		fields["conditions_met"] = *r.ConditionsMet
+	}
+
+	point := influxdb2.NewPoint(influxActiveCheckResultsMeasurement, tags, fields, r.Timestamp.UTC())
+
+	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
+	defer cancel()
+
+	if err := s.writer.WritePoint(ctx, point); err != nil {
+		return fmt.Errorf("store: write active check result to influxdb: %w", err)
+	}
+	return nil
+}
+
+func (s *InfluxActiveCheckStore) GetLastActiveCheckResult(checkID int64) (*ActiveCheckResult, error) {
+	results, err := s.queryActiveCheckResults(s.lastResultFlux(checkID))
+	if err != nil {
+		return nil, err
+	}
+	if len(results) == 0 {
+		return nil, nil
+	}
+	return &results[0], nil
+}
+
+func (s *InfluxActiveCheckStore) ListActiveCheckResults(checkID int64, limit int) ([]ActiveCheckResult, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	return s.queryActiveCheckResults(s.listResultsFlux(checkID, limit))
+}
+
+func (s *InfluxActiveCheckStore) GetLastActiveCheckResultPerSource(checkID int64) ([]ActiveCheckResult, error) {
+	return s.queryActiveCheckResults(s.lastPerSourceFlux(checkID))
+}
+
+func (s *InfluxActiveCheckStore) PurgeOldActiveCheckResults(days, batchSize int) (int64, error) {
+	return 0, nil
+}
+
+func (s *InfluxActiveCheckStore) GetActiveCheckHistory(checkID int64, since time.Time) ([]ActiveCheckHistoryPoint, error) {
+	results, err := s.queryActiveCheckResults(s.historyFlux(checkID, since, 500))
+	if err != nil {
+		return nil, err
+	}
+
+	points := make([]ActiveCheckHistoryPoint, 0, len(results))
+	for _, result := range results {
+		points = append(points, ActiveCheckHistoryPoint{
+			Timestamp: result.Timestamp,
+			Status:    result.Status,
+			LatencyMs: result.LatencyMs,
+		})
+	}
+	return points, nil
+}
+
+func (s *InfluxActiveCheckStore) GetServiceAvailability(since time.Time, enabledCheckIDs []int64) ([]ActiveCheckAvailability, error) {
+	if len(enabledCheckIDs) == 0 {
+		return []ActiveCheckAvailability{}, nil
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
+	defer cancel()
+
+	result, err := s.query.Query(ctx, s.availabilityFlux(since, enabledCheckIDs))
+	if err != nil {
+		return nil, fmt.Errorf("store: query active check availability from influxdb: %w", err)
+	}
+	defer result.Close()
+
+	availability := make([]ActiveCheckAvailability, 0)
+	for result.Next() {
+		record := result.Record()
+
+		hostID, ok := influxInt64(record.ValueByKey("host_id"))
+		if !ok {
+			continue
+		}
+
+		value, ok := influxFloat64(record.Value())
+		if !ok {
+			continue
+		}
+
+		availability = append(availability, ActiveCheckAvailability{
+			HostID:    hostID,
+			UptimePct: math.Round(value*10000) / 100,
+		})
+	}
+	if err := result.Err(); err != nil {
+		return nil, fmt.Errorf("store: parse active check availability from influxdb: %w", err)
+	}
+	return availability, nil
+}
+
+func (s *InfluxActiveCheckStore) queryActiveCheckResults(flux string) ([]ActiveCheckResult, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
+	defer cancel()
+
+	result, err := s.query.Query(ctx, flux)
+	if err != nil {
+		return nil, fmt.Errorf("store: query active check results from influxdb: %w", err)
+	}
+	defer result.Close()
+
+	results := make([]ActiveCheckResult, 0)
+	for result.Next() {
+		record := result.Record()
+		results = append(results, influxActiveCheckResult(record))
+	}
+	if err := result.Err(); err != nil {
+		return nil, fmt.Errorf("store: parse active check results from influxdb: %w", err)
+	}
+	return results, nil
+}
+
+func (s *InfluxActiveCheckStore) baseResultsFlux(checkID int64, start string) string {
+	return fmt.Sprintf(`
+from(bucket: %s)
+  |> range(start: %s)
+  |> filter(fn: (r) => r._measurement == %s and r.check_id == %s)
+  |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")
+`,
+		influxFluxString(s.bucket),
+		start,
+		influxFluxString(influxActiveCheckResultsMeasurement),
+		influxFluxString(strconv.FormatInt(checkID, 10)),
+	)
+}
+
+func (s *InfluxActiveCheckStore) lastResultFlux(checkID int64) string {
+	return s.baseResultsFlux(checkID, influxEpochStart) + `
+  |> group()
+  |> sort(columns: ["_time"], desc: true)
+  |> limit(n: 1)
+`
+}
+
+func (s *InfluxActiveCheckStore) listResultsFlux(checkID int64, limit int) string {
+	return s.baseResultsFlux(checkID, influxEpochStart) + fmt.Sprintf(`
+  |> group()
+  |> sort(columns: ["_time"], desc: true)
+  |> limit(n: %d)
+`, limit)
+}
+
+func (s *InfluxActiveCheckStore) lastPerSourceFlux(checkID int64) string {
+	return s.baseResultsFlux(checkID, influxEpochStart) + `
+  |> group(columns: ["sentinel_id"])
+  |> sort(columns: ["_time"], desc: true)
+  |> limit(n: 1)
+  |> group()
+  |> sort(columns: ["sentinel_id"])
+`
+}
+
+func (s *InfluxActiveCheckStore) historyFlux(checkID int64, since time.Time, limit int) string {
+	return s.baseResultsFlux(checkID, influxFluxTime(since)) + fmt.Sprintf(`
+  |> group()
+  |> sort(columns: ["_time"])
+  |> limit(n: %d)
+`, limit)
+}
+
+func (s *InfluxActiveCheckStore) availabilityFlux(since time.Time, enabledCheckIDs []int64) string {
+	filters := make([]string, 0, len(enabledCheckIDs))
+	for _, checkID := range enabledCheckIDs {
+		filters = append(filters, fmt.Sprintf("r.check_id == %s", influxFluxString(strconv.FormatInt(checkID, 10))))
+	}
+
+	return fmt.Sprintf(`
+from(bucket: %s)
+  |> range(start: %s)
+  |> filter(fn: (r) => r._measurement == %s and r._field == "up_value")
+  |> filter(fn: (r) => %s)
+  |> group(columns: ["host_id"])
+  |> mean()
+  |> group()
+`,
+		influxFluxString(s.bucket),
+		influxFluxTime(since),
+		influxFluxString(influxActiveCheckResultsMeasurement),
+		strings.Join(filters, " or "),
+	)
+}
+
+func influxActiveCheckResult(record *queryapi.FluxRecord) ActiveCheckResult {
+	result := ActiveCheckResult{
+		ID:        influxInt64Default(record.ValueByKey("result_id"), record.Time().UnixNano()),
+		CheckID:   influxInt64Default(record.ValueByKey("check_id"), 0),
+		Timestamp: record.Time(),
+		Status:    influxString(record.ValueByKey("status")),
+		Message:   influxString(record.ValueByKey("message")),
+	}
+
+	if latency, ok := influxInt(record.ValueByKey("latency_ms")); ok {
+		result.LatencyMs = &latency
+	}
+	if sentinelID, ok := influxInt64(record.ValueByKey("sentinel_id")); ok && sentinelID != 0 {
+		result.SentinelID = &sentinelID
+	}
+	if conditionsMet, ok := influxBool(record.ValueByKey("conditions_met")); ok {
+		result.ConditionsMet = &conditionsMet
+	}
+	if details := influxString(record.ValueByKey("details")); details != "" {
+		result.Details = json.RawMessage(details)
+	}
+
+	return result
+}
+
+func influxSentinelTag(sentinelID *int64) string {
+	if sentinelID == nil {
+		return "0"
+	}
+	return strconv.FormatInt(*sentinelID, 10)
+}
+
+func influxAvailabilityValue(status string) float64 {
+	if status == "up" {
+		return 1
+	}
+	return 0
+}
+
+func influxFluxString(value string) string {
+	replacer := strings.NewReplacer(
+		"\\", "\\\\",
+		"\"", "\\\"",
+		"\n", "\\n",
+		"\r", "\\r",
+	)
+	return `"` + replacer.Replace(value) + `"`
+}
+
+func influxFluxTime(value time.Time) string {
+	if value.IsZero() {
+		return influxEpochStart
+	}
+	return value.UTC().Format(time.RFC3339Nano)
+}
+
+func influxString(value any) string {
+	switch v := value.(type) {
+	case nil:
+		return ""
+	case string:
+		return v
+	default:
+		return fmt.Sprint(v)
+	}
+}
+
+func influxInt(value any) (int, bool) {
+	switch v := value.(type) {
+	case int:
+		return v, true
+	case int64:
+		return int(v), true
+	case float64:
+		return int(v), true
+	case string:
+		n, err := strconv.Atoi(v)
+		return n, err == nil
+	default:
+		return 0, false
+	}
+}
+
+func influxInt64(value any) (int64, bool) {
+	switch v := value.(type) {
+	case int64:
+		return v, true
+	case int:
+		return int64(v), true
+	case float64:
+		return int64(v), true
+	case string:
+		n, err := strconv.ParseInt(v, 10, 64)
+		return n, err == nil
+	default:
+		return 0, false
+	}
+}
+
+func influxInt64Default(value any, fallback int64) int64 {
+	if n, ok := influxInt64(value); ok {
+		return n
+	}
+	return fallback
+}
+
+func influxFloat64(value any) (float64, bool) {
+	switch v := value.(type) {
+	case float64:
+		return v, true
+	case int64:
+		return float64(v), true
+	case int:
+		return float64(v), true
+	case string:
+		n, err := strconv.ParseFloat(v, 64)
+		return n, err == nil
+	default:
+		return 0, false
+	}
+}
+
+func influxBool(value any) (bool, bool) {
+	switch v := value.(type) {
+	case bool:
+		return v, true
+	case string:
+		n, err := strconv.ParseBool(v)
+		return n, err == nil
+	default:
+		return false, false
+	}
+}

@@ -9,12 +9,16 @@
 │  Pico CSS   │     │  chi router  │     │  /metrics   │
 └─────────────┘     └──────┬───────┘     └──────┬──────┘
                            │                     │
-                    ┌──────▼─────────────────────▼──────┐
-                    │           SQLite (WAL)            │
-                    │  hosts, services, expectations,   │
-                    │  checks, active_checks,           │
-                    │  sentinels, audit_log              │
-                    └──────────────────────────────────┘
+                    ┌──────▼──────────────────────────────┐
+                    │    Relational Store (SQLite/PG)     │
+                    │  hosts, services, expectations,     │
+                    │  active_checks, sentinels, audit    │
+                    └──────────────┬──────────────────────┘
+                                   │
+                    ┌──────────────▼──────────────┐
+                    │   InfluxDB (optional)       │
+                    │ active check history        │
+                    └─────────────────────────────┘
                           ▲               ▲
           ┌───────────────┘               └───────────────┐
           │                                               │
@@ -31,7 +35,8 @@
 |-------|-----------|
 | Language | Go 1.25+ |
 | Router | chi v5 |
-| Database | SQLite via `modernc.org/sqlite` (pure Go, no CGO) |
+| Relational Database | SQLite via `modernc.org/sqlite` or PostgreSQL via `pgx/v5/stdlib` |
+| Time-Series | Relational tables in legacy mode, or InfluxDB OSS 2.x for active check history |
 | Frontend | Custom dark theme, vanilla JavaScript |
 | Metrics | `prometheus/client_golang` |
 | Auth | OIDC (Authentik, Authelia, Keycloak) + API tokens |
@@ -74,7 +79,7 @@
 5. Metrics are refreshed after mutations
 6. Audit log entry is created for write operations
 
-See [Storage Migration Phase 1](./storage-migration-phase1.md) for the abstraction work and [Storage Migration Phase 2](./storage-migration-phase2.md) for the PostgreSQL backend status.
+See [Storage Migration Phase 1](./storage-migration-phase1.md) for the abstraction work, [Storage Migration Phase 2](./storage-migration-phase2.md) for the PostgreSQL backend status, and [Storage Migration Phase 3](./storage-migration-phase3.md) for the InfluxDB history split.
 
 ## Active Check Plugin System
 
@@ -88,6 +93,6 @@ The checker scheduler (30-second tick) runs both provider checks and plugin-base
 
 Plugins are registered at startup via an `init()` function and looked up from a global registry. Each check has its own `check_interval` (default 300s) and `timeout` (default 10s). A `conditions` expression (powered by `expr-lang/expr`) can override the plugin's default status determination.
 
-Results are stored in `active_check_results` with status (`up`, `down`, `degraded`), latency, message, and a JSON `details` blob. The housekeeping pruner deletes results older than 30 days in batches of 1000.
+In legacy mode, results are stored in the relational `active_check_results` table. When `timeseries.driver=influxdb`, result history is stored in InfluxDB while active check definitions remain relational. Retention is then handled by the InfluxDB bucket policy instead of SQL pruning.
 
 See [Active Checks](../active-checks/overview.md) for full documentation.

@@ -17,7 +17,7 @@ database:
     max_idle_conns: 10
 
 timeseries:
-  driver: "sqlite"   # kept for forward compatibility; this branch does not enable InfluxDB yet
+  driver: "sqlite"   # "sqlite" or "influxdb"
   influxdb:
     url: "http://127.0.0.1:8086"
     token: ""        # prefer env or secret manager in production
