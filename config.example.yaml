@@ -3,7 +3,27 @@ server:
   metrics_listen: "127.0.0.1:9101"
 
 database:
+  driver: "sqlite"   # "sqlite" or "postgres"
   path: "./vigil.db"
+  dual_write: false  # prep flag for migration; not implemented in this branch yet
+  postgres:
+    host: "127.0.0.1"
+    port: 5432
+    database: "vigil"
+    username: "vigil"
+    password: ""     # prefer env or secret manager in production
+    sslmode: "prefer"
+    max_open_conns: 25
+    max_idle_conns: 10
+
+timeseries:
+  driver: "sqlite"   # kept for forward compatibility; this branch does not enable InfluxDB yet
+  influxdb:
+    url: "http://127.0.0.1:8086"
+    token: ""        # prefer env or secret manager in production
+    org: "support123"
+    bucket: "vigil"
+    retention: "30d"
 
 auth:
   dev_mode: false

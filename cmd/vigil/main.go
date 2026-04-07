@@ -17,7 +17,6 @@ import (
 	"github.com/asrinfopro/vigil/internal/checker"
 	"github.com/asrinfopro/vigil/internal/config"
 	"github.com/asrinfopro/vigil/internal/crypto"
-	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/asrinfopro/vigil/internal/housekeeping"
 	"github.com/asrinfopro/vigil/internal/metrics"
 	"github.com/asrinfopro/vigil/internal/notifications"
@@ -40,14 +39,42 @@ func main() {
 
 	activechecks.AllowPrivateTargets = cfg.AllowPrivateTargets
 
-	database, err := db.Open(cfg.Database.Path)
-	if err != nil {
-		slog.Error("failed to open database", "error", err)
+	if cfg.TimeSeries.EffectiveDriver() != "sqlite" {
+		slog.Error("unsupported timeseries backend on this branch", "driver", cfg.TimeSeries.EffectiveDriver())
 		os.Exit(1)
 	}
-	defer database.Close()
 
-	st := store.NewSQLite(database)
+	var st store.OpenedStore
+	switch cfg.Database.EffectiveDriver() {
+	case "sqlite":
+		if cfg.TimeSeries.EffectiveDriver() != "sqlite" {
+			slog.Error("unsupported timeseries driver for sqlite backend", "driver", cfg.TimeSeries.EffectiveDriver())
+			os.Exit(1)
+		}
+		st, err = store.OpenSQLite(cfg.Database.Path)
+	case "postgres":
+		st, err = store.OpenPostgres(store.PostgresOptions{
+			Host:         cfg.Database.Postgres.Host,
+			Port:         cfg.Database.Postgres.Port,
+			Database:     cfg.Database.Postgres.Database,
+			Username:     cfg.Database.Postgres.Username,
+			Password:     cfg.Database.Postgres.Password,
+			SSLMode:      cfg.Database.Postgres.SSLMode,
+			MaxOpenConns: cfg.Database.Postgres.MaxOpenConns,
+			MaxIdleConns: cfg.Database.Postgres.MaxIdleConns,
+		})
+		if err == nil {
+			slog.Info("postgres backend enabled", "note", "historical data remains in PostgreSQL on this branch; InfluxDB is still pending")
+		}
+	default:
+		slog.Error("unsupported relational backend", "driver", cfg.Database.EffectiveDriver())
+		os.Exit(1)
+	}
+	if err != nil {
+		slog.Error("failed to open store", "driver", cfg.Database.EffectiveDriver(), "error", err)
+		os.Exit(1)
+	}
+	defer st.Close()
 
 	// Migrate unencrypted service configs if encryption_key is set
 	if cfg.EncryptionKey != "" {
@@ -86,7 +113,6 @@ func main() {
 	}
 
 	srv := &api.Server{
-		DB:       database,
 		Store:    st,
 		Config:   cfg,
 		Metrics:  m,

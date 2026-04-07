@@ -74,7 +74,7 @@
 5. Metrics are refreshed after mutations
 6. Audit log entry is created for write operations
 
-See [Storage Migration Phase 1](./storage-migration-phase1.md) for the current backend abstraction status and remaining migration steps.
+See [Storage Migration Phase 1](./storage-migration-phase1.md) for the abstraction work and [Storage Migration Phase 2](./storage-migration-phase2.md) for the PostgreSQL backend status.
 
 ## Active Check Plugin System
 

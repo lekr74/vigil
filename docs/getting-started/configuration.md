@@ -10,7 +10,27 @@ server:
   metrics_listen: "0.0.0.0:9101"
 
 database:
+  driver: "sqlite"
   path: "/var/lib/vigil/vigil.db"
+  dual_write: false
+  postgres:
+    host: "127.0.0.1"
+    port: 5432
+    database: "vigil"
+    username: "vigil"
+    password: ""
+    sslmode: "prefer"
+    max_open_conns: 25
+    max_idle_conns: 10
+
+timeseries:
+  driver: "sqlite"
+  influxdb:
+    url: "http://127.0.0.1:8086"
+    token: ""
+    org: "support123"
+    bucket: "vigil"
+    retention: "30d"
 
 auth:
   dev_mode: true   # Set false in production
@@ -49,9 +69,43 @@ housekeeping:
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `path` | `/var/lib/vigil/vigil.db` | SQLite database file path |
+| `driver` | `sqlite` | Relational backend. Use `sqlite` or `postgres`. |
+| `path` | `/var/lib/vigil/vigil.db` | SQLite database file path for legacy mode |
+| `dual_write` | `false` | Reserved flag for future migration mode. Not active on this branch. |
 
-The database is created automatically on first run with WAL mode, foreign keys, and a 5-second busy timeout.
+When `driver=sqlite`, the database is created automatically on first run with WAL mode, foreign keys, and a 5-second busy timeout.
+
+#### `database.postgres`
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `host` | `127.0.0.1` | PostgreSQL host |
+| `port` | `5432` | PostgreSQL port |
+| `database` | `vigil` | Database name |
+| `username` | `vigil` | Database user |
+| `password` | — | Database password |
+| `sslmode` | `prefer` | SSL mode for PostgreSQL connections |
+| `max_open_conns` | `25` | Maximum open connections |
+| `max_idle_conns` | `10` | Maximum idle connections |
+
+### `timeseries`
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `driver` | `sqlite` | Forward-compatibility field for Phase 3. Must remain `sqlite` on this branch. |
+
+#### `timeseries.influxdb`
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `url` | `http://127.0.0.1:8086` | InfluxDB base URL |
+| `token` | — | InfluxDB API token |
+| `org` | `support123` | InfluxDB organization |
+| `bucket` | `vigil` | InfluxDB bucket |
+| `retention` | `30d` | Target retention policy |
+
+!!! info
+    `timeseries.driver=influxdb` is not enabled on this branch yet. Historical data still lives in PostgreSQL when `database.driver=postgres`.
 
 ### `auth`
 

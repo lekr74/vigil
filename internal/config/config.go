@@ -8,12 +8,13 @@ import (
 )
 
 type Config struct {
-	Server        ServerConfig       `yaml:"server"`
-	Database      DatabaseConfig     `yaml:"database"`
-	Auth          AuthConfig         `yaml:"auth"`
-	Grafana       GrafanaConfig      `yaml:"grafana"`
-	Housekeeping  HousekeepingConfig `yaml:"housekeeping"`
-	GitLab        GitLabConfig       `yaml:"gitlab"`
+	Server              ServerConfig       `yaml:"server"`
+	Database            DatabaseConfig     `yaml:"database"`
+	TimeSeries          TimeSeriesConfig   `yaml:"timeseries"`
+	Auth                AuthConfig         `yaml:"auth"`
+	Grafana             GrafanaConfig      `yaml:"grafana"`
+	Housekeeping        HousekeepingConfig `yaml:"housekeeping"`
+	GitLab              GitLabConfig       `yaml:"gitlab"`
 	EncryptionKey       string             `yaml:"encryption_key"`
 	AllowPrivateTargets bool               `yaml:"allow_private_targets"`
 }
@@ -24,7 +25,34 @@ type ServerConfig struct {
 }
 
 type DatabaseConfig struct {
-	Path string `yaml:"path"`
+	Driver    string         `yaml:"driver"`
+	Path      string         `yaml:"path"`
+	DualWrite bool           `yaml:"dual_write"`
+	Postgres  PostgresConfig `yaml:"postgres"`
+}
+
+type PostgresConfig struct {
+	Host         string `yaml:"host"`
+	Port         int    `yaml:"port"`
+	Database     string `yaml:"database"`
+	Username     string `yaml:"username"`
+	Password     string `yaml:"password"`
+	SSLMode      string `yaml:"sslmode"`
+	MaxOpenConns int    `yaml:"max_open_conns"`
+	MaxIdleConns int    `yaml:"max_idle_conns"`
+}
+
+type TimeSeriesConfig struct {
+	Driver   string         `yaml:"driver"`
+	InfluxDB InfluxDBConfig `yaml:"influxdb"`
+}
+
+type InfluxDBConfig struct {
+	URL       string `yaml:"url"`
+	Token     string `yaml:"token"`
+	Org       string `yaml:"org"`
+	Bucket    string `yaml:"bucket"`
+	Retention string `yaml:"retention"`
 }
 
 type AuthConfig struct {
@@ -38,7 +66,7 @@ type OIDCConfig struct {
 	ClientSecret string `yaml:"client_secret"`
 	RedirectURL  string `yaml:"redirect_url"`
 	CookieSecret string `yaml:"cookie_secret"` // 64 hex chars (32 bytes)
-	AdminGroup   string `yaml:"admin_group"`    // OIDC group name for admin role (e.g. "vigil-admins")
+	AdminGroup   string `yaml:"admin_group"`   // OIDC group name for admin role (e.g. "vigil-admins")
 }
 
 type GrafanaConfig struct {
@@ -71,7 +99,20 @@ func Load(path string) (*Config, error) {
 			MetricsListen: "127.0.0.1:9101",
 		},
 		Database: DatabaseConfig{
-			Path: "/var/lib/vigil/vigil.db",
+			Driver: "sqlite",
+			Path:   "/var/lib/vigil/vigil.db",
+			Postgres: PostgresConfig{
+				Port:         5432,
+				SSLMode:      "prefer",
+				MaxOpenConns: 25,
+				MaxIdleConns: 10,
+			},
+		},
+		TimeSeries: TimeSeriesConfig{
+			Driver: "sqlite",
+			InfluxDB: InfluxDBConfig{
+				Retention: "30d",
+			},
 		},
 		Auth: AuthConfig{},
 		Housekeeping: HousekeepingConfig{
@@ -88,4 +129,18 @@ func Load(path string) (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+func (c DatabaseConfig) EffectiveDriver() string {
+	if c.Driver == "" {
+		return "sqlite"
+	}
+	return c.Driver
+}
+
+func (c TimeSeriesConfig) EffectiveDriver() string {
+	if c.Driver == "" {
+		return "sqlite"
+	}
+	return c.Driver
 }
