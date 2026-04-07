@@ -64,6 +64,8 @@ Important:
 - the migration is not cross-database atomic between PostgreSQL and InfluxDB
 - reruns must therefore start from empty targets or use `-truncate-target`
 - `host_metrics` remains relational on purpose in this phase
+- production fallback is `timeseries.driver=sqlite` when the target InfluxDB
+  instance is not able to sustain write/query load during cutover
 
 ## Validation Performed
 
@@ -116,6 +118,13 @@ This validates:
 - PostgreSQL target truncation and copy
 - InfluxDB bucket cleanup and history backfill
 - final runtime readability through the composite store
+
+During the real production cutover on `2026-04-07`, PostgreSQL migration
+completed successfully, but the target VM InfluxDB instance timed out even on
+unitary active-check history writes and queries. The documented rollback path
+was therefore exercised: production was switched to `database.driver=postgres`
+with `timeseries.driver=sqlite`, leaving InfluxDB installed but disabled in the
+live runtime until the VM-specific InfluxDB issue is debugged.
 
 ## Exit Criteria
 

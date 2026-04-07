@@ -148,6 +148,19 @@ sudo systemctl start vigil
 - l’historique des active checks part dans InfluxDB
 - `host_metrics` reste en PostgreSQL dans la version actuelle
 
+### Fallback PostgreSQL-Only
+
+Si l’instance InfluxDB cible timeoute pendant le cutover, la procédure de
+repli recommandée est :
+
+1. repasser `timeseries.driver` à `sqlite`
+2. rejouer `vigil-migrate` vers PostgreSQL
+3. redémarrer `vigil` en mode PostgreSQL-only
+4. traiter InfluxDB séparément, hors fenêtre de coupure
+
+Ce mode garde `database.driver=postgres` et stocke `active_check_results`
+dans PostgreSQL.
+
 ## Premier déploiement
 
 Après avoir configuré les variables CI/CD :
