@@ -19,7 +19,7 @@ push/MR (toute branche)          merge sur main                   Trigger depuis
 ```
 
 - **test** — `go test ./...` (toutes les branches)
-- **build** — compile le binaire `vigil` (toutes les branches)
+- **build** — compile les binaires `vigil` et `vigil-migrate` (toutes les branches)
 - **deploy** — provisionne la VM et déploie le binaire via Ansible (main uniquement)
 - **pages** — publie la documentation mkdocs (main uniquement)
 - **build-sentinels** — compile `vigil-sentinel` pour amd64 et arm64 (main ou trigger)
@@ -43,8 +43,9 @@ Le fichier `deploy/playbook.yml` gère tout le provisionnement de façon idempot
 2. Crée les répertoires `/var/lib/vigil` et `/etc/vigil`
 3. Copie `config.example.yaml` → `/etc/vigil/config.yaml` (uniquement si le fichier n'existe pas — ne jamais écraser la config prod)
 4. Copie le binaire `vigil` → `/usr/local/bin/vigil`
-5. Copie `vigil.service` → `/etc/systemd/system/`
-6. Active et redémarre le service (uniquement si le binaire ou le service file a changé)
+5. Copie le binaire `vigil-migrate` → `/usr/local/bin/vigil-migrate`
+6. Copie `vigil.service` → `/etc/systemd/system/`
+7. Active et redémarre le service (uniquement si le binaire ou le service file a changé)
 
 ## Préparation de la VM cible
 
@@ -78,6 +79,74 @@ sudo systemctl restart vigil
 ```
 
 Les déploiements suivants ne toucheront plus à ce fichier.
+
+## Cutover SQLite -> PostgreSQL + InfluxDB
+
+Le binaire `vigil-migrate` est déployé avec l’application et permet de migrer
+la base SQLite historique vers PostgreSQL + InfluxDB.
+
+### Ordre recommandé
+
+1. Sauvegarder la VM
+2. Vérifier que PostgreSQL et InfluxDB sont prêts
+3. Préparer une config cible PostgreSQL + InfluxDB
+4. Arrêter `vigil`
+5. Lancer `vigil-migrate`
+6. Démarrer `vigil` avec la nouvelle config
+7. Vérifier l’UI, l’API et les métriques
+
+### Exemple de config cible
+
+```yaml
+database:
+  driver: "postgres"
+  postgres:
+    host: "127.0.0.1"
+    port: 5432
+    database: "vigil"
+    username: "vigil"
+    password: "..."
+    sslmode: "disable"
+
+timeseries:
+  driver: "influxdb"
+  influxdb:
+    url: "http://127.0.0.1:8086"
+    token: "..."
+    org: "support123"
+    bucket: "vigil"
+```
+
+### Procédure
+
+```bash
+sudo systemctl stop vigil
+sudo /usr/local/bin/vigil-migrate \
+  -config /etc/vigil/config.yaml \
+  -source-sqlite /var/lib/vigil/vigil.db
+sudo systemctl start vigil
+```
+
+### Rerun propre
+
+Si une migration doit être rejouée sur des cibles déjà remplies :
+
+```bash
+sudo systemctl stop vigil
+sudo /usr/local/bin/vigil-migrate \
+  -config /etc/vigil/config.yaml \
+  -source-sqlite /var/lib/vigil/vigil.db \
+  -truncate-target
+sudo systemctl start vigil
+```
+
+### Important
+
+- `vigil-migrate` lit la SQLite source en lecture seule
+- la migration n’est pas atomique entre PostgreSQL et InfluxDB
+- en cas d’échec partiel, relancer depuis des cibles vides ou avec `-truncate-target`
+- l’historique des active checks part dans InfluxDB
+- `host_metrics` reste en PostgreSQL dans la version actuelle
 
 ## Premier déploiement
 

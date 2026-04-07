@@ -95,6 +95,44 @@ func (s *InfluxActiveCheckStore) Close() error {
 	return nil
 }
 
+func (s *InfluxActiveCheckStore) HasData(ctx context.Context) (bool, error) {
+	queryCtx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	result, err := s.query.Query(queryCtx, fmt.Sprintf(`
+from(bucket: %s)
+  |> range(start: %s)
+  |> limit(n: 1)
+`, influxFluxString(s.bucket), influxEpochStart))
+	if err != nil {
+		return false, fmt.Errorf("store: query influxdb bucket state: %w", err)
+	}
+	defer result.Close()
+
+	hasData := result.Next()
+	if err := result.Err(); err != nil {
+		return false, fmt.Errorf("store: parse influxdb bucket state: %w", err)
+	}
+	return hasData, nil
+}
+
+func (s *InfluxActiveCheckStore) DeleteAll(ctx context.Context) error {
+	deleteCtx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+
+	if err := s.client.DeleteAPI().DeleteWithName(
+		deleteCtx,
+		s.org,
+		s.bucket,
+		time.Unix(0, 0).UTC(),
+		time.Now().Add(24*time.Hour).UTC(),
+		"",
+	); err != nil {
+		return fmt.Errorf("store: delete influxdb bucket data: %w", err)
+	}
+	return nil
+}
+
 func (s *InfluxActiveCheckStore) InsertActiveCheckResult(r *ActiveCheckResult, meta ActiveCheckResultMeta) error {
 	if r == nil {
 		return fmt.Errorf("store: active check result is nil")
@@ -109,14 +147,14 @@ func (s *InfluxActiveCheckStore) InsertActiveCheckResult(r *ActiveCheckResult, m
 	tags := map[string]string{
 		"check_id":    strconv.FormatInt(r.CheckID, 10),
 		"host_id":     strconv.FormatInt(meta.HostID, 10),
+		"result_id":   influxResultIDTag(r.ID),
 		"sentinel_id": influxSentinelTag(r.SentinelID),
 		"status":      r.Status,
 	}
 	fields := map[string]any{
-		"result_id": int64(r.ID),
-		"message":   r.Message,
-		"details":   string(r.Details),
-		"up_value":  influxAvailabilityValue(r.Status),
+		"message":  r.Message,
+		"details":  string(r.Details),
+		"up_value": influxAvailabilityValue(r.Status),
 	}
 	if r.LatencyMs != nil {
 		fields["latency_ms"] = int64(*r.LatencyMs)
@@ -256,7 +294,7 @@ from(bucket: %s)
 func (s *InfluxActiveCheckStore) lastResultFlux(checkID int64) string {
 	return s.baseResultsFlux(checkID, influxEpochStart) + `
   |> group()
-  |> sort(columns: ["_time"], desc: true)
+  |> sort(columns: ["_time", "result_id"], desc: true)
   |> limit(n: 1)
 `
 }
@@ -264,7 +302,7 @@ func (s *InfluxActiveCheckStore) lastResultFlux(checkID int64) string {
 func (s *InfluxActiveCheckStore) listResultsFlux(checkID int64, limit int) string {
 	return s.baseResultsFlux(checkID, influxEpochStart) + fmt.Sprintf(`
   |> group()
-  |> sort(columns: ["_time"], desc: true)
+  |> sort(columns: ["_time", "result_id"], desc: true)
   |> limit(n: %d)
 `, limit)
 }
@@ -272,17 +310,17 @@ func (s *InfluxActiveCheckStore) listResultsFlux(checkID int64, limit int) strin
 func (s *InfluxActiveCheckStore) lastPerSourceFlux(checkID int64) string {
 	return s.baseResultsFlux(checkID, influxEpochStart) + `
   |> group(columns: ["sentinel_id"])
-  |> sort(columns: ["_time"], desc: true)
+  |> sort(columns: ["_time", "result_id"], desc: true)
   |> limit(n: 1)
   |> group()
-  |> sort(columns: ["sentinel_id"])
+  |> sort(columns: ["sentinel_id", "result_id"])
 `
 }
 
 func (s *InfluxActiveCheckStore) historyFlux(checkID int64, since time.Time, limit int) string {
 	return s.baseResultsFlux(checkID, influxFluxTime(since)) + fmt.Sprintf(`
   |> group()
-  |> sort(columns: ["_time"])
+  |> sort(columns: ["_time", "result_id"])
   |> limit(n: %d)
 `, limit)
 }
@@ -311,7 +349,7 @@ from(bucket: %s)
 
 func influxActiveCheckResult(record *queryapi.FluxRecord) ActiveCheckResult {
 	result := ActiveCheckResult{
-		ID:        influxInt64Default(record.ValueByKey("result_id"), record.Time().UnixNano()),
+		ID:        influxResultIDValue(record),
 		CheckID:   influxInt64Default(record.ValueByKey("check_id"), 0),
 		Timestamp: record.Time(),
 		Status:    influxString(record.ValueByKey("status")),
@@ -339,6 +377,17 @@ func influxSentinelTag(sentinelID *int64) string {
 		return "0"
 	}
 	return strconv.FormatInt(*sentinelID, 10)
+}
+
+func influxResultIDTag(resultID int64) string {
+	return fmt.Sprintf("%020d", resultID)
+}
+
+func influxResultIDValue(record *queryapi.FluxRecord) int64 {
+	if value, ok := influxInt64(record.ValueByKey("result_id")); ok {
+		return value
+	}
+	return record.Time().UnixNano()
 }
 
 func influxAvailabilityValue(status string) float64 {

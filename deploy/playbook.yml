@@ -155,6 +155,14 @@
         mode: "0755"
       notify: Restart vigil
 
+    - name: Install vigil-migrate binary
+      copy:
+        src: ../bin/vigil-migrate
+        dest: /usr/local/bin/vigil-migrate
+        owner: root
+        group: root
+        mode: "0755"
+
     - name: Install default config (will not overwrite existing)
       copy:
         src: ../config.example.yaml
