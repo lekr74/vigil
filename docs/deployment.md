@@ -161,6 +161,48 @@ repli recommandée est :
 Ce mode garde `database.driver=postgres` et stocke `active_check_results`
 dans PostgreSQL.
 
+### Réparation InfluxDB Si Le Moteur TSM Boucle
+
+Lors du cutover réel du `2026-04-07`, InfluxDB répondait sur `/health` mais
+time-outait sur les writes et les queries. La cause racine était un bucket
+corrompu (`vigil`) qui relançait une compaction TSM invalide en boucle :
+
+- logs typiques :
+  - `Error compacting TSM files`
+  - `compaction aborted: bad plan`
+- chemin typique :
+  - `/var/lib/influxdb/engine/data/<bucket-id>/autogen/<shard-id>/...`
+
+Procédure de réparation utilisée :
+
+```bash
+sudo systemctl stop influxdb
+sudo mkdir -p /root/influxdb-quarantine-<date>/data /root/influxdb-quarantine-<date>/wal
+sudo mv /var/lib/influxdb/engine/data/<bucket-id> /root/influxdb-quarantine-<date>/data/
+sudo mv /var/lib/influxdb/engine/wal/<bucket-id> /root/influxdb-quarantine-<date>/wal/
+sudo systemctl start influxdb
+```
+
+Ensuite :
+
+1. supprimer les métadonnées des buckets cassés et des tentatives ratées
+2. créer un bucket neuf
+3. rejouer le backfill vers ce bucket
+4. basculer `vigil` sur ce bucket neuf
+
+Important :
+
+- cette réparation ne garantit pas à elle seule que la production peut rester
+  sur `timeseries.driver=influxdb`
+- lors du cutover réel du `2026-04-07`, la réparation a supprimé les timeouts
+  moteur, mais le runtime Vigil a ensuite révélé des requêtes InfluxDB trop
+  coûteuses pour la charge réelle dashboard + metrics
+- l'état final de production après validation a donc été laissé sur :
+  - `database.driver=postgres`
+  - `timeseries.driver=sqlite`
+- ne réactiver `timeseries.driver=influxdb` en production qu'après optimisation
+  des chemins de lecture applicatifs
+
 ## Premier déploiement
 
 Après avoir configuré les variables CI/CD :

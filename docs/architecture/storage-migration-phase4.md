@@ -120,11 +120,39 @@ This validates:
 - final runtime readability through the composite store
 
 During the real production cutover on `2026-04-07`, PostgreSQL migration
-completed successfully, but the target VM InfluxDB instance timed out even on
-unitary active-check history writes and queries. The documented rollback path
-was therefore exercised: production was switched to `database.driver=postgres`
-with `timeseries.driver=sqlite`, leaving InfluxDB installed but disabled in the
-live runtime until the VM-specific InfluxDB issue is debugged.
+completed successfully, but the target VM InfluxDB instance initially timed out
+even on unitary active-check history writes and queries.
+
+The root cause was a corrupt historical bucket (`vigil`) whose TSM shard kept
+retrying a failing compaction plan in a tight loop. The temporary rollback path
+was exercised first:
+
+- production was switched to `database.driver=postgres`
+- production was temporarily switched to `timeseries.driver=sqlite`
+
+Once the corrupt bucket data and WAL were quarantined outside the InfluxDB
+engine path, the service recovered. A fresh bucket was created and the SQLite
+history backfill was relaunched.
+
+However, the production runtime then exposed a second issue: the current
+application read path executes too many heavy InfluxDB queries for dashboard
+and metrics workloads. Under real production traffic, those queries caused
+repeated read timeouts even after the corrupt bucket had been removed.
+
+The final production state on `2026-04-07` was therefore left on the safe
+fallback:
+
+- `database.driver=postgres`
+- `timeseries.driver=sqlite`
+
+This means:
+
+- PostgreSQL migration is complete and active in production
+- InfluxDB is installed, repaired, and operational on the VM
+- the InfluxDB cutover path is not yet production-ready with the current read
+  query patterns
+- enabling `timeseries.driver=influxdb` again requires application-side query
+  optimization first
 
 ## Exit Criteria
 
