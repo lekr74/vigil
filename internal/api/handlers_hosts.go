@@ -14,7 +14,7 @@ func (s *Server) ListHosts(w http.ResponseWriter, r *http.Request) {
 	search := r.URL.Query().Get("search")
 	group := r.URL.Query().Get("group")
 
-	hosts, err := db.ListHosts(s.DB, tag, search, group)
+	hosts, err := s.dataStore().ListHosts(tag, search, group)
 	if err != nil {
 		slog.Error("failed to list hosts", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -50,7 +50,7 @@ func (s *Server) CreateHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.CreateHost(s.DB, &h); err != nil {
+	if err := s.dataStore().CreateHost(&h); err != nil {
 		if err.Error() == "conflict: hostname already exists" {
 			writeError(w, http.StatusConflict, err.Error())
 			return
@@ -61,12 +61,12 @@ func (s *Server) CreateHost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Auto-expect all provider services for this new host
-	if err := db.EnsureDefaultExpectations(s.DB, h.ID); err != nil {
+	if err := s.dataStore().EnsureDefaultExpectations(h.ID); err != nil {
 		slog.Error("failed to set default expectations", "host", h.Hostname, "error", err)
 	}
 
 	// Auto-create default ping4+ping6 checks for this new host
-	if err := db.EnsureDefaultPingChecks(s.DB, h.ID, h.Hostname); err != nil {
+	if err := s.dataStore().EnsureDefaultPingChecks(h.ID, h.Hostname); err != nil {
 		slog.Error("failed to create default ping checks", "host", h.Hostname, "error", err)
 	}
 
@@ -82,7 +82,7 @@ func (s *Server) GetHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h, err := db.GetHost(s.DB, id)
+	h, err := s.dataStore().GetHost(id)
 	if err != nil {
 		slog.Error("failed to get host", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -93,10 +93,10 @@ func (s *Server) GetHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	checks, _ := db.GetCheckLatestForHost(s.DB, id)
-	activeChecks, _ := db.GetActiveCheckLatestForHost(s.DB, id)
-	aliases, _ := db.ListHostAliases(s.DB, id)
-	expectations, _ := db.GetHostExpectations(s.DB, id)
+	checks, _ := s.dataStore().GetCheckLatestForHost(id)
+	activeChecks, _ := s.dataStore().GetActiveCheckLatestForHost(id)
+	aliases, _ := s.dataStore().ListHostAliases(id)
+	expectations, _ := s.dataStore().GetHostExpectations(id)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"host":          h,
@@ -138,7 +138,7 @@ func (s *Server) UpdateHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.UpdateHost(s.DB, &h); err != nil {
+	if err := s.dataStore().UpdateHost(&h); err != nil {
 		if err.Error() == "not found" {
 			writeError(w, http.StatusNotFound, "host not found")
 			return
@@ -164,7 +164,7 @@ func (s *Server) DeleteHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h, err := db.GetHost(s.DB, id)
+	h, err := s.dataStore().GetHost(id)
 	if err != nil {
 		slog.Error("failed to get host for delete", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -175,7 +175,7 @@ func (s *Server) DeleteHost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.DeleteHost(s.DB, id); err != nil {
+	if err := s.dataStore().DeleteHost(id); err != nil {
 		slog.Error("failed to delete host", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -195,7 +195,7 @@ func (s *Server) ListHostAliases(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	aliases, err := db.ListHostAliases(s.DB, id)
+	aliases, err := s.dataStore().ListHostAliases(id)
 	if err != nil {
 		slog.Error("failed to list aliases", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -226,7 +226,7 @@ func (s *Server) CreateHostAlias(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.CreateHostAlias(s.DB, &a); err != nil {
+	if err := s.dataStore().CreateHostAlias(&a); err != nil {
 		if err.Error() == "conflict: alias already exists for this source" {
 			writeError(w, http.StatusConflict, err.Error())
 			return
@@ -252,7 +252,7 @@ func (s *Server) DeleteHostAlias(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.DeleteHostAlias(s.DB, hostID, aliasID); err != nil {
+	if err := s.dataStore().DeleteHostAlias(hostID, aliasID); err != nil {
 		if err.Error() == "not found" {
 			writeError(w, http.StatusNotFound, "alias not found")
 			return
@@ -275,7 +275,7 @@ func (s *Server) GetHostExpectations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	exps, err := db.GetHostExpectations(s.DB, id)
+	exps, err := s.dataStore().GetHostExpectations(id)
 	if err != nil {
 		slog.Error("failed to get expectations", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -295,7 +295,7 @@ func (s *Server) SetHostExpectations(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Check host exists
-	h, err := db.GetHost(s.DB, id)
+	h, err := s.dataStore().GetHost(id)
 	if err != nil {
 		slog.Error("failed to get host for expectations", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -317,7 +317,7 @@ func (s *Server) SetHostExpectations(w http.ResponseWriter, r *http.Request) {
 		exps[i].HostID = id
 	}
 
-	if err := db.SetHostExpectations(s.DB, id, exps); err != nil {
+	if err := s.dataStore().SetHostExpectations(id, exps); err != nil {
 		slog.Error("failed to set expectations", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return

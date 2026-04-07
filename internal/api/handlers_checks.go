@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Server) GetChecksLatest(w http.ResponseWriter, r *http.Request) {
-	checks, err := db.GetAllCheckLatest(s.DB)
+	checks, err := s.dataStore().GetAllCheckLatest()
 	if err != nil {
 		slog.Error("failed to get check latest", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -23,7 +23,7 @@ func (s *Server) GetChecksLatest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) GetChecksGaps(w http.ResponseWriter, r *http.Request) {
-	gaps, err := db.GetGaps(s.DB)
+	gaps, err := s.dataStore().GetGaps()
 	if err != nil {
 		slog.Error("failed to get gaps", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -36,7 +36,7 @@ func (s *Server) GetChecksGaps(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) GetActiveLatest(w http.ResponseWriter, r *http.Request) {
-	checks, err := db.GetAllActiveCheckLatest(s.DB)
+	checks, err := s.dataStore().GetAllActiveCheckLatest()
 	if err != nil {
 		slog.Error("failed to get active latest", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -49,7 +49,7 @@ func (s *Server) GetActiveLatest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) GetActiveFailing(w http.ResponseWriter, r *http.Request) {
-	checks, err := db.GetFailingActiveChecks(s.DB)
+	checks, err := s.dataStore().GetFailingActiveChecks()
 	if err != nil {
 		slog.Error("failed to get failing active checks", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -81,12 +81,12 @@ func (s *Server) TriggerChecks(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "check failed")
 			return
 		}
-		db.CreateAuditLog(s.DB, &db.AuditLogEntry{
+		s.dataStore().CreateAuditLog(&db.AuditLogEntry{
 			Username: username, Action: "trigger_check", Target: serviceIDStr,
 		})
 	} else {
 		s.Checker.RunAll(r.Context())
-		db.CreateAuditLog(s.DB, &db.AuditLogEntry{
+		s.dataStore().CreateAuditLog(&db.AuditLogEntry{
 			Username: username, Action: "trigger_check_all",
 		})
 	}

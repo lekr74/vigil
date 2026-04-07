@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Server) ListGroups(w http.ResponseWriter, r *http.Request) {
-	groups, err := db.ListServiceGroups(s.DB)
+	groups, err := s.dataStore().ListServiceGroups()
 	if err != nil {
 		slog.Error("failed to list groups", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -46,7 +46,7 @@ func (s *Server) CreateGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.CreateServiceGroup(s.DB, &g); err != nil {
+	if err := s.dataStore().CreateServiceGroup(&g); err != nil {
 		if err.Error() == "conflict: group name already exists" {
 			writeError(w, http.StatusConflict, err.Error())
 			return
@@ -80,7 +80,7 @@ func (s *Server) UpdateGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.UpdateServiceGroup(s.DB, &g); err != nil {
+	if err := s.dataStore().UpdateServiceGroup(&g); err != nil {
 		if err.Error() == "not found" {
 			writeError(w, http.StatusNotFound, "group not found")
 			return
@@ -106,7 +106,7 @@ func (s *Server) DeleteGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	g, err := db.GetServiceGroup(s.DB, id)
+	g, err := s.dataStore().GetServiceGroup(id)
 	if err != nil {
 		slog.Error("failed to get group for delete", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -117,7 +117,7 @@ func (s *Server) DeleteGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.DeleteServiceGroup(s.DB, id); err != nil {
+	if err := s.dataStore().DeleteServiceGroup(id); err != nil {
 		slog.Error("failed to delete group", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -135,7 +135,7 @@ func (s *Server) ListGroupServices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	services, err := db.ListServiceDefinitions(s.DB, "", &id)
+	services, err := s.dataStore().ListServiceDefinitions("", &id)
 	if err != nil {
 		slog.Error("failed to list group services", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")

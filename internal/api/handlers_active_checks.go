@@ -18,7 +18,7 @@ import (
 )
 
 func (s *Server) ListActiveChecks(w http.ResponseWriter, r *http.Request) {
-	checks, err := db.ListActiveChecks(s.DB)
+	checks, err := s.dataStore().ListActiveChecks()
 	if err != nil {
 		slog.Error("failed to list active checks", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -40,7 +40,7 @@ func (s *Server) GetActiveCheckByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	check, err := db.GetActiveCheck(s.DB, id)
+	check, err := s.dataStore().GetActiveCheck(id)
 	if err != nil {
 		slog.Error("failed to get active check", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -130,7 +130,7 @@ func (s *Server) CreateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := db.CreateActiveCheck(s.DB, &ac); err != nil {
+	if err := s.dataStore().CreateActiveCheck(&ac); err != nil {
 		if err.Error() == "conflict: active check already exists for this host/plugin/target combination" {
 			writeError(w, http.StatusConflict, err.Error())
 			return
@@ -234,7 +234,7 @@ func (s *Server) UpdateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := db.UpdateActiveCheck(s.DB, &ac); err != nil {
+	if err := s.dataStore().UpdateActiveCheck(&ac); err != nil {
 		if err.Error() == "not found" {
 			writeError(w, http.StatusNotFound, "active check not found")
 			return
@@ -262,7 +262,7 @@ func (s *Server) DeleteActiveCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	check, err := db.GetActiveCheck(s.DB, id)
+	check, err := s.dataStore().GetActiveCheck(id)
 	if err != nil {
 		slog.Error("failed to get active check for delete", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -273,7 +273,7 @@ func (s *Server) DeleteActiveCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.DeleteActiveCheck(s.DB, id); err != nil {
+	if err := s.dataStore().DeleteActiveCheck(id); err != nil {
 		slog.Error("failed to delete active check", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -291,7 +291,7 @@ func (s *Server) ListActiveChecksByHostAPI(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	checks, err := db.ListActiveChecksByHost(s.DB, hostID)
+	checks, err := s.dataStore().ListActiveChecksByHost(hostID)
 	if err != nil {
 		slog.Error("failed to list active checks for host", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -320,7 +320,7 @@ func (s *Server) ListActiveCheckResults(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	results, err := db.ListActiveCheckResults(s.DB, id, limit)
+	results, err := s.dataStore().ListActiveCheckResults(id, limit)
 	if err != nil {
 		slog.Error("failed to list active check results", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")

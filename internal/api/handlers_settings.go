@@ -5,14 +5,13 @@ import (
 	"net/http"
 
 	"github.com/asrinfopro/vigil/internal/crypto"
-	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/go-chi/chi/v5"
 )
 
 // GetSettingStatus returns whether a setting is configured (never exposes the value).
 func (s *Server) GetSettingStatus(w http.ResponseWriter, r *http.Request) {
 	key := chi.URLParam(r, "key")
-	value, err := db.GetSetting(s.DB, key)
+	value, err := s.dataStore().GetSetting(key)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -50,7 +49,7 @@ func (s *Server) UpdateSetting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.SetSetting(s.DB, key, stored); err != nil {
+	if err := s.dataStore().SetSetting(key, stored); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}

@@ -1,17 +1,17 @@
 package metrics
 
 import (
-	"database/sql"
+	"fmt"
 	"log/slog"
 	"net/http"
-	"time"
 
+	"github.com/asrinfopro/vigil/internal/store"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 type Metrics struct {
-	db       *sql.DB
+	store    store.Store
 	registry *prometheus.Registry
 
 	// Gauges updated from DB
@@ -37,17 +37,17 @@ type Metrics struct {
 	ActiveCheckLatencyMs *prometheus.GaugeVec
 
 	// Active check gauges (Phase 3 - plugin-based)
-	ActiveCheckStatus      *prometheus.GaugeVec
+	ActiveCheckStatus        *prometheus.GaugeVec
 	ActiveCheckPluginLatency *prometheus.GaugeVec
-	ActiveCheckLastRun     *prometheus.GaugeVec
+	ActiveCheckLastRun       *prometheus.GaugeVec
 
 	// Check execution metrics
-	CheckDuration      *prometheus.GaugeVec
-	CheckLastRun       *prometheus.GaugeVec
-	CheckErrorsTotal   *prometheus.CounterVec
+	CheckDuration    *prometheus.GaugeVec
+	CheckLastRun     *prometheus.GaugeVec
+	CheckErrorsTotal *prometheus.CounterVec
 
 	// Sentinel metrics
-	SentinelLastSeen   *prometheus.GaugeVec
+	SentinelLastSeen    *prometheus.GaugeVec
 	SentinelChecksTotal *prometheus.GaugeVec
 
 	// Host metrics (pushed by sentinels/scripts)
@@ -55,11 +55,11 @@ type Metrics struct {
 	HostMetricStatus *prometheus.GaugeVec
 }
 
-func New(db *sql.DB) *Metrics {
+func New(st store.Store) *Metrics {
 	reg := prometheus.NewRegistry()
 
 	m := &Metrics{
-		db:       db,
+		store:    st,
 		registry: reg,
 
 		HostsTotal: prometheus.NewGauge(prometheus.GaugeOpts{
@@ -203,8 +203,12 @@ func (m *Metrics) Handler() http.Handler {
 	return promhttp.HandlerFor(m.registry, promhttp.HandlerOpts{})
 }
 
-// Refresh updates all gauges from the database.
+// Refresh updates all gauges from the configured store.
 func (m *Metrics) Refresh() {
+	if m.store == nil {
+		slog.Warn("metrics: store not configured")
+		return
+	}
 	m.refreshGlobalCounts()
 	m.refreshPerServiceCounts()
 	m.refreshPerGroupGaps()
@@ -214,114 +218,106 @@ func (m *Metrics) Refresh() {
 }
 
 func (m *Metrics) refreshGlobalCounts() {
-	var count float64
-
-	if err := m.db.QueryRow("SELECT COUNT(*) FROM hosts").Scan(&count); err != nil {
-		slog.Error("metrics: failed to count hosts", "error", err)
-	} else {
-		m.HostsTotal.Set(count)
+	summary, err := m.store.GetDashboardSummary()
+	if err != nil {
+		slog.Error("metrics: failed to get dashboard summary", "error", err)
+		return
 	}
 
-	if err := m.db.QueryRow("SELECT COUNT(*) FROM service_definitions").Scan(&count); err != nil {
-		slog.Error("metrics: failed to count services", "error", err)
-	} else {
-		m.ServicesTotal.Set(count)
-	}
-
-	if err := m.db.QueryRow("SELECT COUNT(*) FROM service_groups").Scan(&count); err != nil {
-		slog.Error("metrics: failed to count groups", "error", err)
-	} else {
-		m.ServiceGroupsTotal.Set(count)
-	}
-
-	if err := m.db.QueryRow("SELECT COUNT(*) FROM host_expectations WHERE expected = true").Scan(&count); err != nil {
-		slog.Error("metrics: failed to count expectations", "error", err)
-	} else {
-		m.ExpectationsTotal.Set(count)
-	}
-
-	// Gaps = expected but not present (or no check at all)
-	if err := m.db.QueryRow(`
-		SELECT COUNT(*) FROM host_expectations he
-		WHERE he.expected = true
-		AND NOT EXISTS (
-			SELECT 1 FROM check_latest cl
-			WHERE cl.host_id = he.host_id AND cl.service_id = he.service_id AND cl.present = true
-		)
-	`).Scan(&count); err != nil {
-		slog.Error("metrics: failed to count gaps", "error", err)
-	} else {
-		m.GapsTotal.Set(count)
-	}
-
-	if err := m.db.QueryRow("SELECT COUNT(*) FROM discovered_hosts WHERE dismissed = false").Scan(&count); err != nil {
-		slog.Error("metrics: failed to count discovered", "error", err)
-	} else {
-		m.DiscoveredTotal.Set(count)
-	}
-
-	if err := m.db.QueryRow("SELECT COUNT(*) FROM sentinels WHERE enabled = true").Scan(&count); err != nil {
-		slog.Error("metrics: failed to count sentinels", "error", err)
-	} else {
-		m.SentinelsTotal.Set(count)
-	}
+	m.HostsTotal.Set(float64(summary.TotalHosts))
+	m.ServicesTotal.Set(float64(summary.TotalServices))
+	m.ServiceGroupsTotal.Set(float64(summary.TotalGroups))
+	m.ExpectationsTotal.Set(float64(summary.TotalExpectations))
+	m.GapsTotal.Set(float64(summary.TotalGaps))
+	m.DiscoveredTotal.Set(float64(summary.TotalDiscovered))
+	m.SentinelsTotal.Set(float64(summary.TotalSentinels))
 }
 
 func (m *Metrics) refreshPerServiceCounts() {
-	rows, err := m.db.Query(`
-		SELECT sd.name,
-			COUNT(DISTINCT CASE WHEN he.expected = true THEN he.host_id END) as expected,
-			COUNT(DISTINCT CASE WHEN cl.present = true THEN cl.host_id END) as present
-		FROM service_definitions sd
-		LEFT JOIN host_expectations he ON he.service_id = sd.id
-		LEFT JOIN check_latest cl ON cl.service_id = sd.id AND cl.host_id = he.host_id
-		GROUP BY sd.id, sd.name
-	`)
+	m.ServiceHostsExpected.Reset()
+	m.ServiceHostsPresent.Reset()
+
+	services, err := m.store.ListServiceDefinitions("", nil)
 	if err != nil {
-		slog.Error("metrics: failed to query per-service counts", "error", err)
+		slog.Error("metrics: failed to list services", "error", err)
 		return
 	}
-	defer rows.Close()
 
-	for rows.Next() {
-		var name string
-		var expected, present float64
-		if err := rows.Scan(&name, &expected, &present); err != nil {
-			slog.Error("metrics: failed to scan per-service row", "error", err)
+	hosts, err := m.store.ListHosts("", "", "")
+	if err != nil {
+		slog.Error("metrics: failed to list hosts", "error", err)
+		return
+	}
+
+	expectedByService := make(map[int64]map[int64]struct{})
+	for _, host := range hosts {
+		expectations, err := m.store.GetHostExpectations(host.ID)
+		if err != nil {
+			slog.Error("metrics: failed to load host expectations", "host_id", host.ID, "error", err)
 			continue
 		}
-		m.ServiceHostsExpected.WithLabelValues(name).Set(expected)
-		m.ServiceHostsPresent.WithLabelValues(name).Set(present)
+		for _, exp := range expectations {
+			if !exp.Expected {
+				continue
+			}
+			if expectedByService[exp.ServiceID] == nil {
+				expectedByService[exp.ServiceID] = make(map[int64]struct{})
+			}
+			expectedByService[exp.ServiceID][host.ID] = struct{}{}
+		}
+	}
+
+	checks, err := m.store.GetAllCheckLatest()
+	if err != nil {
+		slog.Error("metrics: failed to list latest checks", "error", err)
+		return
+	}
+	presentByService := make(map[int64]map[int64]struct{})
+	for _, check := range checks {
+		if !check.Present {
+			continue
+		}
+		if presentByService[check.ServiceID] == nil {
+			presentByService[check.ServiceID] = make(map[int64]struct{})
+		}
+		presentByService[check.ServiceID][check.HostID] = struct{}{}
+	}
+
+	for _, svc := range services {
+		m.ServiceHostsExpected.WithLabelValues(svc.Name).Set(float64(len(expectedByService[svc.ID])))
+		m.ServiceHostsPresent.WithLabelValues(svc.Name).Set(float64(len(presentByService[svc.ID])))
 	}
 }
 
 func (m *Metrics) refreshPerGroupGaps() {
-	rows, err := m.db.Query(`
-		SELECT COALESCE(sg.name, 'ungrouped') as group_name, COUNT(*) as gaps
-		FROM host_expectations he
-		JOIN service_definitions sd ON sd.id = he.service_id
-		LEFT JOIN service_groups sg ON sg.id = sd.group_id
-		WHERE he.expected = true
-		AND NOT EXISTS (
-			SELECT 1 FROM check_latest cl
-			WHERE cl.host_id = he.host_id AND cl.service_id = he.service_id AND cl.present = true
-		)
-		GROUP BY sg.name
-	`)
+	m.GroupGapsTotal.Reset()
+
+	gaps, err := m.store.GetGaps()
 	if err != nil {
-		slog.Error("metrics: failed to query per-group gaps", "error", err)
+		slog.Error("metrics: failed to load gaps", "error", err)
 		return
 	}
-	defer rows.Close()
 
-	for rows.Next() {
-		var name string
-		var gaps float64
-		if err := rows.Scan(&name, &gaps); err != nil {
-			slog.Error("metrics: failed to scan per-group row", "error", err)
-			continue
+	counts := make(map[string]float64)
+	for _, gap := range gaps {
+		groupName := gap.GroupName
+		if groupName == "" {
+			groupName = "ungrouped"
 		}
-		m.GroupGapsTotal.WithLabelValues(name).Set(gaps)
+		counts[groupName]++
+	}
+
+	groups, err := m.store.ListServiceGroups()
+	if err == nil {
+		for _, group := range groups {
+			if _, ok := counts[group.Name]; !ok {
+				m.GroupGapsTotal.WithLabelValues(group.Name).Set(0)
+			}
+		}
+	}
+
+	for groupName, count := range counts {
+		m.GroupGapsTotal.WithLabelValues(groupName).Set(count)
 	}
 }
 
@@ -330,60 +326,40 @@ func (m *Metrics) refreshPerHostServiceStatus() {
 	m.HostServicePresent.Reset()
 	m.HostServiceGap.Reset()
 
-	// Per-host service presence from check_latest
-	rows, err := m.db.Query(`
-		SELECT h.hostname, sd.name, COALESCE(sg.name, 'ungrouped'), cl.present
-		FROM check_latest cl
-		JOIN hosts h ON h.id = cl.host_id
-		JOIN service_definitions sd ON sd.id = cl.service_id
-		LEFT JOIN service_groups sg ON sg.id = sd.group_id
-	`)
+	hosts, services, serviceGroupNames, err := m.loadTopology()
 	if err != nil {
-		slog.Error("metrics: failed to query host_service_present", "error", err)
+		slog.Error("metrics: failed to load topology", "error", err)
 		return
 	}
-	defer rows.Close()
 
-	for rows.Next() {
-		var hostname, service, group string
-		var present bool
-		if err := rows.Scan(&hostname, &service, &group, &present); err != nil {
-			slog.Error("metrics: failed to scan host_service_present", "error", err)
+	for _, check := range mustLatestChecks(m.store) {
+		hostname, ok := hosts[check.HostID]
+		if !ok {
 			continue
 		}
+		svc, ok := services[check.ServiceID]
+		if !ok {
+			continue
+		}
+		group := serviceGroupNames[check.ServiceID]
 		val := 0.0
-		if present {
+		if check.Present {
 			val = 1.0
 		}
-		m.HostServicePresent.WithLabelValues(hostname, service, group).Set(val)
+		m.HostServicePresent.WithLabelValues(hostname, svc.Name, group).Set(val)
 	}
 
-	// Per-host service gaps
-	gapRows, err := m.db.Query(`
-		SELECT h.hostname, sd.name, COALESCE(sg.name, 'ungrouped')
-		FROM host_expectations he
-		JOIN hosts h ON h.id = he.host_id
-		JOIN service_definitions sd ON sd.id = he.service_id
-		LEFT JOIN service_groups sg ON sg.id = sd.group_id
-		WHERE he.expected = true
-		AND NOT EXISTS (
-			SELECT 1 FROM check_latest cl
-			WHERE cl.host_id = he.host_id AND cl.service_id = he.service_id AND cl.present = true
-		)
-	`)
+	gaps, err := m.store.GetGaps()
 	if err != nil {
-		slog.Error("metrics: failed to query host_service_gap", "error", err)
+		slog.Error("metrics: failed to load host service gaps", "error", err)
 		return
 	}
-	defer gapRows.Close()
-
-	for gapRows.Next() {
-		var hostname, service, group string
-		if err := gapRows.Scan(&hostname, &service, &group); err != nil {
-			slog.Error("metrics: failed to scan host_service_gap", "error", err)
-			continue
+	for _, gap := range gaps {
+		group := gap.GroupName
+		if group == "" {
+			group = "ungrouped"
 		}
-		m.HostServiceGap.WithLabelValues(hostname, service, group).Set(1)
+		m.HostServiceGap.WithLabelValues(gap.Hostname, gap.ServiceName, group).Set(1)
 	}
 }
 
@@ -391,26 +367,22 @@ func (m *Metrics) refreshHostMetrics() {
 	m.HostMetricValue.Reset()
 	m.HostMetricStatus.Reset()
 
-	rows, err := m.db.Query(`
-		SELECT h.hostname, hm.metric_name, hm.metric_value, hm.unit, hm.status
-		FROM host_metrics hm
-		JOIN hosts h ON h.id = hm.host_id
-	`)
+	hosts, err := m.store.ListHosts("", "", "")
 	if err != nil {
-		slog.Error("metrics: failed to query host_metrics", "error", err)
+		slog.Error("metrics: failed to list hosts for host metrics", "error", err)
 		return
 	}
-	defer rows.Close()
 
-	for rows.Next() {
-		var hostname, metric, unit, status string
-		var value float64
-		if err := rows.Scan(&hostname, &metric, &value, &unit, &status); err != nil {
-			slog.Error("metrics: failed to scan host_metric row", "error", err)
+	for _, host := range hosts {
+		metrics, err := m.store.GetHostMetrics(host.ID)
+		if err != nil {
+			slog.Error("metrics: failed to load host metrics", "host_id", host.ID, "error", err)
 			continue
 		}
-		m.HostMetricValue.WithLabelValues(hostname, metric, unit).Set(value)
-		m.HostMetricStatus.WithLabelValues(hostname, metric, status).Set(1)
+		for _, metric := range metrics {
+			m.HostMetricValue.WithLabelValues(host.Hostname, metric.MetricName, metric.Unit).Set(metric.MetricValue)
+			m.HostMetricStatus.WithLabelValues(host.Hostname, metric.MetricName, metric.Status).Set(1)
+		}
 	}
 }
 
@@ -419,47 +391,69 @@ func (m *Metrics) refreshActiveChecks() {
 	m.ActiveCheckPluginLatency.Reset()
 	m.ActiveCheckLastRun.Reset()
 
-	// Get latest result per check per source (server + each sentinel)
-	rows, err := m.db.Query(`
-		SELECT h.hostname, COALESCE(sd.name, ''), ac.plugin_type, ac.target,
-			acr.status, acr.latency_ms, acr.timestamp,
-			COALESCE(s.display_name, s.name, 'server') AS source
-		FROM active_checks ac
-		JOIN hosts h ON h.id = ac.host_id
-		LEFT JOIN service_definitions sd ON sd.id = ac.service_id
-		JOIN active_check_results acr ON acr.check_id = ac.id
-		JOIN (
-			SELECT check_id, COALESCE(sentinel_id, 0) AS src, MAX(id) AS max_id
-			FROM active_check_results
-			GROUP BY check_id, COALESCE(sentinel_id, 0)
-		) latest ON acr.id = latest.max_id
-		LEFT JOIN sentinels s ON acr.sentinel_id = s.id
-		WHERE ac.enabled = true
-	`)
+	hosts, services, _, err := m.loadTopology()
 	if err != nil {
-		slog.Error("metrics: failed to query active checks", "error", err)
+		slog.Error("metrics: failed to load topology for active checks", "error", err)
 		return
 	}
-	defer rows.Close()
 
-	for rows.Next() {
-		var hostname, service, plugin, target, source string
-		var status *string
-		var latencyMs *int
-		var ts *time.Time
-		if err := rows.Scan(&hostname, &service, &plugin, &target, &status, &latencyMs, &ts, &source); err != nil {
-			slog.Error("metrics: failed to scan active check row", "error", err)
+	checks, err := m.store.ListActiveChecks()
+	if err != nil {
+		slog.Error("metrics: failed to list active checks", "error", err)
+		return
+	}
+
+	sentinels, err := m.store.ListSentinels()
+	if err != nil {
+		slog.Error("metrics: failed to list sentinels", "error", err)
+		return
+	}
+	sentinelNames := make(map[int64]string, len(sentinels))
+	for _, sent := range sentinels {
+		name := sent.DisplayName
+		if name == "" {
+			name = sent.Name
+		}
+		sentinelNames[sent.ID] = name
+	}
+
+	for _, check := range checks {
+		if !check.Enabled {
 			continue
 		}
 
-		if status != nil {
-			if *status == "skipped" {
-				// Don't emit a metric for skipped checks — they shouldn't
-				// appear as down in dashboards
+		hostname, ok := hosts[check.HostID]
+		if !ok {
+			continue
+		}
+		serviceName := ""
+		if check.ServiceID != nil {
+			if svc, ok := services[*check.ServiceID]; ok {
+				serviceName = svc.Name
+			}
+		}
+
+		results, err := m.store.GetLastActiveCheckResultPerSource(check.ID)
+		if err != nil {
+			slog.Error("metrics: failed to load active check results", "check_id", check.ID, "error", err)
+			continue
+		}
+		for _, result := range results {
+			if result.Status == "skipped" {
 				continue
 			}
+
+			source := "server"
+			if result.SentinelID != nil {
+				if name, ok := sentinelNames[*result.SentinelID]; ok {
+					source = name
+				} else {
+					source = fmt.Sprintf("sentinel-%d", *result.SentinelID)
+				}
+			}
+
 			var val float64
-			switch *status {
+			switch result.Status {
 			case "up":
 				val = 1.0
 			case "degraded":
@@ -467,13 +461,63 @@ func (m *Metrics) refreshActiveChecks() {
 			default:
 				val = 0.0
 			}
-			m.ActiveCheckStatus.WithLabelValues(hostname, service, plugin, target, source).Set(val)
-		}
-		if latencyMs != nil {
-			m.ActiveCheckPluginLatency.WithLabelValues(hostname, service, plugin, target, source).Set(float64(*latencyMs))
-		}
-		if ts != nil {
-			m.ActiveCheckLastRun.WithLabelValues(hostname, service, plugin, target, source).Set(float64(ts.Unix()))
+			m.ActiveCheckStatus.WithLabelValues(hostname, serviceName, check.PluginType, check.Target, source).Set(val)
+			if result.LatencyMs != nil {
+				m.ActiveCheckPluginLatency.WithLabelValues(hostname, serviceName, check.PluginType, check.Target, source).Set(float64(*result.LatencyMs))
+			}
+			m.ActiveCheckLastRun.WithLabelValues(hostname, serviceName, check.PluginType, check.Target, source).Set(float64(result.Timestamp.Unix()))
 		}
 	}
+}
+
+func (m *Metrics) loadTopology() (map[int64]string, map[int64]store.ServiceDefinition, map[int64]string, error) {
+	hosts, err := m.store.ListHosts("", "", "")
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	services, err := m.store.ListServiceDefinitions("", nil)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	groups, err := m.store.ListServiceGroups()
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	hostNames := make(map[int64]string, len(hosts))
+	for _, host := range hosts {
+		hostNames[host.ID] = host.Hostname
+	}
+
+	serviceMap := make(map[int64]store.ServiceDefinition, len(services))
+	for _, svc := range services {
+		serviceMap[svc.ID] = svc
+	}
+
+	groupNames := make(map[int64]string, len(groups))
+	for _, group := range groups {
+		groupNames[group.ID] = group.Name
+	}
+
+	serviceGroupNames := make(map[int64]string, len(services))
+	for _, svc := range services {
+		groupName := "ungrouped"
+		if svc.GroupID != nil {
+			if name, ok := groupNames[*svc.GroupID]; ok && name != "" {
+				groupName = name
+			}
+		}
+		serviceGroupNames[svc.ID] = groupName
+	}
+
+	return hostNames, serviceMap, serviceGroupNames, nil
+}
+
+func mustLatestChecks(st store.Store) []store.CheckLatest {
+	checks, err := st.GetAllCheckLatest()
+	if err != nil {
+		slog.Error("metrics: failed to list latest checks", "error", err)
+		return nil
+	}
+	return checks
 }

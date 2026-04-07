@@ -45,7 +45,7 @@ func (s *Server) PostSentinelMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Resolve host by hostname
-	host, err := db.FindHostByIdentifier(s.DB, body.Host)
+	host, err := s.dataStore().FindHostByIdentifier(body.Host)
 	if err != nil {
 		slog.Error("sentinel metrics: failed to find host", "host", body.Host, "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -57,10 +57,10 @@ func (s *Server) PostSentinelMetrics(w http.ResponseWriter, r *http.Request) {
 			Hostname: body.Host,
 			Tags:     "[]",
 		}
-		if err := db.CreateHost(s.DB, host); err != nil {
+		if err := s.dataStore().CreateHost(host); err != nil {
 			if strings.Contains(err.Error(), "conflict") {
 				// Race condition: host was created between check and create
-				host, err = db.FindHostByIdentifier(s.DB, body.Host)
+				host, err = s.dataStore().FindHostByIdentifier(body.Host)
 				if err != nil {
 					slog.Error("sentinel metrics: failed to find auto-created host", "host", body.Host, "error", err)
 					writeError(w, http.StatusInternalServerError, "internal server error")
@@ -73,7 +73,7 @@ func (s *Server) PostSentinelMetrics(w http.ResponseWriter, r *http.Request) {
 			}
 		} else {
 			// Tag auto-created host
-			_ = db.SetHostTags(s.DB, host.ID, []db.Tag{{Key: "source", Value: "sentinel"}})
+			_ = s.dataStore().SetHostTags(host.ID, []db.Tag{{Key: "source", Value: "sentinel"}})
 			slog.Info("sentinel metrics: auto-created host", "hostname", body.Host, "id", host.ID)
 		}
 	}
@@ -128,7 +128,7 @@ func (s *Server) PostSentinelMetrics(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	if err := db.UpsertHostMetrics(s.DB, host.ID, metrics); err != nil {
+	if err := s.dataStore().UpsertHostMetrics(host.ID, metrics); err != nil {
 		slog.Error("sentinel metrics: failed to upsert", "host", body.Host, "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -156,9 +156,9 @@ func (s *Server) GetHostMetrics(w http.ResponseWriter, r *http.Request) {
 
 	var metrics []db.HostMetric
 	if name != "" {
-		metrics, err = db.GetHostMetricsByName(s.DB, id, name)
+		metrics, err = s.dataStore().GetHostMetricsByName(id, name)
 	} else {
-		metrics, err = db.GetHostMetrics(s.DB, id)
+		metrics, err = s.dataStore().GetHostMetrics(id)
 	}
 	if err != nil {
 		slog.Error("failed to get host metrics", "error", err)
@@ -173,7 +173,7 @@ func (s *Server) GetHostMetrics(w http.ResponseWriter, r *http.Request) {
 
 // GetMetricAlerts returns all metrics in warning or critical status.
 func (s *Server) GetMetricAlerts(w http.ResponseWriter, r *http.Request) {
-	metrics, err := db.ListMetricAlerts(s.DB)
+	metrics, err := s.dataStore().ListMetricAlerts()
 	if err != nil {
 		slog.Error("failed to list metric alerts", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -187,7 +187,7 @@ func (s *Server) GetMetricAlerts(w http.ResponseWriter, r *http.Request) {
 
 // GetMetricNames returns distinct metric names for UI autocompletion.
 func (s *Server) GetMetricNames(w http.ResponseWriter, r *http.Request) {
-	names, err := db.ListMetricNames(s.DB)
+	names, err := s.dataStore().ListMetricNames()
 	if err != nil {
 		slog.Error("failed to list metric names", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")

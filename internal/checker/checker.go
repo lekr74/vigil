@@ -2,7 +2,6 @@ package checker
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -12,16 +11,16 @@ import (
 	"github.com/asrinfopro/vigil/internal/activechecks"
 	"github.com/asrinfopro/vigil/internal/activechecks/conditions"
 	"github.com/asrinfopro/vigil/internal/crypto"
-	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/asrinfopro/vigil/internal/metrics"
 	"github.com/asrinfopro/vigil/internal/notifications"
 	"github.com/asrinfopro/vigil/internal/providers"
+	"github.com/asrinfopro/vigil/internal/store"
 	"golang.org/x/sync/semaphore"
 )
 
 // Checker runs provider checks on a schedule.
 type Checker struct {
-	db            *sql.DB
+	store         store.Store
 	metrics       *metrics.Metrics
 	encryptionKey string
 	notifier      *notifications.Notifier
@@ -32,9 +31,9 @@ type Checker struct {
 }
 
 // New creates a new Checker.
-func New(database *sql.DB, m *metrics.Metrics, encryptionKey string, notifier *notifications.Notifier) *Checker {
+func New(st store.Store, m *metrics.Metrics, encryptionKey string, notifier *notifications.Notifier) *Checker {
 	return &Checker{
-		db:            database,
+		store:         st,
 		metrics:       m,
 		encryptionKey: encryptionKey,
 		notifier:      notifier,
@@ -63,7 +62,7 @@ func (c *Checker) Start(ctx context.Context) {
 }
 
 func (c *Checker) tick(ctx context.Context) {
-	services, err := db.ListEnabledProviderServices(c.db)
+	services, err := c.store.ListEnabledProviderServices()
 	if err != nil {
 		slog.Error("checker: list services failed", "error", err)
 		return
@@ -91,7 +90,7 @@ func (c *Checker) tick(ctx context.Context) {
 
 // RunAll triggers all enabled provider services and active checks immediately.
 func (c *Checker) RunAll(ctx context.Context) {
-	services, err := db.ListEnabledProviderServices(c.db)
+	services, err := c.store.ListEnabledProviderServices()
 	if err != nil {
 		slog.Error("checker: run all: list services failed", "error", err)
 		return
@@ -105,7 +104,7 @@ func (c *Checker) RunAll(ctx context.Context) {
 
 // RunService triggers a single provider service by ID.
 func (c *Checker) RunService(ctx context.Context, serviceID int64) error {
-	svc, err := db.GetServiceDefinition(c.db, serviceID)
+	svc, err := c.store.GetServiceDefinition(serviceID)
 	if err != nil {
 		return err
 	}
@@ -116,7 +115,7 @@ func (c *Checker) RunService(ctx context.Context, serviceID int64) error {
 	return nil
 }
 
-func (c *Checker) runProvider(ctx context.Context, svc db.ServiceDefinition) {
+func (c *Checker) runProvider(ctx context.Context, svc store.ServiceDefinition) {
 	start := time.Now()
 	logger := slog.With("service", svc.Name, "type", svc.Type)
 
@@ -153,10 +152,10 @@ func (c *Checker) runProvider(ctx context.Context, svc db.ServiceDefinition) {
 		return
 	}
 
-	cr, matchedIDs := Correlate(c.db, svc.ID, results)
+	cr, matchedIDs := Correlate(c.store, svc.ID, results)
 
 	// Mark hosts not returned by the provider as absent
-	absent, err := db.MarkHostsAbsentForService(c.db, svc.ID, matchedIDs, time.Now())
+	absent, err := c.store.MarkHostsAbsentForService(svc.ID, matchedIDs, time.Now())
 	if err != nil {
 		logger.Error("checker: mark absent failed", "error", err)
 	}
@@ -187,12 +186,14 @@ func (c *Checker) runProvider(ctx context.Context, svc db.ServiceDefinition) {
 		"absent":     absent,
 		"duration_s": duration.Seconds(),
 	})
-	db.CreateAuditLog(c.db, &db.AuditLogEntry{
+	if err := c.store.CreateAuditLog(&store.AuditLogEntry{
 		Username: "system",
 		Action:   "check_run",
 		Target:   svc.Name,
 		Details:  string(details),
-	})
+	}); err != nil {
+		logger.Error("checker: create audit log failed", "error", err)
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -200,7 +201,7 @@ func (c *Checker) runProvider(ctx context.Context, svc db.ServiceDefinition) {
 // ---------------------------------------------------------------------------
 
 func (c *Checker) runActiveChecks(ctx context.Context) {
-	checks, err := db.ListDueActiveChecks(c.db)
+	checks, err := c.store.ListDueActiveChecks()
 	if err != nil {
 		slog.Error("checker: list due active checks failed", "error", err)
 		return
@@ -211,14 +212,14 @@ func (c *Checker) runActiveChecks(ctx context.Context) {
 			slog.Warn("checker: max concurrent checks reached, skipping", "check_id", check.ID)
 			continue
 		}
-		go func(check db.ActiveCheck) {
+		go func(check store.ActiveCheck) {
 			defer c.sem.Release(1)
 			c.executeActiveCheck(ctx, check)
 		}(check)
 	}
 }
 
-func (c *Checker) executeActiveCheck(ctx context.Context, check db.ActiveCheck) {
+func (c *Checker) executeActiveCheck(ctx context.Context, check store.ActiveCheck) {
 	logger := slog.With("check_id", check.ID, "plugin", check.PluginType, "target", check.Target)
 
 	plugin, ok := activechecks.Get(check.PluginType)
@@ -267,7 +268,7 @@ func (c *Checker) executeActiveCheck(ctx context.Context, check db.ActiveCheck) 
 
 	// Store result
 	latencyMs := int(result.Latency.Milliseconds())
-	acResult := &db.ActiveCheckResult{
+	acResult := &store.ActiveCheckResult{
 		CheckID:       check.ID,
 		Status:        string(result.Status),
 		LatencyMs:     &latencyMs,
@@ -275,7 +276,7 @@ func (c *Checker) executeActiveCheck(ctx context.Context, check db.ActiveCheck) 
 		Details:       detailsJSON,
 		ConditionsMet: &conditionsMet,
 	}
-	if err := db.InsertActiveCheckResult(c.db, acResult); err != nil {
+	if err := c.store.InsertActiveCheckResult(acResult); err != nil {
 		logger.Error("checker: insert active check result failed", "error", err)
 	}
 
@@ -285,14 +286,14 @@ func (c *Checker) executeActiveCheck(ctx context.Context, check db.ActiveCheck) 
 	}
 
 	// Update next_run_at
-	if err := db.UpdateNextRunAt(c.db, check.ID, check.CheckInterval); err != nil {
+	if err := c.store.UpdateNextRunAt(check.ID, check.CheckInterval); err != nil {
 		logger.Error("checker: update next_run_at failed", "error", err)
 	}
 
 	// Update check_latest for host/service pair (only if service is set)
 	if check.ServiceID != nil {
 		present := result.Status == activechecks.StatusUp
-		if err := db.UpsertCheckLatest(c.db, check.HostID, *check.ServiceID, present, result.Message); err != nil {
+		if err := c.store.UpsertCheckLatest(check.HostID, *check.ServiceID, present, result.Message); err != nil {
 			logger.Error("checker: upsert check_latest failed", "error", err)
 		}
 	}
@@ -362,7 +363,7 @@ func buildEvalContext(result *activechecks.CheckResult) *conditions.EvalContext 
 
 // RunActiveCheck triggers a single active check by ID immediately.
 func (c *Checker) RunActiveCheck(ctx context.Context, checkID int64) error {
-	check, err := db.GetActiveCheck(c.db, checkID)
+	check, err := c.store.GetActiveCheck(checkID)
 	if err != nil {
 		return err
 	}

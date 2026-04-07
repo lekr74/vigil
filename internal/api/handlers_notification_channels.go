@@ -14,7 +14,7 @@ import (
 func (s *Server) ListMyNotificationChannels(w http.ResponseWriter, r *http.Request) {
 	username := auth.Username(r.Context())
 
-	channels, err := db.ListNotificationChannels(s.DB, username)
+	channels, err := s.dataStore().ListNotificationChannels(username)
 	if err != nil {
 		slog.Error("failed to list notification channels", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -59,7 +59,7 @@ func (s *Server) CreateNotificationChannel(w http.ResponseWriter, r *http.Reques
 		nc.URL = encrypted
 	}
 
-	if err := db.CreateNotificationChannel(s.DB, &nc); err != nil {
+	if err := s.dataStore().CreateNotificationChannel(&nc); err != nil {
 		if err.Error() == "conflict: channel name already exists" {
 			writeError(w, http.StatusConflict, err.Error())
 			return
@@ -99,7 +99,7 @@ func (s *Server) UpdateNotificationChannel(w http.ResponseWriter, r *http.Reques
 
 	// If URL is "***" (unchanged from frontend), keep existing URL
 	if nc.URL == "***" {
-		existing, err := db.GetNotificationChannel(s.DB, id)
+		existing, err := s.dataStore().GetNotificationChannel(id)
 		if err != nil || existing == nil {
 			writeError(w, http.StatusNotFound, "channel not found")
 			return
@@ -112,7 +112,7 @@ func (s *Server) UpdateNotificationChannel(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	if err := db.UpdateNotificationChannel(s.DB, &nc); err != nil {
+	if err := s.dataStore().UpdateNotificationChannel(&nc); err != nil {
 		if err.Error() == "not found" {
 			writeError(w, http.StatusNotFound, "channel not found")
 			return
@@ -140,7 +140,7 @@ func (s *Server) DeleteNotificationChannel(w http.ResponseWriter, r *http.Reques
 
 	username := auth.Username(r.Context())
 
-	if err := db.DeleteNotificationChannel(s.DB, id, username); err != nil {
+	if err := s.dataStore().DeleteNotificationChannel(id, username); err != nil {
 		if err.Error() == "not found" {
 			writeError(w, http.StatusNotFound, "channel not found")
 			return
@@ -169,7 +169,7 @@ func (s *Server) SetHostChannelsAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.SetHostChannels(s.DB, hostID, body.ChannelIDs); err != nil {
+	if err := s.dataStore().SetHostChannels(hostID, body.ChannelIDs); err != nil {
 		slog.Error("failed to set host channels", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -186,7 +186,7 @@ func (s *Server) ListHostChannelsAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ids, err := db.ListHostChannelIDs(s.DB, hostID)
+	ids, err := s.dataStore().ListHostChannelIDs(hostID)
 	if err != nil {
 		slog.Error("failed to list host channels", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -207,7 +207,7 @@ func (s *Server) TestNotificationChannel(w http.ResponseWriter, r *http.Request)
 
 	username := auth.Username(r.Context())
 
-	nc, err := db.GetNotificationChannel(s.DB, id)
+	nc, err := s.dataStore().GetNotificationChannel(id)
 	if err != nil || nc == nil {
 		writeError(w, http.StatusNotFound, "channel not found")
 		return

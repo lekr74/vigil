@@ -5,7 +5,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -15,7 +14,7 @@ import (
 
 	"github.com/asrinfopro/vigil/internal/config"
 	"github.com/asrinfopro/vigil/internal/crypto"
-	"github.com/asrinfopro/vigil/internal/db"
+	"github.com/asrinfopro/vigil/internal/store"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"golang.org/x/oauth2"
 )
@@ -68,10 +67,10 @@ func IsAdmin(ctx context.Context) bool {
 type OIDCAuth struct {
 	oauth2Config oauth2.Config
 	verifier     *oidc.IDTokenVerifier
-	cookieSecret string   // hex key for crypto.Encrypt/Decrypt
-	secure       bool     // true if redirect_url is https
-	adminGroup   string   // OIDC group name for admin role
-	DB           *sql.DB  // for API token lookup
+	cookieSecret string // hex key for crypto.Encrypt/Decrypt
+	secure       bool   // true if redirect_url is https
+	adminGroup   string // OIDC group name for admin role
+	Store        store.APITokenStore
 }
 
 // NewOIDCAuth creates an OIDCAuth using OIDC discovery.
@@ -200,8 +199,8 @@ func (a *OIDCAuth) HandleCallback(w http.ResponseWriter, r *http.Request) {
 	// Extract claims
 	var claims struct {
 		PreferredUsername string   `json:"preferred_username"`
-		Email            string   `json:"email"`
-		Groups           []string `json:"groups"`
+		Email             string   `json:"email"`
+		Groups            []string `json:"groups"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
 		slog.Error("auth: failed to extract claims", "error", err)
@@ -274,7 +273,12 @@ func (a *OIDCAuth) Middleware(next http.Handler) http.Handler {
 		if authHeader := r.Header.Get("Authorization"); strings.HasPrefix(authHeader, "Bearer ") {
 			token := strings.TrimPrefix(authHeader, "Bearer ")
 			hash := sha256Hex(token)
-			apiToken, err := db.GetAPITokenByHash(a.DB, hash)
+			if a.Store == nil {
+				slog.Error("auth: api token store not configured")
+				http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+				return
+			}
+			apiToken, err := a.Store.GetAPITokenByHash(hash)
 			if err != nil || apiToken == nil {
 				slog.Warn("auth: invalid api token",
 					"ip", r.RemoteAddr,
@@ -285,7 +289,11 @@ func (a *OIDCAuth) Middleware(next http.Handler) http.Handler {
 				w.Write([]byte(`{"error": "invalid token"}`))
 				return
 			}
-			go db.UpdateAPITokenLastUsed(a.DB, apiToken.ID)
+			go func() {
+				if err := a.Store.UpdateAPITokenLastUsed(apiToken.ID); err != nil {
+					slog.Warn("auth: failed to update api token last_used", "token_id", apiToken.ID, "error", err)
+				}
+			}()
 			ctx := context.WithValue(r.Context(), UsernameKey, apiToken.Username)
 			ctx = context.WithValue(ctx, RoleKey, RoleAdmin)
 			next.ServeHTTP(w, r.WithContext(ctx))

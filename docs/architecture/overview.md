@@ -70,9 +70,11 @@
 1. Reverse proxy (Caddy) handles TLS and forwards auth headers
 2. Auth middleware extracts username from header (or `dev` in dev mode)
 3. Chi router dispatches to API handler or web handler
-4. Handler interacts with SQLite via `internal/db` query functions
+4. Handler interacts with the active backend through `internal/store`
 5. Metrics are refreshed after mutations
 6. Audit log entry is created for write operations
+
+See [Storage Migration Phase 1](./storage-migration-phase1.md) for the current backend abstraction status and remaining migration steps.
 
 ## Active Check Plugin System
 

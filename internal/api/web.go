@@ -31,53 +31,68 @@ var tmplMap map[string]*template.Template
 
 // iconSVGs maps icon names to their SVG inner content (no outer <svg> tag).
 var iconSVGs = map[string]string{
-	"vi-hosts":            `<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="16" x2="12" y2="20"/><circle cx="12" cy="10" r="1.5" fill="currentColor" stroke="none"/>`,
-	"vi-services":         `<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 4.7"/><circle cx="12" cy="3.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="20.5" r="1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="19.8" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="16.5" r="1" fill="currentColor" stroke="none"/><circle cx="19.8" cy="16.5" r="1" fill="currentColor" stroke="none"/>`,
-	"vi-gaps":             `<path d="M12 3L2 20h20L12 3z"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="0.75" fill="currentColor" stroke="none"/>`,
-	"vi-sentinels":        `<circle cx="12" cy="14" r="2"/><line x1="12" y1="16" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/><path d="M7.5 9.5a6.5 6.5 0 0 1 9 0"/><path d="M4.5 6.5a11 11 0 0 1 15 0"/>`,
+	"vi-hosts":           `<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="16" x2="12" y2="20"/><circle cx="12" cy="10" r="1.5" fill="currentColor" stroke="none"/>`,
+	"vi-services":        `<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="3 4.7"/><circle cx="12" cy="3.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="20.5" r="1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="19.8" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="4.2" cy="16.5" r="1" fill="currentColor" stroke="none"/><circle cx="19.8" cy="16.5" r="1" fill="currentColor" stroke="none"/>`,
+	"vi-gaps":            `<path d="M12 3L2 20h20L12 3z"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="0.75" fill="currentColor" stroke="none"/>`,
+	"vi-sentinels":       `<circle cx="12" cy="14" r="2"/><line x1="12" y1="16" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/><path d="M7.5 9.5a6.5 6.5 0 0 1 9 0"/><path d="M4.5 6.5a11 11 0 0 1 15 0"/>`,
 	"vi-active-checks":   `<polyline points="2 13 6 13 8.5 8 11 18 13.5 6 16 13 18 13 22 13"/>`,
-	"vi-groups":           `<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>`,
-	"vi-discovered":       `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/><line x1="12" y1="12" x2="18" y2="6"/><circle cx="15.5" cy="8.5" r="1.5" fill="currentColor" stroke="none" opacity="0.6"/>`,
-	"vi-tokens":           `<circle cx="9" cy="12" r="5"/><circle cx="9" cy="12" r="2"/><line x1="14" y1="12" x2="21" y2="12"/><line x1="18" y1="9.5" x2="18" y2="12"/><line x1="20" y1="10" x2="20" y2="12"/>`,
-	"vi-settings":         `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="8" cy="7" r="2" fill="currentColor" stroke="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor" stroke="currentColor"/><circle cx="10" cy="17" r="2" fill="currentColor" stroke="currentColor"/>`,
-	"vi-dashboard":        `<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/>`,
-	"vi-http":             `<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M4.5 7.5h15"/><path d="M4.5 16.5h15"/>`,
-	"vi-tcp":              `<rect x="6" y="8" width="12" height="8" rx="1.5"/><line x1="9" y1="11" x2="9" y2="13"/><line x1="12" y1="11" x2="12" y2="13"/><line x1="15" y1="11" x2="15" y2="13"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>`,
-	"vi-ping":             `<circle cx="12" cy="18" r="2" fill="currentColor" stroke="none"/><path d="M8.5 14a5 5 0 0 1 7 0"/><path d="M5.5 11a9 9 0 0 1 13 0"/><path d="M2.5 8a13 13 0 0 1 19 0"/>`,
-	"vi-dns":              `<rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="9" y1="13" x2="13" y2="13"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/>`,
-	"vi-tls":              `<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/>`,
-	"vi-status-up":        `<circle cx="12" cy="12" r="9"/><polyline points="8 12 11 15 16 9"/>`,
-	"vi-status-down":      `<circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/>`,
-	"vi-status-degraded":  `<circle cx="12" cy="12" r="9"/><line x1="8" y1="12" x2="16" y2="12"/>`,
-	"vi-trigger":          `<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>`,
-	"vi-edit":             `<path d="M15.5 4.5l4 4L8 20H4v-4L15.5 4.5z"/>`,
-	"vi-delete":           `<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="10" x2="10" y2="17"/><line x1="14" y1="10" x2="14" y2="17"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>`,
-	"vi-sun":              `<circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.22" y1="4.22" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.78" y2="19.78"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.22" y1="19.78" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.78" y2="4.22"/>`,
-	"vi-moon":             `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>`,
-	"vi-add":              `<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>`,
-	"vi-notifications":    `<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>`,
-	"vi-search":           `<circle cx="11" cy="11" r="7"/><line x1="16" y1="16" x2="21" y2="21"/>`,
-	"vi-status":           `<circle cx="12" cy="12" r="9"/><polyline points="8 12 11 15 16 9"/>`,
-	"vi-logout":           `<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>`,
-	"vi-incidents":        `<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>`,
-	"vi-uptime":           `<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>`,
-	"vi-details":          `<circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>`,
-	"vi-adopt":            `<polyline points="20 6 9 17 4 12"/>`,
-	"vi-dismiss":          `<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>`,
-	"vi-test":             `<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>`,
-	"vi-external-link":    `<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>`,
-	"vi-menu":             `<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>`,
-	"vi-close":            `<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>`,
-	"vi-chevron-down":     `<polyline points="6 9 12 15 18 9"/>`,
+	"vi-groups":          `<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>`,
+	"vi-discovered":      `<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/><line x1="12" y1="12" x2="18" y2="6"/><circle cx="15.5" cy="8.5" r="1.5" fill="currentColor" stroke="none" opacity="0.6"/>`,
+	"vi-tokens":          `<circle cx="9" cy="12" r="5"/><circle cx="9" cy="12" r="2"/><line x1="14" y1="12" x2="21" y2="12"/><line x1="18" y1="9.5" x2="18" y2="12"/><line x1="20" y1="10" x2="20" y2="12"/>`,
+	"vi-settings":        `<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="8" cy="7" r="2" fill="currentColor" stroke="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor" stroke="currentColor"/><circle cx="10" cy="17" r="2" fill="currentColor" stroke="currentColor"/>`,
+	"vi-dashboard":       `<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/>`,
+	"vi-http":            `<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M4.5 7.5h15"/><path d="M4.5 16.5h15"/>`,
+	"vi-tcp":             `<rect x="6" y="8" width="12" height="8" rx="1.5"/><line x1="9" y1="11" x2="9" y2="13"/><line x1="12" y1="11" x2="12" y2="13"/><line x1="15" y1="11" x2="15" y2="13"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/>`,
+	"vi-ping":            `<circle cx="12" cy="18" r="2" fill="currentColor" stroke="none"/><path d="M8.5 14a5 5 0 0 1 7 0"/><path d="M5.5 11a9 9 0 0 1 13 0"/><path d="M2.5 8a13 13 0 0 1 19 0"/>`,
+	"vi-dns":             `<rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="9" y1="13" x2="13" y2="13"/><circle cx="12" cy="17.5" r="1" fill="currentColor" stroke="none"/>`,
+	"vi-tls":             `<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><circle cx="12" cy="16" r="1.5" fill="currentColor" stroke="none"/>`,
+	"vi-status-up":       `<circle cx="12" cy="12" r="9"/><polyline points="8 12 11 15 16 9"/>`,
+	"vi-status-down":     `<circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/>`,
+	"vi-status-degraded": `<circle cx="12" cy="12" r="9"/><line x1="8" y1="12" x2="16" y2="12"/>`,
+	"vi-trigger":         `<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>`,
+	"vi-edit":            `<path d="M15.5 4.5l4 4L8 20H4v-4L15.5 4.5z"/>`,
+	"vi-delete":          `<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="10" x2="10" y2="17"/><line x1="14" y1="10" x2="14" y2="17"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>`,
+	"vi-sun":             `<circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.22" y1="4.22" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.78" y2="19.78"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.22" y1="19.78" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.78" y2="4.22"/>`,
+	"vi-moon":            `<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>`,
+	"vi-add":             `<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>`,
+	"vi-notifications":   `<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>`,
+	"vi-search":          `<circle cx="11" cy="11" r="7"/><line x1="16" y1="16" x2="21" y2="21"/>`,
+	"vi-status":          `<circle cx="12" cy="12" r="9"/><polyline points="8 12 11 15 16 9"/>`,
+	"vi-logout":          `<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>`,
+	"vi-incidents":       `<circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>`,
+	"vi-uptime":          `<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>`,
+	"vi-details":         `<circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>`,
+	"vi-adopt":           `<polyline points="20 6 9 17 4 12"/>`,
+	"vi-dismiss":         `<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>`,
+	"vi-test":            `<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>`,
+	"vi-external-link":   `<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>`,
+	"vi-menu":            `<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>`,
+	"vi-close":           `<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>`,
+	"vi-chevron-down":    `<polyline points="6 9 12 15 18 9"/>`,
 }
 
 var funcMap = template.FuncMap{
-	"sub":        func(a, b int) int { return a - b },
-	"hasPrefix":  strings.HasPrefix,
-	"split":      strings.Split,
-	"deref":      func(p *int64) int64 { if p != nil { return *p }; return 0 },
-	"deref_int":  func(p *int) int { if p != nil { return *p }; return 0 },
-	"deref_bool": func(p *bool) bool { if p != nil { return *p }; return false },
+	"sub":       func(a, b int) int { return a - b },
+	"hasPrefix": strings.HasPrefix,
+	"split":     strings.Split,
+	"deref": func(p *int64) int64 {
+		if p != nil {
+			return *p
+		}
+		return 0
+	},
+	"deref_int": func(p *int) int {
+		if p != nil {
+			return *p
+		}
+		return 0
+	},
+	"deref_bool": func(p *bool) bool {
+		if p != nil {
+			return *p
+		}
+		return false
+	},
 	"icon": func(name string) template.HTML {
 		inner, ok := iconSVGs[name]
 		if !ok {
@@ -261,7 +276,7 @@ func (s *Server) newPageData(r *http.Request, title string, data interface{}) pa
 
 // buildSentinelMap returns a map of sentinel ID → name for use in templates.
 func (s *Server) buildSentinelMap() map[int64]string {
-	sentinels, _ := db.ListSentinels(s.DB)
+	sentinels, _ := s.dataStore().ListSentinels()
 	m := make(map[int64]string, len(sentinels))
 	for _, sent := range sentinels {
 		name := sent.DisplayName
@@ -288,22 +303,22 @@ func (s *Server) webLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
-	summary, err := db.GetDashboardSummary(s.DB)
+	summary, err := s.dataStore().GetDashboardSummary()
 	if err != nil {
 		slog.Error("web: failed to get dashboard", "error", err)
 		http.Error(w, "Internal Server Error", 500)
 		return
 	}
 
-	gaps, _ := db.GetGaps(s.DB)
-	failingActive, _ := db.GetFailingActiveChecks(s.DB)
+	gaps, _ := s.dataStore().GetGaps()
+	failingActive, _ := s.dataStore().GetFailingActiveChecks()
 
 	// Incidents
-	openIncidents, _ := db.GetOpenIncidents(s.DB)
-	recentIncidents, _ := db.ListIncidents(s.DB, time.Now().Add(-7*24*time.Hour), "")
+	openIncidents, _ := s.dataStore().GetOpenIncidents()
+	recentIncidents, _ := s.dataStore().ListIncidents(time.Now().Add(-7*24*time.Hour), "")
 
 	// Availability (24h)
-	availability24h, _ := db.GetServiceAvailability(s.DB, time.Now().Add(-24*time.Hour))
+	availability24h, _ := s.dataStore().GetServiceAvailability(time.Now().Add(-24 * time.Hour))
 
 	// Compute average uptime
 	avgUptime := 0.0
@@ -322,8 +337,8 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 		Last    *db.ActiveCheckResult
 		History []db.ActiveCheckHistoryPoint
 	}
-	allChecks, _ := db.ListActiveChecks(s.DB)
-	hosts, _ := db.ListHosts(s.DB, "", "", "")
+	allChecks, _ := s.dataStore().ListActiveChecks()
+	hosts, _ := s.dataStore().ListHosts("", "", "")
 	hostMap := make(map[int64]string)
 	for _, h := range hosts {
 		name := h.DisplayName
@@ -339,8 +354,8 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 		if !ac.Enabled {
 			continue
 		}
-		last, _ := db.GetLastActiveCheckResult(s.DB, ac.ID)
-		history, _ := db.GetActiveCheckHistory(s.DB, ac.ID, since24h)
+		last, _ := s.dataStore().GetLastActiveCheckResult(ac.ID)
+		history, _ := s.dataStore().GetActiveCheckHistory(ac.ID, since24h)
 		checksWithHistory = append(checksWithHistory, CheckWithHistory{
 			Check:   ac,
 			Host:    hostMap[ac.HostID],
@@ -350,10 +365,10 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Metric alerts (warning/critical)
-	metricAlerts, _ := db.ListMetricAlerts(s.DB)
+	metricAlerts, _ := s.dataStore().ListMetricAlerts()
 
 	// Client filter values for dropdown
-	clientValues, _ := db.ListTagValues(s.DB, "client")
+	clientValues, _ := s.dataStore().ListTagValues("client")
 
 	data := map[string]any{
 		"Summary":           summary,
@@ -377,16 +392,16 @@ func (s *Server) webHosts(w http.ResponseWriter, r *http.Request) {
 	search := r.URL.Query().Get("search")
 	group := r.URL.Query().Get("group")
 
-	hosts, err := db.ListHosts(s.DB, tag, search, group)
+	hosts, err := s.dataStore().ListHosts(tag, search, group)
 	if err != nil {
 		slog.Error("web: failed to list hosts", "error", err)
 		http.Error(w, "Internal Server Error", 500)
 		return
 	}
 
-	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
-	groups, _ := db.ListServiceGroups(s.DB)
-	checkSummaries, _ := db.GetHostCheckSummaries(s.DB)
+	services, _ := s.dataStore().ListServiceDefinitions("", nil)
+	groups, _ := s.dataStore().ListServiceGroups()
+	checkSummaries, _ := s.dataStore().GetHostCheckSummaries()
 
 	// Build groupID → display name map for the template
 	groupMap := make(map[int64]string)
@@ -399,13 +414,13 @@ func (s *Server) webHosts(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Client values for filter dropdown
-	clientValues, _ := db.ListTagValues(s.DB, "client")
+	clientValues, _ := s.dataStore().ListTagValues("client")
 
 	data := map[string]any{
 		"Hosts":          hosts,
 		"Services":       services,
 		"Groups":         groups,
-		"GroupMap":        groupMap,
+		"GroupMap":       groupMap,
 		"CheckSummaries": checkSummaries,
 		"ClientValues":   clientValues,
 		"Filter": map[string]string{
@@ -425,18 +440,18 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	host, err := db.GetHost(s.DB, id)
+	host, err := s.dataStore().GetHost(id)
 	if err != nil || host == nil {
 		http.Error(w, "Host not found", 404)
 		return
 	}
 
-	checks, _ := db.GetCheckLatestForHost(s.DB, id)
-	activeChecks, _ := db.GetActiveCheckLatestForHost(s.DB, id)
-	aliases, _ := db.ListHostAliases(s.DB, id)
-	expectations, _ := db.GetHostExpectations(s.DB, id)
-	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
-	groups, _ := db.ListServiceGroups(s.DB)
+	checks, _ := s.dataStore().GetCheckLatestForHost(id)
+	activeChecks, _ := s.dataStore().GetActiveCheckLatestForHost(id)
+	aliases, _ := s.dataStore().ListHostAliases(id)
+	expectations, _ := s.dataStore().GetHostExpectations(id)
+	services, _ := s.dataStore().ListServiceDefinitions("", nil)
+	groups, _ := s.dataStore().ListServiceGroups()
 
 	// Build a map of serviceID → true for checked expectations
 	expMap := make(map[int64]bool)
@@ -488,18 +503,18 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Phase 3: plugin-based active checks for this host
-	pluginChecksDefs, _ := db.ListActiveChecksByHost(s.DB, id)
+	pluginChecksDefs, _ := s.dataStore().ListActiveChecksByHost(id)
 	type PluginCheckWithResult struct {
-		Check        db.ActiveCheck
-		Results      []db.ActiveCheckResult // one per source (server + sentinels)
-		WorstStatus  string                 // worst status across all sources
-		UpCount      int
-		DownCount    int
+		Check         db.ActiveCheck
+		Results       []db.ActiveCheckResult // one per source (server + sentinels)
+		WorstStatus   string                 // worst status across all sources
+		UpCount       int
+		DownCount     int
 		DegradedCount int
 	}
 	var pluginChecks []PluginCheckWithResult
 	for _, ac := range pluginChecksDefs {
-		results, _ := db.GetLastActiveCheckResultPerSource(s.DB, ac.ID)
+		results, _ := s.dataStore().GetLastActiveCheckResultPerSource(ac.ID)
 		worst := "pending"
 		up, down, degraded := 0, 0, 0
 		for _, r := range results {
@@ -528,8 +543,8 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 
 	sentinelMap := s.buildSentinelMap()
 
-	channels, _ := db.ListNotificationChannels(s.DB, auth.Username(r.Context()))
-	hostChannelIDs, _ := db.ListHostChannelIDs(s.DB, id)
+	channels, _ := s.dataStore().ListNotificationChannels(auth.Username(r.Context()))
+	hostChannelIDs, _ := s.dataStore().ListHostChannelIDs(id)
 
 	hostChannelSet := make(map[int64]bool)
 	for _, cid := range hostChannelIDs {
@@ -537,11 +552,11 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Host tags (key:value)
-	hostTags, _ := db.GetHostTags(s.DB, id)
-	tagKeys, _ := db.ListTagKeys(s.DB)
+	hostTags, _ := s.dataStore().GetHostTags(id)
+	tagKeys, _ := s.dataStore().ListTagKeys()
 
 	// Host metrics — categorize into Exchange Health, Mail Queue, Mailboxes, Other
-	hostMetrics, _ := db.GetHostMetrics(s.DB, id)
+	hostMetrics, _ := s.dataStore().GetHostMetrics(id)
 
 	// Metric category definitions
 	healthMetrics := map[string]bool{
@@ -574,11 +589,11 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 
 	// Exchange Health — structured data for stat cards
 	type DAGCopy struct {
-		Database    string
-		Status      string
-		CopyQueue   float64
-		CopyStatus  string
-		ReplayQueue float64
+		Database     string
+		Status       string
+		CopyQueue    float64
+		CopyStatus   string
+		ReplayQueue  float64
 		ReplayStatus string
 	}
 	type DiskInfo struct {
@@ -588,10 +603,10 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		Message string
 	}
 	type CertInfo struct {
-		Subject    string
-		DaysLeft   float64
-		Status     string
-		Message    string
+		Subject  string
+		DaysLeft float64
+		Status   string
+		Message  string
 	}
 	var healthOverall *db.HostMetric
 	dagMap := make(map[string]*DAGCopy) // keyed by database label
@@ -763,52 +778,52 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 	})
 
 	data := map[string]any{
-		"Host":           host,
-		"Checks":         checks,
-		"ActiveChecks":   activeChecks,
-		"Aliases":        aliases,
-		"Expectations":   expectations,
-		"Services":       services,
-		"Groups":         groups,
-		"ExpMap":         expMap,
-		"ServiceMap":     svcMap,
-		"GroupMap":        groupMap,
-		"ProviderLinks":  providerLinks,
-		"PluginChecks":   pluginChecks,
-		"SentinelMap":    sentinelMap,
-		"Channels":       channels,
-		"HostChannelIDs": hostChannelIDs,
-		"HostChannelSet": hostChannelSet,
-		"HostTags":       hostTags,
-		"TagKeys":        tagKeys,
-		"HostMetrics":        otherMetrics,
-		"HasHealth":          hasHealthMetrics,
-		"HealthOverall":      healthOverall,
-		"DAGList":            dagList,
-		"DiskList":           diskList,
-		"CertList":           certList,
-		"HealthUpdatedAt":    healthUpdatedAt,
-		"HasQueue":           hasQueueMetrics,
-		"QueueTotal":         queueTotal,
-		"QueueProblemCount":  queueProblemCount,
-		"QueueList":          queueList,
-		"QueueUpdatedAt":     queueUpdatedAt,
-		"MailboxDomains":     mailboxDomains,
-		"MailboxUpdatedAt":   mailboxUpdatedAt,
+		"Host":              host,
+		"Checks":            checks,
+		"ActiveChecks":      activeChecks,
+		"Aliases":           aliases,
+		"Expectations":      expectations,
+		"Services":          services,
+		"Groups":            groups,
+		"ExpMap":            expMap,
+		"ServiceMap":        svcMap,
+		"GroupMap":          groupMap,
+		"ProviderLinks":     providerLinks,
+		"PluginChecks":      pluginChecks,
+		"SentinelMap":       sentinelMap,
+		"Channels":          channels,
+		"HostChannelIDs":    hostChannelIDs,
+		"HostChannelSet":    hostChannelSet,
+		"HostTags":          hostTags,
+		"TagKeys":           tagKeys,
+		"HostMetrics":       otherMetrics,
+		"HasHealth":         hasHealthMetrics,
+		"HealthOverall":     healthOverall,
+		"DAGList":           dagList,
+		"DiskList":          diskList,
+		"CertList":          certList,
+		"HealthUpdatedAt":   healthUpdatedAt,
+		"HasQueue":          hasQueueMetrics,
+		"QueueTotal":        queueTotal,
+		"QueueProblemCount": queueProblemCount,
+		"QueueList":         queueList,
+		"QueueUpdatedAt":    queueUpdatedAt,
+		"MailboxDomains":    mailboxDomains,
+		"MailboxUpdatedAt":  mailboxUpdatedAt,
 	}
 
 	renderTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data))
 }
 
 func (s *Server) webGroups(w http.ResponseWriter, r *http.Request) {
-	groups, err := db.ListServiceGroups(s.DB)
+	groups, err := s.dataStore().ListServiceGroups()
 	if err != nil {
 		slog.Error("web: failed to list groups", "error", err)
 		http.Error(w, "Internal Server Error", 500)
 		return
 	}
 
-	summary, _ := db.GetDashboardSummary(s.DB)
+	summary, _ := s.dataStore().GetDashboardSummary()
 
 	data := map[string]any{
 		"Groups":  groups,
@@ -825,13 +840,13 @@ func (s *Server) webGroupDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	group, err := db.GetServiceGroup(s.DB, id)
+	group, err := s.dataStore().GetServiceGroup(id)
 	if err != nil || group == nil {
 		http.Error(w, "Group not found", 404)
 		return
 	}
 
-	services, _ := db.ListServiceDefinitions(s.DB, "", &id)
+	services, _ := s.dataStore().ListServiceDefinitions("", &id)
 
 	data := map[string]any{
 		"Group":    group,
@@ -842,21 +857,21 @@ func (s *Server) webGroupDetail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) webSentinels(w http.ResponseWriter, r *http.Request) {
-	sentinels, err := db.ListSentinels(s.DB)
+	sentinels, err := s.dataStore().ListSentinels()
 	if err != nil {
 		slog.Error("web: failed to list sentinels", "error", err)
 		http.Error(w, "Internal Server Error", 500)
 		return
 	}
 
-	checks, _ := db.ListActiveChecks(s.DB)
-	hosts, _ := db.ListHosts(s.DB, "", "", "")
+	checks, _ := s.dataStore().ListActiveChecks()
+	hosts, _ := s.dataStore().ListHosts("", "", "")
 	hostMap := make(map[int64]string, len(hosts))
 	for _, h := range hosts {
 		hostMap[h.ID] = h.Hostname
 	}
 
-	triggerToken, _ := db.GetSetting(s.DB, "gitlab_trigger_token")
+	triggerToken, _ := s.dataStore().GetSetting("gitlab_trigger_token")
 	deployConfigured := s.Config != nil && s.Config.GitLab.URL != "" && triggerToken != ""
 
 	data := map[string]any{
@@ -880,7 +895,7 @@ func (s *Server) webServices(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	services, err := db.ListServiceDefinitions(s.DB, category, groupID)
+	services, err := s.dataStore().ListServiceDefinitions(category, groupID)
 	if err != nil {
 		slog.Error("web: failed to list services", "error", err)
 		http.Error(w, "Internal Server Error", 500)
@@ -898,7 +913,7 @@ func (s *Server) webServices(w http.ResponseWriter, r *http.Request) {
 		services[i].Config = crypto.MaskSensitiveJSON(plain)
 	}
 
-	groups, _ := db.ListServiceGroups(s.DB)
+	groups, _ := s.dataStore().ListServiceGroups()
 
 	data := map[string]any{
 		"Services": services,
@@ -913,14 +928,14 @@ func (s *Server) webServices(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) webDiscovered(w http.ResponseWriter, r *http.Request) {
-	hosts, err := db.ListDiscoveredHosts(s.DB)
+	hosts, err := s.dataStore().ListDiscoveredHosts()
 	if err != nil {
 		slog.Error("web: failed to list discovered", "error", err)
 		http.Error(w, "Internal Server Error", 500)
 		return
 	}
 
-	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
+	services, _ := s.dataStore().ListServiceDefinitions("", nil)
 	svcMap := make(map[int64]string, len(services))
 	for _, svc := range services {
 		name := svc.DisplayName
@@ -942,7 +957,7 @@ func (s *Server) webActiveChecks(w http.ResponseWriter, r *http.Request) {
 	pluginType := r.URL.Query().Get("plugin_type")
 	statusFilter := r.URL.Query().Get("status")
 
-	checks, err := db.ListActiveChecks(s.DB)
+	checks, err := s.dataStore().ListActiveChecks()
 	if err != nil {
 		slog.Error("web: failed to list active checks", "error", err)
 		http.Error(w, "Internal Server Error", 500)
@@ -964,7 +979,7 @@ func (s *Server) webActiveChecks(w http.ResponseWriter, r *http.Request) {
 	lastResults := make(map[int64]*db.ActiveCheckResult)
 	var filteredChecks []db.ActiveCheck
 	for _, c := range checks {
-		result, _ := db.GetLastActiveCheckResult(s.DB, c.ID)
+		result, _ := s.dataStore().GetLastActiveCheckResult(c.ID)
 		if result != nil {
 			lastResults[c.ID] = result
 		}
@@ -979,7 +994,7 @@ func (s *Server) webActiveChecks(w http.ResponseWriter, r *http.Request) {
 		checks = filteredChecks
 	}
 
-	hosts, _ := db.ListHosts(s.DB, "", "", "")
+	hosts, _ := s.dataStore().ListHosts("", "", "")
 
 	hostMap := make(map[int64]string)
 	for _, h := range hosts {
@@ -992,7 +1007,7 @@ func (s *Server) webActiveChecks(w http.ResponseWriter, r *http.Request) {
 
 	data := map[string]any{
 		"Checks":      checks,
-		"LastResults":  lastResults,
+		"LastResults": lastResults,
 		"Hosts":       hosts,
 		"HostMap":     hostMap,
 		"Filter": map[string]string{
@@ -1011,16 +1026,16 @@ func (s *Server) webActiveCheckDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	check, err := db.GetActiveCheck(s.DB, id)
+	check, err := s.dataStore().GetActiveCheck(id)
 	if err != nil || check == nil {
 		http.Error(w, "Active check not found", 404)
 		return
 	}
 
-	lastResult, _ := db.GetLastActiveCheckResult(s.DB, id)
-	results, _ := db.ListActiveCheckResults(s.DB, id, 100)
+	lastResult, _ := s.dataStore().GetLastActiveCheckResult(id)
+	results, _ := s.dataStore().ListActiveCheckResults(id, 100)
 
-	hosts, _ := db.ListHosts(s.DB, "", "", "")
+	hosts, _ := s.dataStore().ListHosts("", "", "")
 
 	hostMap := make(map[int64]string)
 	for _, h := range hosts {
@@ -1041,8 +1056,8 @@ func (s *Server) webActiveCheckDetail(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	// Resolve host channels for display
-	hostChannelIDs, _ := db.ListHostChannelIDs(s.DB, check.HostID)
-	channels, _ := db.ListNotificationChannels(s.DB, auth.Username(r.Context()))
+	hostChannelIDs, _ := s.dataStore().ListHostChannelIDs(check.HostID)
+	channels, _ := s.dataStore().ListNotificationChannels(auth.Username(r.Context()))
 	channelMap := make(map[int64]string)
 	for _, ch := range channels {
 		channelMap[ch.ID] = ch.Name
@@ -1065,7 +1080,7 @@ func (s *Server) webActiveCheckDetail(w http.ResponseWriter, r *http.Request) {
 func (s *Server) webSettings(w http.ResponseWriter, r *http.Request) {
 	username := auth.Username(r.Context())
 
-	channels, err := db.ListNotificationChannels(s.DB, username)
+	channels, err := s.dataStore().ListNotificationChannels(username)
 	if err != nil {
 		slog.Error("web: failed to list channels", "error", err)
 		http.Error(w, "Internal Server Error", 500)
@@ -1075,7 +1090,7 @@ func (s *Server) webSettings(w http.ResponseWriter, r *http.Request) {
 		channels = []db.NotificationChannel{}
 	}
 
-	tokens, err := db.ListAPITokens(s.DB, username)
+	tokens, err := s.dataStore().ListAPITokens(username)
 	if err != nil {
 		slog.Error("web: failed to list tokens", "error", err)
 		http.Error(w, "Internal Server Error", 500)
@@ -1085,11 +1100,11 @@ func (s *Server) webSettings(w http.ResponseWriter, r *http.Request) {
 		tokens = []db.APIToken{}
 	}
 
-	groups, _ := db.ListServiceGroups(s.DB)
+	groups, _ := s.dataStore().ListServiceGroups()
 	if groups == nil {
 		groups = []db.ServiceGroup{}
 	}
-	services, _ := db.ListServiceDefinitions(s.DB, "", nil)
+	services, _ := s.dataStore().ListServiceDefinitions("", nil)
 	if services == nil {
 		services = []db.ServiceDefinition{}
 	}
@@ -1101,7 +1116,7 @@ func (s *Server) webSettings(w http.ResponseWriter, r *http.Request) {
 		gitlabURL = s.Config.GitLab.URL
 		gitlabProject = s.Config.GitLab.ProjectID
 	}
-	triggerToken, _ := db.GetSetting(s.DB, "gitlab_trigger_token")
+	triggerToken, _ := s.dataStore().GetSetting("gitlab_trigger_token")
 	gitlabTriggerConfigured := triggerToken != ""
 	deployConfigured := gitlabURL != "" && gitlabProject != "" && gitlabTriggerConfigured
 
@@ -1121,7 +1136,7 @@ func (s *Server) webSettings(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) webStatus(w http.ResponseWriter, r *http.Request) {
 	// Services & groups marked as public
-	publicGroups, _ := db.ListPublicGroups(s.DB)
+	publicGroups, _ := s.dataStore().ListPublicGroups()
 
 	// Build group ID → public services map
 	type ServiceStatus struct {
@@ -1136,16 +1151,16 @@ func (s *Server) webStatus(w http.ResponseWriter, r *http.Request) {
 
 	var groups []GroupWithServices
 	for _, g := range publicGroups {
-		services, _ := db.ListServiceDefinitions(s.DB, "", &g.ID)
+		services, _ := s.dataStore().ListServiceDefinitions("", &g.ID)
 		var svcStatuses []ServiceStatus
 		for _, svc := range services {
 			if !svc.Public {
 				continue
 			}
-			checks, _ := db.ListActiveChecksByService(s.DB, svc.ID)
+			checks, _ := s.dataStore().ListActiveChecksByService(svc.ID)
 			lastMap := make(map[int64]*db.ActiveCheckResult)
 			for _, c := range checks {
-				result, _ := db.GetLastActiveCheckResult(s.DB, c.ID)
+				result, _ := s.dataStore().GetLastActiveCheckResult(c.ID)
 				if result != nil {
 					lastMap[c.ID] = result
 				}
@@ -1162,13 +1177,13 @@ func (s *Server) webStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Availability (24h, 7d, 30d)
-	avail24h, _ := db.GetServiceAvailability(s.DB, time.Now().Add(-24*time.Hour))
-	avail7d, _ := db.GetServiceAvailability(s.DB, time.Now().Add(-7*24*time.Hour))
-	avail30d, _ := db.GetServiceAvailability(s.DB, time.Now().Add(-30*24*time.Hour))
+	avail24h, _ := s.dataStore().GetServiceAvailability(time.Now().Add(-24 * time.Hour))
+	avail7d, _ := s.dataStore().GetServiceAvailability(time.Now().Add(-7 * 24 * time.Hour))
+	avail30d, _ := s.dataStore().GetServiceAvailability(time.Now().Add(-30 * 24 * time.Hour))
 
 	// Open incidents
-	openIncidents, _ := db.GetOpenIncidents(s.DB)
-	recentIncidents, _ := db.ListIncidents(s.DB, time.Now().Add(-7*24*time.Hour), "resolved")
+	openIncidents, _ := s.dataStore().GetOpenIncidents()
+	recentIncidents, _ := s.dataStore().ListIncidents(time.Now().Add(-7*24*time.Hour), "resolved")
 
 	// Overall status
 	overallStatus := "operational"

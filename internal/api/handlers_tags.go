@@ -17,7 +17,7 @@ func (s *Server) GetHostTags(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	tags, err := db.GetHostTags(s.DB, id)
+	tags, err := s.dataStore().GetHostTags(id)
 	if err != nil {
 		slog.Error("failed to get host tags", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -58,7 +58,7 @@ func (s *Server) SetHostTags(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if err := db.SetHostTags(s.DB, id, tags); err != nil {
+	if err := s.dataStore().SetHostTags(id, tags); err != nil {
 		slog.Error("failed to set host tags", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -71,7 +71,7 @@ func (s *Server) SetHostTags(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ListTagKeys(w http.ResponseWriter, r *http.Request) {
-	keys, err := db.ListTagKeys(s.DB)
+	keys, err := s.dataStore().ListTagKeys()
 	if err != nil {
 		slog.Error("failed to list tag keys", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -90,7 +90,7 @@ func (s *Server) ListTagValues(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	values, err := db.ListTagValues(s.DB, key)
+	values, err := s.dataStore().ListTagValues(key)
 	if err != nil {
 		slog.Error("failed to list tag values", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")

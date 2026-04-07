@@ -25,7 +25,7 @@ func (s *Server) generateAPIToken(name, username string, expiresAt *time.Time) (
 	hash := sha256.Sum256([]byte(token))
 	tokenHash := hex.EncodeToString(hash[:])
 
-	id, err := db.CreateAPIToken(s.DB, name, tokenHash, username, expiresAt)
+	id, err := s.dataStore().CreateAPIToken(name, tokenHash, username, expiresAt)
 	if err != nil {
 		return 0, "", err
 	}
@@ -81,7 +81,7 @@ func (s *Server) CreateToken(w http.ResponseWriter, r *http.Request) {
 func (s *Server) ListMyTokens(w http.ResponseWriter, r *http.Request) {
 	username := auth.Username(r.Context())
 
-	tokens, err := db.ListAPITokens(s.DB, username)
+	tokens, err := s.dataStore().ListAPITokens(username)
 	if err != nil {
 		slog.Error("failed to list API tokens", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -103,7 +103,7 @@ func (s *Server) DeleteToken(w http.ResponseWriter, r *http.Request) {
 
 	username := auth.Username(r.Context())
 
-	if err := db.DeleteAPIToken(s.DB, id, username); err != nil {
+	if err := s.dataStore().DeleteAPIToken(id, username); err != nil {
 		if err.Error() == "not found" {
 			writeError(w, http.StatusNotFound, "token not found")
 			return

@@ -1,14 +1,13 @@
 package notifications
 
 import (
-	"database/sql"
 	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
 
 	"github.com/asrinfopro/vigil/internal/crypto"
-	"github.com/asrinfopro/vigil/internal/db"
+	"github.com/asrinfopro/vigil/internal/store"
 	"github.com/containrrr/shoutrrr"
 )
 
@@ -45,14 +44,14 @@ type Notifier struct {
 	mu            sync.Mutex
 	states        map[stateKey]*checkState
 	sender        Sender
-	database      *sql.DB
+	store         store.NotificationStore
 	encryptionKey string
 }
 
 // New creates a new Notifier.
-func New(database *sql.DB, encryptionKey string) *Notifier {
+func New(st store.NotificationStore, encryptionKey string) *Notifier {
 	return &Notifier{
-		database:      database,
+		store:         st,
 		states:        make(map[stateKey]*checkState),
 		sender:        &shoutrrrSender{},
 		encryptionKey: encryptionKey,
@@ -68,10 +67,10 @@ func newForTest(sender Sender) *Notifier {
 }
 
 // resolveURLs resolves notification URLs for a check: host channels first, then legacy notify_urls.
-func (n *Notifier) resolveURLs(check db.ActiveCheck) []string {
+func (n *Notifier) resolveURLs(check store.ActiveCheck) []string {
 	// Try host-based channel URLs first
-	if n.database != nil {
-		encryptedURLs, err := db.ListChannelURLsForHost(n.database, check.HostID)
+	if n.store != nil {
+		encryptedURLs, err := n.store.ListChannelURLsForHost(check.HostID)
 		if err == nil && len(encryptedURLs) > 0 {
 			var urls []string
 			for _, eu := range encryptedURLs {
@@ -110,7 +109,7 @@ func (n *Notifier) resolveURLs(check db.ActiveCheck) []string {
 
 // Process evaluates a check result and sends notifications if thresholds are reached.
 // It also opens/resolves incidents for status transitions.
-func (n *Notifier) Process(check db.ActiveCheck, result db.ActiveCheckResult, hostname string) {
+func (n *Notifier) Process(check store.ActiveCheck, result store.ActiveCheckResult, hostname string) {
 	urls := n.resolveURLs(check)
 
 	sentinelID := int64(0)
@@ -202,11 +201,11 @@ func (n *Notifier) Process(check db.ActiveCheck, result db.ActiveCheckResult, ho
 	n.mu.Unlock()
 }
 
-func (n *Notifier) openIncident(check db.ActiveCheck, result db.ActiveCheckResult, hostname string) {
-	if n.database == nil {
+func (n *Notifier) openIncident(check store.ActiveCheck, result store.ActiveCheckResult, hostname string) {
+	if n.store == nil {
 		return
 	}
-	inc := &db.Incident{
+	inc := &store.Incident{
 		Type:      "active_check",
 		CheckID:   &check.ID,
 		HostID:    &check.HostID,
@@ -214,16 +213,16 @@ func (n *Notifier) openIncident(check db.ActiveCheck, result db.ActiveCheckResul
 		Title:     fmt.Sprintf("%s — %s check on %s is %s", hostname, check.PluginType, check.Target, strings.ToUpper(result.Status)),
 		Message:   result.Message,
 	}
-	if err := db.OpenIncident(n.database, inc); err != nil {
+	if err := n.store.OpenIncident(inc); err != nil {
 		slog.Error("notifications: failed to open incident", "check_id", check.ID, "error", err)
 	}
 }
 
-func (n *Notifier) resolveIncident(check db.ActiveCheck) {
-	if n.database == nil {
+func (n *Notifier) resolveIncident(check store.ActiveCheck) {
+	if n.store == nil {
 		return
 	}
-	if err := db.ResolveIncidents(n.database, check.ID); err != nil {
+	if err := n.store.ResolveIncidents(check.ID); err != nil {
 		slog.Error("notifications: failed to resolve incidents", "check_id", check.ID, "error", err)
 	}
 }

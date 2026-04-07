@@ -17,7 +17,7 @@ func (s *Server) GetVersion(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) GetDashboardSummary(w http.ResponseWriter, r *http.Request) {
-	summary, err := db.GetDashboardSummary(s.DB)
+	summary, err := s.dataStore().GetDashboardSummary()
 	if err != nil {
 		slog.Error("failed to get dashboard summary", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -32,7 +32,7 @@ func (s *Server) ListAudit(w http.ResponseWriter, r *http.Request) {
 	since := r.URL.Query().Get("since")
 	until := r.URL.Query().Get("until")
 
-	entries, err := db.ListAuditLog(s.DB, username, action, since, until)
+	entries, err := s.dataStore().ListAuditLog(username, action, since, until)
 	if err != nil {
 		slog.Error("failed to list audit log", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -45,7 +45,7 @@ func (s *Server) ListAudit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) ListDiscovered(w http.ResponseWriter, r *http.Request) {
-	hosts, err := db.ListDiscoveredHosts(s.DB)
+	hosts, err := s.dataStore().ListDiscoveredHosts()
 	if err != nil {
 		slog.Error("failed to list discovered", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -64,7 +64,7 @@ func (s *Server) AdoptDiscovered(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	discovered, err := db.GetDiscoveredHost(s.DB, id)
+	discovered, err := s.dataStore().GetDiscoveredHost(id)
 	if err != nil {
 		slog.Error("failed to get discovered host", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -79,7 +79,7 @@ func (s *Server) AdoptDiscovered(w http.ResponseWriter, r *http.Request) {
 	host := &db.Host{
 		Hostname: discovered.Identifier,
 	}
-	if err := db.CreateHost(s.DB, host); err != nil {
+	if err := s.dataStore().CreateHost(host); err != nil {
 		if err.Error() == "conflict: hostname already exists" {
 			writeError(w, http.StatusConflict, "host already exists with this name")
 			return
@@ -90,17 +90,17 @@ func (s *Server) AdoptDiscovered(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Auto-expect all provider services for this new host
-	if err := db.EnsureDefaultExpectations(s.DB, host.ID); err != nil {
+	if err := s.dataStore().EnsureDefaultExpectations(host.ID); err != nil {
 		slog.Error("failed to set default expectations", "host", host.Hostname, "error", err)
 	}
 
 	// Auto-create default ping4+ping6 checks for this new host
-	if err := db.EnsureDefaultPingChecks(s.DB, host.ID, host.Hostname); err != nil {
+	if err := s.dataStore().EnsureDefaultPingChecks(host.ID, host.Hostname); err != nil {
 		slog.Error("failed to create default ping checks", "host", host.Hostname, "error", err)
 	}
 
 	// Dismiss the discovered entry
-	db.DismissDiscoveredHost(s.DB, id)
+	s.dataStore().DismissDiscoveredHost(id)
 
 	s.audit(r, "adopt_discovered", discovered.Identifier, "")
 	s.refreshMetrics()
@@ -114,7 +114,7 @@ func (s *Server) DismissDiscovered(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.DismissDiscoveredHost(s.DB, id); err != nil {
+	if err := s.dataStore().DismissDiscoveredHost(id); err != nil {
 		if err.Error() == "not found" {
 			writeError(w, http.StatusNotFound, "discovered host not found")
 			return

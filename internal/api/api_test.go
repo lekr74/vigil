@@ -11,6 +11,7 @@ import (
 	"github.com/asrinfopro/vigil/internal/config"
 	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/asrinfopro/vigil/internal/metrics"
+	"github.com/asrinfopro/vigil/internal/store"
 )
 
 func setupTestServer(t *testing.T) (*httptest.Server, *Server) {
@@ -27,10 +28,11 @@ func setupTestServer(t *testing.T) (*httptest.Server, *Server) {
 		},
 	}
 
-	m := metrics.New(database)
+	m := metrics.New(store.NewSQLite(database))
 
 	srv := &Server{
 		DB:      database,
+		Store:   store.NewSQLite(database),
 		Config:  cfg,
 		Metrics: m,
 	}
@@ -420,7 +422,7 @@ func TestAPIDevModeInjectsUsername(t *testing.T) {
 	}
 
 	// OIDCAuth nil + DevMode = dev middleware (username="dev")
-	srv := &Server{DB: database, Config: cfg}
+	srv := &Server{DB: database, Store: store.NewSQLite(database), Config: cfg}
 	router := NewRouter(srv)
 	ts := httptest.NewServer(router)
 	defer ts.Close()

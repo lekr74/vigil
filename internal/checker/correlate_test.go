@@ -5,6 +5,7 @@ import (
 
 	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/asrinfopro/vigil/internal/providers"
+	"github.com/asrinfopro/vigil/internal/store"
 )
 
 func TestCorrelateExactHostname(t *testing.T) {
@@ -20,7 +21,7 @@ func TestCorrelateExactHostname(t *testing.T) {
 		{Identifier: "srv-01", Present: true, Metadata: map[string]any{"os": "linux"}},
 	}
 
-	cr, matchedIDs := Correlate(database, svc.ID, results)
+	cr, matchedIDs := Correlate(store.NewSQLite(database), svc.ID, results)
 
 	if cr.Matched != 1 {
 		t.Errorf("matched = %d, want 1", cr.Matched)
@@ -57,7 +58,7 @@ func TestCorrelateByAlias(t *testing.T) {
 		{Identifier: "10.0.0.1", Present: true, Metadata: map[string]any{"ip": "10.0.0.1"}},
 	}
 
-	cr, matchedIDs := Correlate(database, svc.ID, results)
+	cr, matchedIDs := Correlate(store.NewSQLite(database), svc.ID, results)
 
 	if cr.Matched != 1 {
 		t.Errorf("matched = %d, want 1", cr.Matched)
@@ -83,7 +84,7 @@ func TestCorrelateNotFound(t *testing.T) {
 		{Identifier: "unknown-host", Present: true, Metadata: map[string]any{"os": "linux"}},
 	}
 
-	cr, matchedIDs := Correlate(database, svc.ID, results)
+	cr, matchedIDs := Correlate(store.NewSQLite(database), svc.ID, results)
 
 	if cr.Matched != 0 {
 		t.Errorf("matched = %d, want 0", cr.Matched)
@@ -116,12 +117,12 @@ func TestCorrelateMixed(t *testing.T) {
 	db.CreateServiceDefinition(database, svc)
 
 	results := []providers.HostResult{
-		{Identifier: "srv-01", Present: true},      // exact match
-		{Identifier: "server-one", Present: true},   // alias match (same host)
-		{Identifier: "new-host", Present: true},     // no match → discovered
+		{Identifier: "srv-01", Present: true},     // exact match
+		{Identifier: "server-one", Present: true}, // alias match (same host)
+		{Identifier: "new-host", Present: true},   // no match → discovered
 	}
 
-	cr, matchedIDs := Correlate(database, svc.ID, results)
+	cr, matchedIDs := Correlate(store.NewSQLite(database), svc.ID, results)
 
 	// srv-01 and server-one both match the same host
 	if cr.Matched != 2 {

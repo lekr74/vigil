@@ -2,16 +2,16 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"flag"
 	"log/slog"
 	"net/http"
 	"os"
-	"time"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/asrinfopro/vigil/internal/activechecks"
+	_ "github.com/asrinfopro/vigil/internal/activechecks/plugins" // register active check plugins
 	"github.com/asrinfopro/vigil/internal/api"
 	"github.com/asrinfopro/vigil/internal/auth"
 	"github.com/asrinfopro/vigil/internal/checker"
@@ -21,8 +21,8 @@ import (
 	"github.com/asrinfopro/vigil/internal/housekeeping"
 	"github.com/asrinfopro/vigil/internal/metrics"
 	"github.com/asrinfopro/vigil/internal/notifications"
-	_ "github.com/asrinfopro/vigil/internal/activechecks/plugins" // register active check plugins
-	_ "github.com/asrinfopro/vigil/internal/providers"            // register provider factories
+	_ "github.com/asrinfopro/vigil/internal/providers" // register provider factories
+	"github.com/asrinfopro/vigil/internal/store"
 	"github.com/asrinfopro/vigil/internal/version"
 )
 
@@ -47,26 +47,28 @@ func main() {
 	}
 	defer database.Close()
 
+	st := store.NewSQLite(database)
+
 	// Migrate unencrypted service configs if encryption_key is set
 	if cfg.EncryptionKey != "" {
-		migrateServiceConfigs(database, cfg.EncryptionKey)
+		migrateServiceConfigs(st, cfg.EncryptionKey)
 	}
 
 	// Ensure all hosts have expectations for all provider services
-	if n, err := db.EnsureAllDefaultExpectations(database); err != nil {
+	if n, err := st.EnsureAllDefaultExpectations(); err != nil {
 		slog.Error("migration: failed to ensure default expectations", "error", err)
 	} else if n > 0 {
 		slog.Info("migration: created default expectations", "count", n)
 	}
 
-	m := metrics.New(database)
+	m := metrics.New(st)
 	m.Refresh()
 
 	// Start notification service
-	notifier := notifications.New(database, cfg.EncryptionKey)
+	notifier := notifications.New(st, cfg.EncryptionKey)
 
 	// Start checker (provider scheduler)
-	chk := checker.New(database, m, cfg.EncryptionKey, notifier)
+	chk := checker.New(st, m, cfg.EncryptionKey, notifier)
 
 	// Initialize OIDC auth (unless dev_mode)
 	var oidcAuth *auth.OIDCAuth
@@ -77,7 +79,7 @@ func main() {
 			slog.Error("failed to initialize OIDC auth", "error", err)
 			os.Exit(1)
 		}
-		oidcAuth.DB = database
+		oidcAuth.Store = st
 		slog.Info("OIDC auth initialized", "issuer", cfg.Auth.OIDC.IssuerURL)
 	} else {
 		slog.Info("running in dev mode (no authentication)")
@@ -85,6 +87,7 @@ func main() {
 
 	srv := &api.Server{
 		DB:       database,
+		Store:    st,
 		Config:   cfg,
 		Metrics:  m,
 		Checker:  chk,
@@ -98,7 +101,7 @@ func main() {
 	defer cancel()
 
 	// Start housekeeping pruner
-	pruner := housekeeping.NewPruner(database, cfg.Housekeeping.AuditRetentionDays, cfg.Housekeeping.PruneInterval)
+	pruner := housekeeping.NewPruner(st, cfg.Housekeeping.AuditRetentionDays, cfg.Housekeeping.PruneInterval)
 	go pruner.Start(ctx)
 
 	// Start provider checker
@@ -149,8 +152,8 @@ func main() {
 }
 
 // migrateServiceConfigs encrypts any service configs that are still in plaintext.
-func migrateServiceConfigs(database *sql.DB, encryptionKey string) {
-	services, err := db.ListServiceDefinitions(database, "", nil)
+func migrateServiceConfigs(st store.RelationalStore, encryptionKey string) {
+	services, err := st.ListServiceDefinitions("", nil)
 	if err != nil {
 		slog.Error("migration: failed to list services", "error", err)
 		return
@@ -167,7 +170,7 @@ func migrateServiceConfigs(database *sql.DB, encryptionKey string) {
 			continue
 		}
 		svc.Config = encrypted
-		if err := db.UpdateServiceDefinition(database, &svc); err != nil {
+		if err := st.UpdateServiceDefinition(&svc); err != nil {
 			slog.Error("migration: failed to update service", "service", svc.Name, "error", err)
 			continue
 		}

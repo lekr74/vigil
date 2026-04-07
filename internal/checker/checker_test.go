@@ -10,11 +10,12 @@ import (
 	"github.com/asrinfopro/vigil/internal/db"
 	"github.com/asrinfopro/vigil/internal/metrics"
 	_ "github.com/asrinfopro/vigil/internal/providers" // register providers
+	"github.com/asrinfopro/vigil/internal/store"
 )
 
 func TestCheckerRunAll(t *testing.T) {
 	database := db.OpenMemoryForTest(t)
-	m := metrics.New(database)
+	m := metrics.New(store.NewSQLite(database))
 
 	// Create a host
 	h := &db.Host{Hostname: "srv-01"}
@@ -49,7 +50,7 @@ func TestCheckerRunAll(t *testing.T) {
 	})
 
 	// Run the checker
-	chk := New(database, m, "", nil)
+	chk := New(store.NewSQLite(database), m, "", nil)
 	chk.RunAll(context.Background())
 
 	// Verify: srv-01 should be present in check_latest
@@ -88,7 +89,7 @@ func TestCheckerRunAll(t *testing.T) {
 
 func TestCheckerRunService(t *testing.T) {
 	database := db.OpenMemoryForTest(t)
-	m := metrics.New(database)
+	m := metrics.New(store.NewSQLite(database))
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{
@@ -109,7 +110,7 @@ func TestCheckerRunService(t *testing.T) {
 	}
 	db.CreateServiceDefinition(database, svc)
 
-	chk := New(database, m, "", nil)
+	chk := New(store.NewSQLite(database), m, "", nil)
 	if err := chk.RunService(context.Background(), svc.ID); err != nil {
 		t.Fatalf("RunService failed: %v", err)
 	}

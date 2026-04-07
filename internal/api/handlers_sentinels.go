@@ -18,7 +18,7 @@ import (
 )
 
 func (s *Server) ListSentinels(w http.ResponseWriter, r *http.Request) {
-	sentinels, err := db.ListSentinels(s.DB)
+	sentinels, err := s.dataStore().ListSentinels()
 	if err != nil {
 		slog.Error("failed to list sentinels", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -54,7 +54,7 @@ func (s *Server) CreateSentinel(w http.ResponseWriter, r *http.Request) {
 		sent.Arch = "amd64"
 	}
 
-	if err := db.CreateSentinel(s.DB, &sent); err != nil {
+	if err := s.dataStore().CreateSentinel(&sent); err != nil {
 		if err.Error() == "conflict: sentinel name already exists" {
 			writeError(w, http.StatusConflict, err.Error())
 			return
@@ -70,7 +70,7 @@ func (s *Server) CreateSentinel(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.Error("failed to create API token for sentinel", "error", err)
 		// Sentinel was created but token failed — clean up
-		db.DeleteSentinel(s.DB, sent.ID)
+		s.dataStore().DeleteSentinel(sent.ID)
 		writeError(w, http.StatusInternalServerError, "failed to create auth token")
 		return
 	}
@@ -78,7 +78,7 @@ func (s *Server) CreateSentinel(w http.ResponseWriter, r *http.Request) {
 	// Store encrypted deploy token for automated deployment
 	if s.Config != nil && s.Config.EncryptionKey != "" {
 		if encToken, err := crypto.Encrypt(token, s.Config.EncryptionKey); err == nil {
-			db.UpdateSentinelDeployToken(s.DB, sent.ID, encToken)
+			s.dataStore().UpdateSentinelDeployToken(sent.ID, encToken)
 		}
 	}
 
@@ -172,7 +172,7 @@ func (s *Server) UpdateSentinel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.UpdateSentinel(s.DB, &sent); err != nil {
+	if err := s.dataStore().UpdateSentinel(&sent); err != nil {
 		if err.Error() == "not found" {
 			writeError(w, http.StatusNotFound, "sentinel not found")
 			return
@@ -198,7 +198,7 @@ func (s *Server) DeleteSentinel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sent, err := db.GetSentinel(s.DB, id)
+	sent, err := s.dataStore().GetSentinel(id)
 	if err != nil {
 		slog.Error("failed to get sentinel for delete", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -209,7 +209,7 @@ func (s *Server) DeleteSentinel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.DeleteSentinel(s.DB, id); err != nil {
+	if err := s.dataStore().DeleteSentinel(id); err != nil {
 		slog.Error("failed to delete sentinel", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -232,7 +232,7 @@ func (s *Server) DeploySentinels(w http.ResponseWriter, r *http.Request) {
 	encKey := s.Config.EncryptionKey
 
 	// Get GitLab trigger token from settings
-	encTriggerToken, err := db.GetSetting(s.DB, "gitlab_trigger_token")
+	encTriggerToken, err := s.dataStore().GetSetting("gitlab_trigger_token")
 	if err != nil || encTriggerToken == "" {
 		writeError(w, http.StatusServiceUnavailable, "GitLab trigger token not configured")
 		return
@@ -253,7 +253,7 @@ func (s *Server) DeploySentinels(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "invalid id")
 			return
 		}
-		sent, err := db.GetSentinel(s.DB, id)
+		sent, err := s.dataStore().GetSentinel(id)
 		if err != nil {
 			slog.Error("failed to get sentinel for deploy", "error", err)
 			writeError(w, http.StatusInternalServerError, "internal server error")
@@ -270,7 +270,7 @@ func (s *Server) DeploySentinels(w http.ResponseWriter, r *http.Request) {
 		sentinels = []db.Sentinel{*sent}
 	} else {
 		var err error
-		sentinels, err = db.ListDeployableSentinels(s.DB)
+		sentinels, err = s.dataStore().ListDeployableSentinels()
 		if err != nil {
 			slog.Error("failed to list deployable sentinels", "error", err)
 			writeError(w, http.StatusInternalServerError, "internal server error")
@@ -360,7 +360,7 @@ func (s *Server) GetSentinelConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sent, err := db.GetSentinelByName(s.DB, name)
+	sent, err := s.dataStore().GetSentinelByName(name)
 	if err != nil {
 		slog.Error("failed to get sentinel by name", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -380,9 +380,9 @@ func (s *Server) GetSentinelConfig(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Update last_seen
-	go db.UpdateSentinelLastSeen(s.DB, sent.ID)
+	go s.dataStore().UpdateSentinelLastSeen(sent.ID)
 
-	checks, err := db.ListActiveChecksForSentinel(s.DB, sent.ID)
+	checks, err := s.dataStore().ListActiveChecksForSentinel(sent.ID)
 	if err != nil {
 		slog.Error("failed to list active checks for sentinel", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -437,7 +437,7 @@ func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sent, err := db.GetSentinelByName(s.DB, body.SentinelName)
+	sent, err := s.dataStore().GetSentinelByName(body.SentinelName)
 	if err != nil {
 		slog.Error("failed to get sentinel for results", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -457,15 +457,15 @@ func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Update last_seen and IPv6 status
-	go db.UpdateSentinelLastSeen(s.DB, sent.ID)
+	go s.dataStore().UpdateSentinelLastSeen(sent.ID)
 	if body.HasIPv6 != nil {
-		go db.UpdateSentinelIPv6(s.DB, sent.ID, *body.HasIPv6)
+		go s.dataStore().UpdateSentinelIPv6(sent.ID, *body.HasIPv6)
 	}
 
 	// Pre-load active checks for notification processing
 	var checkMap map[int64]db.ActiveCheck
 	if s.Notifier != nil {
-		allChecks, err := db.ListActiveChecks(s.DB)
+		allChecks, err := s.dataStore().ListActiveChecks()
 		if err == nil {
 			checkMap = make(map[int64]db.ActiveCheck, len(allChecks))
 			for _, ac := range allChecks {
@@ -473,7 +473,7 @@ func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		// Also build hostname map
-		hosts, _ := db.ListHosts(s.DB, "", "", "")
+		hosts, _ := s.dataStore().ListHosts("", "", "")
 		hostMap := make(map[int64]string, len(hosts))
 		for _, h := range hosts {
 			hostMap[h.ID] = h.Hostname
@@ -512,7 +512,7 @@ func (s *Server) PostSentinelResults(w http.ResponseWriter, r *http.Request) {
 			Details:       res.Details,
 			ConditionsMet: res.ConditionsMet,
 		}
-		if err := db.InsertActiveCheckResult(s.DB, acr); err != nil {
+		if err := s.dataStore().InsertActiveCheckResult(acr); err != nil {
 			slog.Error("failed to insert sentinel result", "check_id", res.CheckID, "sentinel", sent.Name, "error", err)
 			continue
 		}
@@ -545,7 +545,7 @@ func (s *Server) ListSentinelExclusions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	exclusions, err := db.ListSentinelExclusions(s.DB, id)
+	exclusions, err := s.dataStore().ListSentinelExclusions(id)
 	if err != nil {
 		slog.Error("failed to list sentinel exclusions", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -576,7 +576,7 @@ func (s *Server) CreateSentinelExclusion(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if err := db.CreateSentinelExclusion(s.DB, id, body.CheckID); err != nil {
+	if err := s.dataStore().CreateSentinelExclusion(id, body.CheckID); err != nil {
 		slog.Error("failed to create sentinel exclusion", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
@@ -598,7 +598,7 @@ func (s *Server) DeleteSentinelExclusion(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if err := db.DeleteSentinelExclusion(s.DB, id, checkID); err != nil {
+	if err := s.dataStore().DeleteSentinelExclusion(id, checkID); err != nil {
 		if err.Error() == "not found" {
 			writeError(w, http.StatusNotFound, "exclusion not found")
 			return

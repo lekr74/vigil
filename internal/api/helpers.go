@@ -8,6 +8,7 @@ import (
 
 	"github.com/asrinfopro/vigil/internal/auth"
 	"github.com/asrinfopro/vigil/internal/db"
+	"github.com/asrinfopro/vigil/internal/store"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -27,9 +28,19 @@ func parseID(r *http.Request, param string) (int64, error) {
 	return strconv.ParseInt(chi.URLParam(r, param), 10, 64)
 }
 
+func (s *Server) dataStore() store.Store {
+	if s.Store != nil {
+		return s.Store
+	}
+	if s.DB != nil {
+		s.Store = store.NewSQLite(s.DB)
+	}
+	return s.Store
+}
+
 func (s *Server) audit(r *http.Request, action, target, details string) {
 	username := auth.Username(r.Context())
-	if err := db.CreateAuditLog(s.DB, &db.AuditLogEntry{
+	if err := s.dataStore().CreateAuditLog(&db.AuditLogEntry{
 		Username: username,
 		Action:   action,
 		Target:   target,

@@ -23,7 +23,7 @@ func (s *Server) ListServices(w http.ResponseWriter, r *http.Request) {
 		groupID = &id
 	}
 
-	services, err := db.ListServiceDefinitions(s.DB, category, groupID)
+	services, err := s.dataStore().ListServiceDefinitions(category, groupID)
 	if err != nil {
 		slog.Error("failed to list services", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -86,7 +86,7 @@ func (s *Server) CreateService(w http.ResponseWriter, r *http.Request) {
 	}
 	svc.Config = encrypted
 
-	if err := db.CreateServiceDefinition(s.DB, &svc); err != nil {
+	if err := s.dataStore().CreateServiceDefinition(&svc); err != nil {
 		if err.Error() == "conflict: service name already exists" {
 			writeError(w, http.StatusConflict, err.Error())
 			return
@@ -98,7 +98,7 @@ func (s *Server) CreateService(w http.ResponseWriter, r *http.Request) {
 
 	// Auto-expect this provider service on all existing hosts
 	if svc.Category == "provider" {
-		if err := db.EnsureDefaultExpectationsForService(s.DB, svc.ID); err != nil {
+		if err := s.dataStore().EnsureDefaultExpectationsForService(svc.ID); err != nil {
 			slog.Error("failed to set default expectations for service", "service", svc.Name, "error", err)
 		}
 	}
@@ -139,7 +139,7 @@ func (s *Server) UpdateService(w http.ResponseWriter, r *http.Request) {
 	}
 	// If config is empty, keep the existing config (user didn't provide a new one)
 	if svc.Config == "" {
-		existing, err := db.GetServiceDefinition(s.DB, id)
+		existing, err := s.dataStore().GetServiceDefinition(id)
 		if err != nil || existing == nil {
 			writeError(w, http.StatusNotFound, "service not found")
 			return
@@ -158,7 +158,7 @@ func (s *Server) UpdateService(w http.ResponseWriter, r *http.Request) {
 		svc.Config = encrypted
 	}
 
-	if err := db.UpdateServiceDefinition(s.DB, &svc); err != nil {
+	if err := s.dataStore().UpdateServiceDefinition(&svc); err != nil {
 		if err.Error() == "not found" {
 			writeError(w, http.StatusNotFound, "service not found")
 			return
@@ -187,7 +187,7 @@ func (s *Server) DeleteService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	svc, err := db.GetServiceDefinition(s.DB, id)
+	svc, err := s.dataStore().GetServiceDefinition(id)
 	if err != nil {
 		slog.Error("failed to get service for delete", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
@@ -198,7 +198,7 @@ func (s *Server) DeleteService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.DeleteServiceDefinition(s.DB, id); err != nil {
+	if err := s.dataStore().DeleteServiceDefinition(id); err != nil {
 		slog.Error("failed to delete service", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal server error")
 		return
