@@ -17,6 +17,7 @@ func main() {
 	configPath := flag.String("config", "config.yaml", "path to target config file")
 	sourceSQLite := flag.String("source-sqlite", "", "path to source sqlite database")
 	truncateTarget := flag.Bool("truncate-target", false, "clear target PostgreSQL and InfluxDB before migration")
+	allowNonEmptyTimeSeries := flag.Bool("allow-nonempty-timeseries", false, "allow active check history writes into a non-empty InfluxDB bucket")
 	skipRelational := flag.Bool("skip-relational", false, "skip relational table copy")
 	skipActiveHistory := flag.Bool("skip-active-check-history", false, "skip active check history migration")
 	flag.Parse()
@@ -36,11 +37,12 @@ func main() {
 	defer cancel()
 
 	report, err := migration.Run(ctx, migration.Options{
-		SourceSQLitePath:       *sourceSQLite,
-		TargetConfig:           cfg,
-		TruncateTarget:         *truncateTarget,
-		SkipRelational:         *skipRelational,
-		SkipActiveCheckHistory: *skipActiveHistory,
+		SourceSQLitePath:        *sourceSQLite,
+		TargetConfig:            cfg,
+		TruncateTarget:          *truncateTarget,
+		AllowNonEmptyTimeSeries: *allowNonEmptyTimeSeries,
+		SkipRelational:          *skipRelational,
+		SkipActiveCheckHistory:  *skipActiveHistory,
 	})
 	if err != nil {
 		slog.Error("migration failed", "error", err)

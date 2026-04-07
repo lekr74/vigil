@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/asrinfopro/vigil/internal/config"
@@ -16,11 +18,12 @@ import (
 )
 
 type Options struct {
-	SourceSQLitePath       string
-	TargetConfig           *config.Config
-	TruncateTarget         bool
-	SkipRelational         bool
-	SkipActiveCheckHistory bool
+	SourceSQLitePath        string
+	TargetConfig            *config.Config
+	TruncateTarget          bool
+	AllowNonEmptyTimeSeries bool
+	SkipRelational          bool
+	SkipActiveCheckHistory  bool
 }
 
 type Report struct {
@@ -37,6 +40,8 @@ type tableCopySpec struct {
 	Name    string
 	OrderBy string
 }
+
+const influxActiveCheckHistoryWorkers = 1
 
 var relationalCopySpecs = []tableCopySpec{
 	{Name: "service_groups", OrderBy: "id"},
@@ -122,7 +127,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 			Org:       opts.TargetConfig.TimeSeries.InfluxDB.Org,
 			Bucket:    opts.TargetConfig.TimeSeries.InfluxDB.Bucket,
 			UserAgent: "vigil-migrate",
-			Timeout:   30 * time.Second,
+			Timeout:   10 * time.Minute,
 		})
 		if err != nil {
 			return nil, err
@@ -136,7 +141,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 			if err := influxHistory.DeleteAll(ctx); err != nil {
 				return nil, err
 			}
-		} else {
+		} else if !opts.AllowNonEmptyTimeSeries {
 			hasData, err := influxHistory.HasData(ctx)
 			if err != nil {
 				return nil, err
@@ -400,7 +405,51 @@ ORDER BY r.id`)
 	}
 	defer rows.Close()
 
-	var copied int64
+	writeCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	writes := make(chan store.ActiveCheckResultWrite, influxActiveCheckHistoryWorkers*2)
+	var copied atomic.Int64
+	var firstErr atomic.Value
+	var workers sync.WaitGroup
+
+	recordErr := func(err error) {
+		if err == nil {
+			return
+		}
+		if firstErr.Load() == nil {
+			firstErr.Store(err)
+		}
+		cancel()
+	}
+
+	for i := 0; i < influxActiveCheckHistoryWorkers; i++ {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+
+			for {
+				select {
+				case <-writeCtx.Done():
+					return
+				case write, ok := <-writes:
+					if !ok {
+						return
+					}
+					if err := target.InsertActiveCheckResult(write.Result, write.Meta); err != nil {
+						recordErr(fmt.Errorf("migration: insert active check history into influxdb: %w", err))
+						return
+					}
+
+					total := copied.Add(1)
+					if total%1000 == 0 {
+						slog.Info("migration: copied active check history rows", "rows", total)
+					}
+				}
+			}
+		}()
+	}
+
 	for rows.Next() {
 		var (
 			id            int64
@@ -426,7 +475,7 @@ ORDER BY r.id`)
 			&details,
 			&conditionsMet,
 		); err != nil {
-			return copied, fmt.Errorf("migration: scan active_check_results history: %w", err)
+			return copied.Load(), fmt.Errorf("migration: scan active_check_results history: %w", err)
 		}
 
 		result := &store.ActiveCheckResult{
@@ -452,21 +501,31 @@ ORDER BY r.id`)
 			result.ConditionsMet = &conditionsMet.Bool
 		}
 
-		if err := target.InsertActiveCheckResult(result, store.ActiveCheckResultMeta{HostID: hostID}); err != nil {
-			return copied, fmt.Errorf("migration: insert active check history into influxdb: %w", err)
+		select {
+		case <-writeCtx.Done():
+			break
+		case writes <- store.ActiveCheckResultWrite{
+			Result: result,
+			Meta:   store.ActiveCheckResultMeta{HostID: hostID},
+		}:
 		}
-
-		copied++
-		if copied%1000 == 0 {
-			slog.Info("migration: copied active check history rows", "rows", copied)
+		if writeCtx.Err() != nil {
+			break
 		}
 	}
+	close(writes)
+	workers.Wait()
+
+	total := copied.Load()
 	if err := rows.Err(); err != nil {
-		return copied, fmt.Errorf("migration: iterate active_check_results history: %w", err)
+		return total, fmt.Errorf("migration: iterate active_check_results history: %w", err)
+	}
+	if err, _ := firstErr.Load().(error); err != nil {
+		return total, err
 	}
 
-	slog.Info("migration: copied active check history", "rows", copied)
-	return copied, nil
+	slog.Info("migration: copied active check history", "rows", total)
+	return total, nil
 }
 
 func resetPostgresSequences(ctx context.Context, tx *sql.Tx) error {

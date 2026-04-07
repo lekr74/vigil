@@ -12,6 +12,7 @@ import (
 	influxdb2 "github.com/influxdata/influxdb-client-go/v2"
 	influxapi "github.com/influxdata/influxdb-client-go/v2/api"
 	queryapi "github.com/influxdata/influxdb-client-go/v2/api/query"
+	influxwrite "github.com/influxdata/influxdb-client-go/v2/api/write"
 )
 
 const (
@@ -35,6 +36,11 @@ type InfluxActiveCheckStore struct {
 	org     string
 	bucket  string
 	timeout time.Duration
+}
+
+type ActiveCheckResultWrite struct {
+	Result *ActiveCheckResult
+	Meta   ActiveCheckResultMeta
 }
 
 func OpenInfluxActiveChecks(opts InfluxActiveCheckOptions) (*InfluxActiveCheckStore, error) {
@@ -134,8 +140,46 @@ func (s *InfluxActiveCheckStore) DeleteAll(ctx context.Context) error {
 }
 
 func (s *InfluxActiveCheckStore) InsertActiveCheckResult(r *ActiveCheckResult, meta ActiveCheckResultMeta) error {
+	point, err := s.activeCheckResultPoint(r, meta)
+	if err != nil {
+		return err
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
+	defer cancel()
+
+	if err := s.writer.WritePoint(ctx, point); err != nil {
+		return fmt.Errorf("store: write active check result to influxdb: %w", err)
+	}
+	return nil
+}
+
+func (s *InfluxActiveCheckStore) InsertActiveCheckResults(writes []ActiveCheckResultWrite) error {
+	if len(writes) == 0 {
+		return nil
+	}
+
+	points := make([]*influxwrite.Point, 0, len(writes))
+	for _, write := range writes {
+		point, err := s.activeCheckResultPoint(write.Result, write.Meta)
+		if err != nil {
+			return err
+		}
+		points = append(points, point)
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
+	defer cancel()
+
+	if err := s.writer.WritePoint(ctx, points...); err != nil {
+		return fmt.Errorf("store: write active check result batch to influxdb: %w", err)
+	}
+	return nil
+}
+
+func (s *InfluxActiveCheckStore) activeCheckResultPoint(r *ActiveCheckResult, meta ActiveCheckResultMeta) (*influxwrite.Point, error) {
 	if r == nil {
-		return fmt.Errorf("store: active check result is nil")
+		return nil, fmt.Errorf("store: active check result is nil")
 	}
 	if r.Timestamp.IsZero() {
 		r.Timestamp = time.Now().UTC()
@@ -147,14 +191,15 @@ func (s *InfluxActiveCheckStore) InsertActiveCheckResult(r *ActiveCheckResult, m
 	tags := map[string]string{
 		"check_id":    strconv.FormatInt(r.CheckID, 10),
 		"host_id":     strconv.FormatInt(meta.HostID, 10),
-		"result_id":   influxResultIDTag(r.ID),
 		"sentinel_id": influxSentinelTag(r.SentinelID),
 		"status":      r.Status,
 	}
 	fields := map[string]any{
-		"message":  r.Message,
-		"details":  string(r.Details),
-		"up_value": influxAvailabilityValue(r.Status),
+		"result_id":           r.ID,
+		"timestamp_unix_nano": r.Timestamp.UTC().UnixNano(),
+		"message":             r.Message,
+		"details":             string(r.Details),
+		"up_value":            influxAvailabilityValue(r.Status),
 	}
 	if r.LatencyMs != nil {
 		fields["latency_ms"] = int64(*r.LatencyMs)
@@ -163,15 +208,8 @@ func (s *InfluxActiveCheckStore) InsertActiveCheckResult(r *ActiveCheckResult, m
 		fields["conditions_met"] = *r.ConditionsMet
 	}
 
-	point := influxdb2.NewPoint(influxActiveCheckResultsMeasurement, tags, fields, r.Timestamp.UTC())
-
-	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
-	defer cancel()
-
-	if err := s.writer.WritePoint(ctx, point); err != nil {
-		return fmt.Errorf("store: write active check result to influxdb: %w", err)
-	}
-	return nil
+	point := influxdb2.NewPoint(influxActiveCheckResultsMeasurement, tags, fields, influxWriteTime(r.Timestamp.UTC(), r.ID))
+	return point, nil
 }
 
 func (s *InfluxActiveCheckStore) GetLastActiveCheckResult(checkID int64) (*ActiveCheckResult, error) {
@@ -351,7 +389,7 @@ func influxActiveCheckResult(record *queryapi.FluxRecord) ActiveCheckResult {
 	result := ActiveCheckResult{
 		ID:        influxResultIDValue(record),
 		CheckID:   influxInt64Default(record.ValueByKey("check_id"), 0),
-		Timestamp: record.Time(),
+		Timestamp: influxResultTimestamp(record),
 		Status:    influxString(record.ValueByKey("status")),
 		Message:   influxString(record.ValueByKey("message")),
 	}
@@ -379,15 +417,28 @@ func influxSentinelTag(sentinelID *int64) string {
 	return strconv.FormatInt(*sentinelID, 10)
 }
 
-func influxResultIDTag(resultID int64) string {
-	return fmt.Sprintf("%020d", resultID)
-}
-
 func influxResultIDValue(record *queryapi.FluxRecord) int64 {
 	if value, ok := influxInt64(record.ValueByKey("result_id")); ok {
 		return value
 	}
 	return record.Time().UnixNano()
+}
+
+func influxResultTimestamp(record *queryapi.FluxRecord) time.Time {
+	if value, ok := influxInt64(record.ValueByKey("timestamp_unix_nano")); ok && value > 0 {
+		return time.Unix(0, value).UTC()
+	}
+	return record.Time()
+}
+
+func influxWriteTime(timestamp time.Time, resultID int64) time.Time {
+	const maxOffset = int64(1_000_000)
+
+	offset := resultID % maxOffset
+	if offset < 0 {
+		offset += maxOffset
+	}
+	return timestamp.Add(time.Duration(offset) * time.Nanosecond)
 }
 
 func influxAvailabilityValue(status string) float64 {
