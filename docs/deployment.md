@@ -197,11 +197,23 @@ Important :
 - lors du cutover réel du `2026-04-07`, la réparation a supprimé les timeouts
   moteur, mais le runtime Vigil a ensuite révélé des requêtes InfluxDB trop
   coûteuses pour la charge réelle dashboard + metrics
-- l'état final de production après validation a donc été laissé sur :
+- la correction finale a consisté à introduire un measurement
+  `active_check_latest` dédié aux lectures chaudes et à conserver
+  `active_check_results` pour l'historique complet
+- lors d'un changement de schéma du measurement `active_check_latest`,
+  supprimer ce measurement avant de réactiver la prod :
+
+```bash
+curl -X POST \
+  "http://127.0.0.1:8086/api/v2/delete?org=<org>&bucket=<bucket>" \
+  -H "Authorization: Token <token>" \
+  -H "Content-Type: application/json" \
+  --data '{"start":"1970-01-01T00:00:00Z","stop":"2100-01-01T00:00:00Z","predicate":"_measurement=\"active_check_latest\""}'
+```
+
+- l'état final de production après validation est :
   - `database.driver=postgres`
-  - `timeseries.driver=sqlite`
-- ne réactiver `timeseries.driver=influxdb` en production qu'après optimisation
-  des chemins de lecture applicatifs
+  - `timeseries.driver=influxdb`
 
 ## Premier déploiement
 

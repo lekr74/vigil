@@ -17,6 +17,7 @@ import (
 
 const (
 	influxActiveCheckResultsMeasurement = "active_check_results"
+	influxActiveCheckLatestMeasurement  = "active_check_latest"
 	influxEpochStart                    = "1970-01-01T00:00:00Z"
 )
 
@@ -140,7 +141,7 @@ func (s *InfluxActiveCheckStore) DeleteAll(ctx context.Context) error {
 }
 
 func (s *InfluxActiveCheckStore) InsertActiveCheckResult(r *ActiveCheckResult, meta ActiveCheckResultMeta) error {
-	point, err := s.activeCheckResultPoint(r, meta)
+	points, err := s.activeCheckResultPoints(r, meta)
 	if err != nil {
 		return err
 	}
@@ -148,7 +149,7 @@ func (s *InfluxActiveCheckStore) InsertActiveCheckResult(r *ActiveCheckResult, m
 	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
 	defer cancel()
 
-	if err := s.writer.WritePoint(ctx, point); err != nil {
+	if err := s.writer.WritePoint(ctx, points...); err != nil {
 		return fmt.Errorf("store: write active check result to influxdb: %w", err)
 	}
 	return nil
@@ -161,11 +162,11 @@ func (s *InfluxActiveCheckStore) InsertActiveCheckResults(writes []ActiveCheckRe
 
 	points := make([]*influxwrite.Point, 0, len(writes))
 	for _, write := range writes {
-		point, err := s.activeCheckResultPoint(write.Result, write.Meta)
+		resultPoints, err := s.activeCheckResultPoints(write.Result, write.Meta)
 		if err != nil {
 			return err
 		}
-		points = append(points, point)
+		points = append(points, resultPoints...)
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
@@ -188,7 +189,7 @@ func (s *InfluxActiveCheckStore) activeCheckResultPoint(r *ActiveCheckResult, me
 		r.ID = r.Timestamp.UnixNano()
 	}
 
-	tags := map[string]string{
+	historyTags := map[string]string{
 		"check_id":    strconv.FormatInt(r.CheckID, 10),
 		"host_id":     strconv.FormatInt(meta.HostID, 10),
 		"sentinel_id": influxSentinelTag(r.SentinelID),
@@ -208,12 +209,48 @@ func (s *InfluxActiveCheckStore) activeCheckResultPoint(r *ActiveCheckResult, me
 		fields["conditions_met"] = *r.ConditionsMet
 	}
 
-	point := influxdb2.NewPoint(influxActiveCheckResultsMeasurement, tags, fields, influxWriteTime(r.Timestamp.UTC(), r.ID))
+	point := influxdb2.NewPoint(influxActiveCheckResultsMeasurement, historyTags, fields, influxWriteTime(r.Timestamp.UTC(), r.ID))
 	return point, nil
 }
 
+func (s *InfluxActiveCheckStore) activeCheckResultPoints(r *ActiveCheckResult, meta ActiveCheckResultMeta) ([]*influxwrite.Point, error) {
+	historyPoint, err := s.activeCheckResultPoint(r, meta)
+	if err != nil {
+		return nil, err
+	}
+
+	latestPoint, err := s.activeCheckLatestPoint(r, meta)
+	if err != nil {
+		return nil, err
+	}
+
+	return []*influxwrite.Point{historyPoint, latestPoint}, nil
+}
+
+func (s *InfluxActiveCheckStore) activeCheckLatestPoint(r *ActiveCheckResult, meta ActiveCheckResultMeta) (*influxwrite.Point, error) {
+	if r == nil {
+		return nil, fmt.Errorf("store: active check result is nil")
+	}
+
+	tags := map[string]string{
+		"check_id":    strconv.FormatInt(r.CheckID, 10),
+		"host_id":     strconv.FormatInt(meta.HostID, 10),
+		"sentinel_id": influxSentinelTag(r.SentinelID),
+		"status":      r.Status,
+	}
+	fields := map[string]any{
+		"result_id":           r.ID,
+		"timestamp_unix_nano": r.Timestamp.UTC().UnixNano(),
+	}
+	if r.LatencyMs != nil {
+		fields["latency_ms"] = int64(*r.LatencyMs)
+	}
+
+	return influxdb2.NewPoint(influxActiveCheckLatestMeasurement, tags, fields, influxWriteTime(r.Timestamp.UTC(), r.ID)), nil
+}
+
 func (s *InfluxActiveCheckStore) GetLastActiveCheckResult(checkID int64) (*ActiveCheckResult, error) {
-	results, err := s.queryActiveCheckResults(s.lastResultFlux(checkID))
+	results, err := s.queryActiveCheckResults(s.lastHistoryResultFlux(checkID))
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +268,7 @@ func (s *InfluxActiveCheckStore) ListActiveCheckResults(checkID int64, limit int
 }
 
 func (s *InfluxActiveCheckStore) GetLastActiveCheckResultPerSource(checkID int64) ([]ActiveCheckResult, error) {
-	return s.queryActiveCheckResults(s.lastPerSourceFlux(checkID))
+	return s.queryActiveCheckResults(s.latestPerSourceFlux(checkID))
 }
 
 func (s *InfluxActiveCheckStore) PurgeOldActiveCheckResults(days, batchSize int) (int64, error) {
@@ -329,7 +366,28 @@ from(bucket: %s)
 	)
 }
 
-func (s *InfluxActiveCheckStore) lastResultFlux(checkID int64) string {
+func (s *InfluxActiveCheckStore) baseLatestResultsFlux(checkID int64) string {
+	return fmt.Sprintf(`
+from(bucket: %s)
+  |> range(start: %s)
+  |> filter(fn: (r) => r._measurement == %s and r.check_id == %s)
+`,
+		influxFluxString(s.bucket),
+		influxEpochStart,
+		influxFluxString(influxActiveCheckLatestMeasurement),
+		influxFluxString(strconv.FormatInt(checkID, 10)),
+	)
+}
+
+func (s *InfluxActiveCheckStore) lastLatestResultFlux(checkID int64) string {
+	return s.latestPerSourceFlux(checkID) + `
+  |> group()
+  |> sort(columns: ["timestamp_unix_nano", "result_id"], desc: true)
+  |> limit(n: 1)
+`
+}
+
+func (s *InfluxActiveCheckStore) lastHistoryResultFlux(checkID int64) string {
 	return s.baseResultsFlux(checkID, influxEpochStart) + `
   |> group()
   |> sort(columns: ["_time", "result_id"], desc: true)
@@ -345,13 +403,13 @@ func (s *InfluxActiveCheckStore) listResultsFlux(checkID int64, limit int) strin
 `, limit)
 }
 
-func (s *InfluxActiveCheckStore) lastPerSourceFlux(checkID int64) string {
-	return s.baseResultsFlux(checkID, influxEpochStart) + `
-  |> group(columns: ["sentinel_id"])
-  |> sort(columns: ["_time", "result_id"], desc: true)
-  |> limit(n: 1)
+func (s *InfluxActiveCheckStore) latestPerSourceFlux(checkID int64) string {
+	return s.baseLatestResultsFlux(checkID) + `
+  |> group(columns: ["sentinel_id", "_field"])
+  |> last()
   |> group()
-  |> sort(columns: ["sentinel_id", "result_id"])
+  |> pivot(rowKey: ["check_id", "host_id", "sentinel_id", "_time"], columnKey: ["_field"], valueColumn: "_value")
+  |> sort(columns: ["sentinel_id", "timestamp_unix_nano", "result_id"])
 `
 }
 

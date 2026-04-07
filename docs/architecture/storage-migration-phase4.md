@@ -135,24 +135,30 @@ engine path, the service recovered. A fresh bucket was created and the SQLite
 history backfill was relaunched.
 
 However, the production runtime then exposed a second issue: the current
-application read path executes too many heavy InfluxDB queries for dashboard
+application read path executed too many heavy InfluxDB queries for dashboard
 and metrics workloads. Under real production traffic, those queries caused
 repeated read timeouts even after the corrupt bucket had been removed.
 
-The final production state on `2026-04-07` was therefore left on the safe
-fallback:
+The final remediation on `2026-04-07` was:
+
+- add a dedicated `active_check_latest` measurement for hot-path reads
+- keep full history in `active_check_results`
+- route per-source metrics reads to the lightweight measurement
+- keep detailed last-result pages on the historical query path
+- clean the transitional `active_check_latest` data from the production bucket
+  before re-enabling InfluxDB
+
+The final production state on `2026-04-07` is therefore:
 
 - `database.driver=postgres`
-- `timeseries.driver=sqlite`
+- `timeseries.driver=influxdb`
 
 This means:
 
 - PostgreSQL migration is complete and active in production
-- InfluxDB is installed, repaired, and operational on the VM
-- the InfluxDB cutover path is not yet production-ready with the current read
-  query patterns
-- enabling `timeseries.driver=influxdb` again requires application-side query
-  optimization first
+- InfluxDB is installed, repaired, and active in production
+- active check history remains in InfluxDB
+- hot-path metrics reads no longer scan the full historical measurement
 
 ## Exit Criteria
 
