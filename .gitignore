@@ -1,9 +1,11 @@
 bin/
+.DS_Store
 *.db
 *.db-shm
 *.db-wal
 /vigil
 /vigil-sentinel
+vigil.support123.fr-storage-secrets.local.md
 .claude/
 .venv/
 public/

@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vigil — Design System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   VIGIL DESIGN SYSTEM — REFERENCE DOCUMENT
+   ============================================================ */
+
+:root {
+  --page-bg: #0d111b;
+  --page-fg: #d7dce6;
+  --section-bg: #131825;
+  --card-bg: #1a2030;
+  --border: #252d3f;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', -apple-system, sans-serif;
+  background: var(--page-bg);
+  color: var(--page-fg);
+  line-height: 1.7;
+  padding: 0;
+}
+
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 60px 40px;
+}
+
+/* --- HEADER --- */
+.ds-header {
+  text-align: center;
+  padding: 80px 40px 60px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 60px;
+}
+.ds-header h1 {
+  font-family: 'Jura', sans-serif;
+  font-weight: 500;
+  font-size: 48px;
+  letter-spacing: 12px;
+  text-transform: uppercase;
+  color: #00ce91;
+  margin-bottom: 12px;
+}
+.ds-header p {
+  font-size: 15px;
+  color: #828da0;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+/* --- SECTIONS --- */
+section {
+  margin-bottom: 80px;
+}
+section h2 {
+  font-family: 'Jura', sans-serif;
+  font-weight: 600;
+  font-size: 22px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: #00ce91;
+  margin-bottom: 8px;
+}
+section .subtitle {
+  font-size: 14px;
+  color: #6b7690;
+  margin-bottom: 32px;
+}
+section h3 {
+  font-family: 'Inter', sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  color: #a0aabe;
+  margin-bottom: 16px;
+  margin-top: 32px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* --- COLOR PALETTE --- */
+.palette-group {
+  margin-bottom: 32px;
+}
+.palette-group-title {
+  font-size: 13px;
+  color: #6b7690;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+}
+.palette-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.swatch {
+  width: 120px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+}
+.swatch-color {
+  height: 72px;
+  display: flex;
+  align-items: flex-end;
+  padding: 8px 10px;
+}
+.swatch-color span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: rgba(255,255,255,0.8);
+  background: rgba(0,0,0,0.4);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.swatch-info {
+  padding: 8px 10px 10px;
+}
+.swatch-info .name {
+  font-size: 12px;
+  font-weight: 600;
+  color: #c0c8d8;
+}
+.swatch-info .var {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: #6b7690;
+}
+
+/* --- TYPOGRAPHY SPECIMEN --- */
+.type-specimen {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 32px;
+  margin-bottom: 16px;
+}
+.type-specimen .font-name {
+  font-size: 12px;
+  color: #00ce91;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.type-specimen .sample-large {
+  font-size: 42px;
+  margin-bottom: 8px;
+  color: #e2e6f0;
+}
+.type-specimen .sample-medium {
+  font-size: 20px;
+  margin-bottom: 12px;
+  color: #c0c8d8;
+}
+.type-specimen .sample-body {
+  font-size: 14px;
+  color: #828da0;
+  line-height: 1.7;
+}
+.type-specimen .usage {
+  margin-top: 16px;
+  font-size: 12px;
+  color: #6b7690;
+  font-style: italic;
+}
+
+/* --- COMPONENT PREVIEWS --- */
+.preview-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.preview-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.preview-card .preview-label {
+  font-size: 11px;
+  color: #6b7690;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.preview-card .preview-body {
+  padding: 24px;
+}
+
+/* --- CODE BLOCKS --- */
+.code-block {
+  background: #0a0e16;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 20px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.8;
+  color: #a0aabe;
+  overflow-x: auto;
+  margin: 16px 0;
+}
+.code-block .comment { color: #4a5570; }
+.code-block .prop { color: #00ce91; }
+.code-block .val { color: #6cb6ff; }
+.code-block .str { color: #f0a060; }
+
+/* --- SPACING / RULES --- */
+.rule-list {
+  list-style: none;
+}
+.rule-list li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.rule-list li:last-child { border-bottom: none; }
+.rule-icon {
+  color: #00ce91;
+  font-size: 16px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* --- DARK/LIGHT COMPARISON --- */
+.theme-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  margin: 16px 0 32px;
+}
+.theme-side {
+  padding: 32px;
+}
+.theme-side.dark {
+  background: #0d111b;
+}
+.theme-side.light {
+  background: #f4f5f8;
+}
+.theme-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 20px;
+  font-weight: 600;
+}
+.theme-side.dark .theme-label { color: #6b7690; }
+.theme-side.light .theme-label { color: #8b92a0; }
+
+/* Mini component demos inside theme compare */
+.mini-nav {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.theme-side.dark .mini-nav {
+  border-bottom: 1px solid #252d3f;
+  color: #828da0;
+}
+.theme-side.dark .mini-nav .active { color: #00ce91; }
+.theme-side.light .mini-nav {
+  border-bottom: 1px solid #dde0e8;
+  color: #6b7280;
+}
+.theme-side.light .mini-nav .active { color: #059669; }
+
+.mini-card {
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.theme-side.dark .mini-card {
+  background: #1a2030;
+  border: 1px solid #252d3f;
+}
+.theme-side.light .mini-card {
+  background: #ffffff;
+  border: 1px solid #e2e5ec;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.mini-stat {
+  font-family: 'Jura', sans-serif;
+  font-size: 28px;
+  font-weight: 600;
+}
+.theme-side.dark .mini-stat { color: #e2e6f0; }
+.theme-side.light .mini-stat { color: #1a2030; }
+.mini-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-top: 2px;
+}
+.theme-side.dark .mini-label { color: #6b7690; }
+.theme-side.light .mini-label { color: #8b92a0; }
+
+.mini-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.badge-up { background: rgba(0,206,145,0.15); color: #00ce91; }
+.badge-down { background: rgba(239,68,68,0.15); color: #ef4444; }
+.badge-degraded { background: rgba(245,158,11,0.15); color: #f59e0b; }
+.theme-side.light .badge-up { background: rgba(5,150,105,0.1); color: #059669; }
+.theme-side.light .badge-down { background: rgba(220,38,38,0.1); color: #dc2626; }
+.theme-side.light .badge-degraded { background: rgba(217,119,6,0.1); color: #d97706; }
+
+/* --- TABLE --- */
+table.ds-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+table.ds-table th {
+  text-align: left;
+  font-weight: 600;
+  color: #6b7690;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 11px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+}
+table.ds-table td {
+  padding: 10px 16px;
+  border-bottom: 1px solid #1a2030;
+  color: #a0aabe;
+}
+table.ds-table code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  background: #0a0e16;
+  padding: 2px 6px;
+  border-radius: 3px;
+  color: #6cb6ff;
+}
+</style>
+</head>
+<body>
+
+<div class="ds-header">
+  <h1>Vigil</h1>
+  <p>Design System &amp; Style Guide — v1.0</p>
+</div>
+
+<div class="container">
+
+<!-- ============================== IDENTITY ============================== -->
+<section>
+  <h2>01 — Identité</h2>
+  <p class="subtitle">Le langage visuel de Vigil repose sur la précision, la lisibilité, et le calme sous tension.</p>
+
+  <ul class="rule-list">
+    <li><span class="rule-icon">◆</span> <div><strong>Concept :</strong> "Signal Geometry" — des formes géométriques précises, des anneaux concentriques, des points de signal. L'esthétique d'un écran de contrôle radar dans un NOC.</div></li>
+    <li><span class="rule-icon">◆</span> <div><strong>Ton :</strong> Technique, confiant, sobre. Pas de fantaisie. L'interface respire la compétence et la fiabilité.</div></li>
+    <li><span class="rule-icon">◆</span> <div><strong>Densité :</strong> Dashboard = dense mais lisible. On maximise l'information visible sans sacrifier la clarté. Chaque pixel a un but.</div></li>
+    <li><span class="rule-icon">◆</span> <div><strong>Dark/Light :</strong> Dark par défaut (environnement NOC/terminal). Light mode disponible pour usage diurne. Les deux partagent les mêmes composants, seules les variables changent.</div></li>
+  </ul>
+</section>
+
+<!-- ============================== COLORS ============================== -->
+<section>
+  <h2>02 — Couleurs</h2>
+  <p class="subtitle">Palette contrainte. L'accent teal est réservé aux éléments interactifs et aux indicateurs positifs.</p>
+
+  <h3>Fond &amp; Surfaces (Dark)</h3>
+  <div class="palette-row">
+    <div class="swatch">
+      <div class="swatch-color" style="background:#0d111b"><span>#0d111b</span></div>
+      <div class="swatch-info"><div class="name">Page</div><div class="var">--bg-page</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#131825"><span>#131825</span></div>
+      <div class="swatch-info"><div class="name">Surface</div><div class="var">--bg-surface</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#1a2030"><span>#1a2030</span></div>
+      <div class="swatch-info"><div class="name">Card / Elevated</div><div class="var">--bg-card</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#212838"><span>#212838</span></div>
+      <div class="swatch-info"><div class="name">Hover / Active</div><div class="var">--bg-hover</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#252d3f"><span>#252d3f</span></div>
+      <div class="swatch-info"><div class="name">Border</div><div class="var">--border</div></div>
+    </div>
+  </div>
+
+  <h3>Fond &amp; Surfaces (Light)</h3>
+  <div class="palette-row">
+    <div class="swatch">
+      <div class="swatch-color" style="background:#f4f5f8"><span>#f4f5f8</span></div>
+      <div class="swatch-info"><div class="name">Page</div><div class="var">--bg-page</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#eaecf0"><span>#eaecf0</span></div>
+      <div class="swatch-info"><div class="name">Surface</div><div class="var">--bg-surface</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#ffffff"><span>#ffffff</span></div>
+      <div class="swatch-info"><div class="name">Card / Elevated</div><div class="var">--bg-card</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#f0f1f5"><span>#f0f1f5</span></div>
+      <div class="swatch-info"><div class="name">Hover / Active</div><div class="var">--bg-hover</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#dde0e8"><span>#dde0e8</span></div>
+      <div class="swatch-info"><div class="name">Border</div><div class="var">--border</div></div>
+    </div>
+  </div>
+
+  <h3>Texte</h3>
+  <div class="palette-row">
+    <div class="swatch">
+      <div class="swatch-color" style="background:#e2e6f0"><span>#e2e6f0</span></div>
+      <div class="swatch-info"><div class="name">Primary (dark)</div><div class="var">--text-primary</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#a0aabe"><span>#a0aabe</span></div>
+      <div class="swatch-info"><div class="name">Secondary</div><div class="var">--text-secondary</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#6b7690"><span>#6b7690</span></div>
+      <div class="swatch-info"><div class="name">Muted</div><div class="var">--text-muted</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#1a2030; border:1px solid #252d3f"><span>#1a2030</span></div>
+      <div class="swatch-info"><div class="name">Primary (light)</div><div class="var">--text-primary</div></div>
+    </div>
+  </div>
+
+  <h3>Statuts — La palette sémantique</h3>
+  <div class="palette-row">
+    <div class="swatch">
+      <div class="swatch-color" style="background:#00ce91"><span>#00ce91</span></div>
+      <div class="swatch-info"><div class="name">Up / Accent</div><div class="var">--color-up</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#ef4444"><span>#ef4444</span></div>
+      <div class="swatch-info"><div class="name">Down / Error</div><div class="var">--color-down</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#f59e0b"><span>#f59e0b</span></div>
+      <div class="swatch-info"><div class="name">Degraded / Warning</div><div class="var">--color-degraded</div></div>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#3b82f6"><span>#3b82f6</span></div>
+      <div class="swatch-info"><div class="name">Info / Link</div><div class="var">--color-info</div></div>
+    </div>
+  </div>
+
+  <h3>Règle d'usage accent</h3>
+  <ul class="rule-list">
+    <li><span class="rule-icon">◆</span> <div><code style="font-family:'JetBrains Mono';font-size:12px;background:#0a0e16;padding:2px 6px;border-radius:3px;color:#00ce91">--color-up (#00ce91)</code> est L'ACCENT PRINCIPAL. Il sert pour : liens actifs dans la nav, statut "up", boutons primaires, le logo. Jamais en fond plein sauf badges.</div></li>
+    <li><span class="rule-icon">◆</span> <div>En light mode, l'accent shift vers <code style="font-family:'JetBrains Mono';font-size:12px;background:#0a0e16;padding:2px 6px;border-radius:3px;color:#059669">#059669</code> (plus foncé) pour garantir le contraste WCAG AA sur fond blanc.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Les badges de statut utilisent la couleur sur fond semi-transparent : <code style="font-family:'JetBrains Mono';font-size:12px;background:#0a0e16;padding:2px 6px;border-radius:3px;color:#6cb6ff">rgba(color, 0.12)</code> en fond + la couleur pleine en texte.</div></li>
+  </ul>
+</section>
+
+<!-- ============================== TYPOGRAPHY ============================== -->
+<section>
+  <h2>03 — Typographie</h2>
+  <p class="subtitle">Trois familles, trois rôles. Pas de mélange, pas de négociation.</p>
+
+  <div class="type-specimen">
+    <div class="font-name">Jura — Display &amp; Branding</div>
+    <div class="sample-large" style="font-family:'Jura',sans-serif;font-weight:500;">Vigil Infrastructure</div>
+    <div class="sample-medium" style="font-family:'Jura',sans-serif;font-weight:400;">ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789</div>
+    <div class="sample-body" style="font-family:'Jura',sans-serif;">Jura a un caractère technique et géométrique qui évoque les instruments de mesure. Elle donne à Vigil son identité visuelle.</div>
+    <div class="usage">Usage : Logo wordmark, titres de page (h1), titres de sections (h2), chiffres dans les stat cards, navigation brand.</div>
+  </div>
+
+  <div class="type-specimen">
+    <div class="font-name">Inter — Interface &amp; Body</div>
+    <div class="sample-large" style="font-family:'Inter',sans-serif;font-weight:400;">Service monitoring</div>
+    <div class="sample-medium" style="font-family:'Inter',sans-serif;font-weight:500;">La lisibilité avant tout — même à 12px</div>
+    <div class="sample-body" style="font-family:'Inter',sans-serif;">Inter est neutre, lisible, conçue pour les écrans. C'est le cheval de bataille de l'interface : tableaux, formulaires, paragraphes, labels, boutons.</div>
+    <div class="usage">Usage : Tout le texte d'interface — labels de tableaux, boutons, formulaires, descriptions, paragraphes, navigation items.</div>
+  </div>
+
+  <div class="type-specimen">
+    <div class="font-name">JetBrains Mono — Code &amp; Data</div>
+    <div class="sample-large" style="font-family:'JetBrains Mono',monospace;font-weight:500;">192.168.1.1</div>
+    <div class="sample-medium" style="font-family:'JetBrains Mono',monospace;font-weight:400;">Status == 200 && ResponseTime &lt; 500</div>
+    <div class="sample-body" style="font-family:'JetBrains Mono',monospace;">Hostnames, IPs, conditions, configs JSON, valeurs de latence, codes de statut HTTP, noms de plugins.</div>
+    <div class="usage">Usage : Toute donnée technique — targets, IPs, hostnames, config JSON, conditions, valeurs numériques techniques, code.</div>
+  </div>
+
+  <h3>Échelle typographique</h3>
+  <table class="ds-table">
+    <thead><tr><th>Élément</th><th>Font</th><th>Size</th><th>Weight</th><th>Couleur</th></tr></thead>
+    <tbody>
+      <tr><td>Page title (h1)</td><td><code>Jura</code></td><td><code>28px</code></td><td><code>600</code></td><td><code>--text-primary</code></td></tr>
+      <tr><td>Section title (h2)</td><td><code>Jura</code></td><td><code>20px</code></td><td><code>600</code></td><td><code>--text-primary</code></td></tr>
+      <tr><td>Card title (h3)</td><td><code>Inter</code></td><td><code>15px</code></td><td><code>600</code></td><td><code>--text-primary</code></td></tr>
+      <tr><td>Stat number</td><td><code>Jura</code></td><td><code>36px</code></td><td><code>600</code></td><td><code>--text-primary</code></td></tr>
+      <tr><td>Stat label</td><td><code>Inter</code></td><td><code>11px</code></td><td><code>600</code></td><td><code>--text-muted</code></td></tr>
+      <tr><td>Body text</td><td><code>Inter</code></td><td><code>14px</code></td><td><code>400</code></td><td><code>--text-secondary</code></td></tr>
+      <tr><td>Table header</td><td><code>Inter</code></td><td><code>11px</code></td><td><code>600</code></td><td><code>--text-muted</code></td></tr>
+      <tr><td>Table cell</td><td><code>Inter</code></td><td><code>13px</code></td><td><code>400</code></td><td><code>--text-secondary</code></td></tr>
+      <tr><td>Nav item</td><td><code>Inter</code></td><td><code>13px</code></td><td><code>500</code></td><td><code>--text-secondary</code></td></tr>
+      <tr><td>Nav active</td><td><code>Inter</code></td><td><code>13px</code></td><td><code>600</code></td><td><code>--color-up</code></td></tr>
+      <tr><td>Technical data</td><td><code>JetBrains Mono</code></td><td><code>13px</code></td><td><code>400</code></td><td><code>--text-secondary</code></td></tr>
+      <tr><td>Badge / Tag</td><td><code>Inter</code></td><td><code>11px</code></td><td><code>600</code></td><td>status color</td></tr>
+      <tr><td>Button</td><td><code>Inter</code></td><td><code>13px</code></td><td><code>500</code></td><td>(context)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================== DARK / LIGHT ============================== -->
+<section>
+  <h2>04 — Dark &amp; Light</h2>
+  <p class="subtitle">Mêmes composants, mêmes proportions. Seules les variables changent.</p>
+
+  <div class="theme-compare">
+    <div class="theme-side dark">
+      <div class="theme-label">Dark Mode (défaut)</div>
+      <div class="mini-nav">
+        <span class="active">Dashboard</span>
+        <span>Hosts</span>
+        <span>Services</span>
+        <span>Active Checks</span>
+      </div>
+      <div class="mini-card">
+        <div class="mini-stat">11</div>
+        <div class="mini-label">Hosts</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <span class="mini-badge badge-up">● up</span>
+        <span class="mini-badge badge-down">● down</span>
+        <span class="mini-badge badge-degraded">● degraded</span>
+      </div>
+    </div>
+    <div class="theme-side light">
+      <div class="theme-label">Light Mode</div>
+      <div class="mini-nav">
+        <span class="active">Dashboard</span>
+        <span>Hosts</span>
+        <span>Services</span>
+        <span>Active Checks</span>
+      </div>
+      <div class="mini-card">
+        <div class="mini-stat">11</div>
+        <div class="mini-label">Hosts</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px;">
+        <span class="mini-badge badge-up">● up</span>
+        <span class="mini-badge badge-down">● down</span>
+        <span class="mini-badge badge-degraded">● degraded</span>
+      </div>
+    </div>
+  </div>
+
+  <ul class="rule-list">
+    <li><span class="rule-icon">◆</span> <div>Le toggle dark/light est dans la nav (icône ☀/☾). La préférence est stockée en <code>localStorage</code> et respecte <code>prefers-color-scheme</code> au premier chargement.</div></li>
+    <li><span class="rule-icon">◆</span> <div>En light mode, les cards ont une ombre subtile (<code>box-shadow: 0 1px 3px rgba(0,0,0,0.04)</code>) au lieu de la bordure seule du dark mode.</div></li>
+    <li><span class="rule-icon">◆</span> <div>L'accent teal passe de <code>#00ce91</code> (dark) à <code>#059669</code> (light) pour garantir un contraste WCAG AA sur fond blanc.</div></li>
+  </ul>
+</section>
+
+<!-- ============================== COMPONENTS ============================== -->
+<section>
+  <h2>05 — Composants</h2>
+  <p class="subtitle">Chaque composant suit les mêmes règles : border-radius 8px, padding cohérent, transitions 150ms.</p>
+
+  <h3>Spacing Scale</h3>
+  <table class="ds-table">
+    <thead><tr><th>Token</th><th>Value</th><th>Usage</th></tr></thead>
+    <tbody>
+      <tr><td><code>--sp-xs</code></td><td><code>4px</code></td><td>Gaps entre badges, icon padding</td></tr>
+      <tr><td><code>--sp-sm</code></td><td><code>8px</code></td><td>Gaps internes, padding serré</td></tr>
+      <tr><td><code>--sp-md</code></td><td><code>16px</code></td><td>Padding de card, gap entre colonnes</td></tr>
+      <tr><td><code>--sp-lg</code></td><td><code>24px</code></td><td>Padding de sections, gap entre cards</td></tr>
+      <tr><td><code>--sp-xl</code></td><td><code>32px</code></td><td>Marges entre sections</td></tr>
+      <tr><td><code>--sp-2xl</code></td><td><code>48px</code></td><td>Padding de page, séparation majeure</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Radius &amp; Borders</h3>
+  <table class="ds-table">
+    <thead><tr><th>Token</th><th>Value</th><th>Usage</th></tr></thead>
+    <tbody>
+      <tr><td><code>--radius-sm</code></td><td><code>4px</code></td><td>Badges, tags, petits inputs</td></tr>
+      <tr><td><code>--radius-md</code></td><td><code>8px</code></td><td>Cards, boutons, inputs, tableaux</td></tr>
+      <tr><td><code>--radius-lg</code></td><td><code>12px</code></td><td>Modales, sections principales</td></tr>
+      <tr><td><code>--border-width</code></td><td><code>1px</code></td><td>Bordures standard</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Stat Card</h3>
+  <ul class="rule-list">
+    <li><span class="rule-icon">◆</span> <div>Fond : <code>--bg-card</code> avec bordure <code>--border</code>. Pas de left-border colorée (l'actuel est incohérent).</div></li>
+    <li><span class="rule-icon">◆</span> <div>Icône en haut au centre ou à gauche, en <code>--text-muted</code>. Le chiffre en <code>Jura 36px 600</code>. Le label en <code>Inter 11px 600 uppercase letter-spacing:1px --text-muted</code>.</div></li>
+    <li><span class="rule-icon">◆</span> <div>La couleur du chiffre suit le contexte : Gaps > 0 → <code>--color-down</code>, sinon <code>--text-primary</code>.</div></li>
+  </ul>
+
+  <h3>Tableaux</h3>
+  <ul class="rule-list">
+    <li><span class="rule-icon">◆</span> <div>Headers : <code>Inter 11px 600 uppercase letter-spacing:1px --text-muted</code>. Bordure bottom seulement.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Rows : padding <code>12px 16px</code>, bordure bottom <code>--border</code>. Hover → <code>--bg-hover</code> avec transition 150ms.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Les données techniques (hostnames, IPs, targets) en <code>JetBrains Mono 13px</code>.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Pas de zebra striping. Le hover suffit pour le repérage de ligne.</div></li>
+  </ul>
+
+  <h3>Navigation</h3>
+  <ul class="rule-list">
+    <li><span class="rule-icon">◆</span> <div>Barre horizontale fixe en haut. Fond : <code>--bg-surface</code> avec <code>border-bottom: 1px solid --border</code>.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Logo "Vigil" en <code>Jura 18px 600 --color-up</code> à gauche.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Items : <code>Inter 13px 500 --text-secondary</code>. Active : <code>--color-up</code> + indicateur bottom-border 2px ou background pill.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Hover : transition couleur vers <code>--text-primary</code> en 150ms.</div></li>
+    <li><span class="rule-icon">◆</span> <div>À droite : toggle dark/light (☀/☾) + user indicator.</div></li>
+  </ul>
+
+  <h3>Boutons</h3>
+  <ul class="rule-list">
+    <li><span class="rule-icon">◆</span> <div><strong>Primary :</strong> fond <code>--color-up</code>, texte <code>#0d111b</code> (dark sur accent). Hover : luminosité +10%. <code>border-radius: --radius-md</code>.</div></li>
+    <li><span class="rule-icon">◆</span> <div><strong>Secondary :</strong> fond transparent, bordure <code>--border</code>, texte <code>--text-secondary</code>. Hover : <code>--bg-hover</code>.</div></li>
+    <li><span class="rule-icon">◆</span> <div><strong>Danger :</strong> fond transparent, bordure <code>--color-down</code> à 30%, texte <code>--color-down</code>. Hover : fond <code>rgba(239,68,68,0.1)</code>.</div></li>
+    <li><span class="rule-icon">◆</span> <div><strong>Ghost :</strong> pas de bordure, pas de fond. Texte <code>--text-muted</code>. Hover : <code>--text-secondary</code>.</div></li>
+  </ul>
+
+  <h3>Badges de statut</h3>
+  <ul class="rule-list">
+    <li><span class="rule-icon">◆</span> <div>Petits, compacts : <code>padding: 2px 8px</code>, <code>border-radius: --radius-sm</code>, <code>Inter 11px 600</code>.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Up : fond <code>rgba(0,206,145,0.12)</code> + texte <code>#00ce91</code>. Inclure un dot <code>●</code> avant le texte.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Down : fond <code>rgba(239,68,68,0.12)</code> + texte <code>#ef4444</code>.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Degraded : fond <code>rgba(245,158,11,0.12)</code> + texte <code>#f59e0b</code>.</div></li>
+  </ul>
+
+  <h3>Formulaires</h3>
+  <ul class="rule-list">
+    <li><span class="rule-icon">◆</span> <div>Inputs : fond <code>--bg-page</code>, bordure <code>--border</code>, <code>border-radius: --radius-md</code>. Focus : bordure <code>--color-up</code> + <code>box-shadow: 0 0 0 3px rgba(0,206,145,0.15)</code>.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Labels : <code>Inter 12px 500 --text-secondary</code>. Au-dessus de l'input, pas inline.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Select : même style que input. Flèche custom en SVG <code>--text-muted</code>.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Textarea : même style. Pour les champs JSON/conditions, utiliser <code>JetBrains Mono 13px</code> en font.</div></li>
+  </ul>
+</section>
+
+<!-- ============================== ICONOGRAPHY ============================== -->
+<section>
+  <h2>06 — Iconographie</h2>
+  <p class="subtitle">Pas de bibliothèque d'icônes lourde. SVG inline ou emoji unicode pour rester léger.</p>
+
+  <ul class="rule-list">
+    <li><span class="rule-icon">◆</span> <div>Privilégier les caractères unicode pour les indicateurs : <code>●</code> (statut), <code>▲</code> <code>▼</code> (tri), <code>◆</code> (bullet), <code>⚡</code> (trigger).</div></li>
+    <li><span class="rule-icon">◆</span> <div>Pour les icônes de plugin : SVG inline simples. HTTP = globe, TCP = connecteur, Ping = signal, DNS = serveur, TLS = cadenas.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Taille standard : 16px pour les tableaux, 20px pour les headers, 24px pour les stat cards.</div></li>
+    <li><span class="rule-icon">◆</span> <div>Couleur par défaut : <code>--text-muted</code>. Active/hover : <code>--text-secondary</code>.</div></li>
+  </ul>
+</section>
+
+<!-- ============================== LAYOUT ============================== -->
+<section>
+  <h2>07 — Layout</h2>
+  <p class="subtitle">Structure de page et grille.</p>
+
+  <ul class="rule-list">
+    <li><span class="rule-icon">◆</span> <div><strong>Nav :</strong> Barre horizontale fixe, hauteur 56px, <code>z-index: 100</code>, <code>backdrop-filter: blur(8px)</code> avec fond semi-transparent.</div></li>
+    <li><span class="rule-icon">◆</span> <div><strong>Content :</strong> <code>max-width: 1280px</code>, centré, <code>padding: 32px</code>. <code>padding-top: 88px</code> (56px nav + 32px espace).</div></li>
+    <li><span class="rule-icon">◆</span> <div><strong>Stat cards :</strong> Grid de 4 colonnes sur desktop, 2 sur tablette, 1 sur mobile. <code>gap: 16px</code>.</div></li>
+    <li><span class="rule-icon">◆</span> <div><strong>Sections :</strong> Espacées de <code>32px</code> entre elles. Titre + contenu sans séparateur visuel (le spacing suffit).</div></li>
+  </ul>
+</section>
+
+<!-- ============================== TRANSITIONS ============================== -->
+<section>
+  <h2>08 — Transitions &amp; Animations</h2>
+  <p class="subtitle">Sobres et rapides. Pas de bouncing, pas de slide-in spectaculaire. Juste du polish.</p>
+
+  <table class="ds-table">
+    <thead><tr><th>Contexte</th><th>Propriété</th><th>Duration</th><th>Easing</th></tr></thead>
+    <tbody>
+      <tr><td>Hover (couleur, fond)</td><td><code>color, background</code></td><td><code>150ms</code></td><td><code>ease</code></td></tr>
+      <tr><td>Focus ring</td><td><code>box-shadow, border</code></td><td><code>150ms</code></td><td><code>ease</code></td></tr>
+      <tr><td>Theme toggle</td><td><code>all CSS variables</code></td><td><code>200ms</code></td><td><code>ease</code></td></tr>
+      <tr><td>Badge pulse (new alert)</td><td><code>opacity</code></td><td><code>2s</code></td><td><code>ease-in-out</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================== DO / DON'T ============================== -->
+<section>
+  <h2>09 — Règles</h2>
+  <p class="subtitle">Ce qu'on fait et ce qu'on ne fait jamais.</p>
+
+  <ul class="rule-list">
+    <li><span class="rule-icon" style="color:#00ce91">✓</span> <div>Utiliser les CSS variables partout — jamais de couleur en dur dans les composants.</div></li>
+    <li><span class="rule-icon" style="color:#00ce91">✓</span> <div>Les hostnames et données techniques toujours en <code>JetBrains Mono</code>.</div></li>
+    <li><span class="rule-icon" style="color:#00ce91">✓</span> <div>Les chiffres importants (stats) toujours en <code>Jura</code>.</div></li>
+    <li><span class="rule-icon" style="color:#00ce91">✓</span> <div>Le teal accent réservé aux éléments interactifs et aux indicateurs positifs.</div></li>
+    <li><span class="rule-icon" style="color:#00ce91">✓</span> <div>Tester chaque composant en dark ET light avant de valider.</div></li>
+    <li><span class="rule-icon" style="color:#ef4444">✗</span> <div>Jamais de bordure colorée à gauche des cards (l'actuel est à supprimer).</div></li>
+    <li><span class="rule-icon" style="color:#ef4444">✗</span> <div>Jamais de couleur de fond pleine pour les statuts (utiliser le pattern semi-transparent).</div></li>
+    <li><span class="rule-icon" style="color:#ef4444">✗</span> <div>Jamais d'ombres portées en dark mode (seulement en light mode, et subtiles).</div></li>
+    <li><span class="rule-icon" style="color:#ef4444">✗</span> <div>Jamais de texte blanc pur <code>#ffffff</code> — utiliser <code>--text-primary</code> qui est un blanc cassé.</div></li>
+    <li><span class="rule-icon" style="color:#ef4444">✗</span> <div>Jamais de Pico CSS classes — le CSS Vigil remplace intégralement Pico.</div></li>
+  </ul>
+</section>
+
+</div>
+</body>
+</html>
