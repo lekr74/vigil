@@ -7,13 +7,13 @@
     <script src="/static/theme.js?v={{.Version}}"></script>
     <title>Vigil — {{.Title}}</title>
     <link rel="icon" type="image/png" href="/static/vigil-icon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css?v={{.Version}}">
     {{if .CSRFToken}}<meta name="csrf-token" content="{{.CSRFToken}}">{{end}}
 </head>
 <body>
     <nav>
-        <a href="/" class="nav-brand">Vigil</a>
+        <a href="/" class="nav-brand" aria-label="Vigil">{{brand "vigil-lockup"}}</a>
         <button class="nav-hamburger" data-action="toggle-nav" aria-label="Toggle menu">{{icon "vi-menu"}}</button>
         <div class="nav-links" id="nav-links">
             {{if .IsAdmin}}
@@ -31,10 +31,34 @@
             {{end}}
         </div>
         <div class="nav-right">
-            <button class="theme-toggle" data-action="toggle-theme" aria-label="Toggle theme">
-                <span class="theme-icon" id="theme-icon-light">{{icon "vi-sun"}}</span>
-                <span class="theme-icon" id="theme-icon-dark" style="display:none">{{icon "vi-moon"}}</span>
-            </button>
+            <div class="palette-picker" id="palette-picker">
+                <button class="palette-toggle" data-action="toggle-palette" aria-label="Choose palette" aria-haspopup="menu" aria-expanded="false">
+                    {{icon "vi-palette"}}
+                    <span class="palette-current" id="palette-current">cobalt</span>
+                </button>
+                <div class="palette-menu" role="menu">
+                    <button class="palette-option" data-palette="cobalt" role="menuitem" style="--swatch-bg:#0f1424;--swatch-accent:#6ad6ff">
+                        <span class="palette-swatch"></span>
+                        <span class="palette-option-label">Cobalt</span>
+                        <span class="palette-option-meta">cyan</span>
+                    </button>
+                    <button class="palette-option" data-palette="console" role="menuitem" style="--swatch-bg:#0c1014;--swatch-accent:#45ff9c">
+                        <span class="palette-swatch"></span>
+                        <span class="palette-option-label">Console</span>
+                        <span class="palette-option-meta">phosphor</span>
+                    </button>
+                    <button class="palette-option" data-palette="halogene" role="menuitem" style="--swatch-bg:#14130d;--swatch-accent:#ffa845">
+                        <span class="palette-swatch"></span>
+                        <span class="palette-option-label">Halogène</span>
+                        <span class="palette-option-meta">amber</span>
+                    </button>
+                    <button class="palette-option" data-palette="vellum" role="menuitem" style="--swatch-bg:#fbf7ee;--swatch-accent:#b85c3a">
+                        <span class="palette-swatch"></span>
+                        <span class="palette-option-label">Vellum</span>
+                        <span class="palette-option-meta">cream</span>
+                    </button>
+                </div>
+            </div>
             <span class="nav-user"><span class="status-dot"></span> {{.Username}} <a href="/auth/logout" title="Logout">{{icon "vi-logout"}}</a></span>
         </div>
     </nav>

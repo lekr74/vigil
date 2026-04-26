@@ -1,12 +1,13 @@
 /* ============================================================
-   VIGIL — Design System CSS v1.0
+   VIGIL — Design System CSS v2.0 (Redesign)
    ============================================================
-   Replaces Pico CSS entirely.
-   Google Fonts loaded in HTML:
-   <link href="https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+   4 themes: console (vert phosphore), cobalt (bleu cyan, default),
+             halogene (ambre chaud), vellum (crème éditorial doux).
+   Google Fonts loaded in layout.html:
+   Inter, Jura, JetBrains Mono, Cormorant Garamond.
    ============================================================ */
 
-/* ======================== CSS VARIABLES ======================== */
+/* ======================== SHARED TOKENS ======================== */
 
 :root {
   /* --- Spacing --- */
@@ -21,6 +22,9 @@
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 10px;
 
   /* --- Transitions --- */
   --transition-fast: 150ms ease;
@@ -34,76 +38,212 @@
   /* --- Layout --- */
   --nav-height: 56px;
   --content-max-width: 1280px;
-
-  /* --- Semantic colors (shared) --- */
-  --color-up: #00ce91;
-  --color-up-bg: rgba(0, 206, 145, 0.12);
-  --color-down: #ef4444;
-  --color-down-bg: rgba(239, 68, 68, 0.12);
-  --color-degraded: #f59e0b;
-  --color-degraded-bg: rgba(245, 158, 11, 0.12);
-  --color-info: #3b82f6;
-  --color-info-bg: rgba(59, 130, 246, 0.12);
 }
 
-/* ======================== DARK THEME (default) ======================== */
+/* ======================== THEME: COBALT (default — bleu cyan, électrique) ======================== */
 
 :root,
-[data-theme="dark"] {
-  --bg-page: #0d111b;
-  --bg-surface: #131825;
-  --bg-card: #1a2030;
-  --bg-hover: #212838;
-  --bg-input: #0d111b;
+[data-theme="cobalt"] {
+  /* New design tokens */
+  --bg: #0a0e1a;
+  --bg-1: #0f1424;
+  --bg-2: #141a2e;
+  --bg-3: #1a2138;
+  --bg-hover: #1f2742;
+  --border: #20294a;
+  --border-strong: #2c386b;
+  --text: #e6ecff;
+  --text-2: #8a93b8;
+  --text-3: #5a6388;
+  --accent: #6ad6ff;
+  --accent-2: #3aa8e8;
+  --accent-bg: rgba(106, 214, 255, 0.10);
+  --accent-text: #0a0e1a;
+  --up: #4ade80;
+  --up-bg: rgba(74, 222, 128, 0.12);
+  --down: #ff5d7a;
+  --down-bg: rgba(255, 93, 122, 0.12);
+  --degraded: #fbbf24;
+  --degraded-bg: rgba(251, 191, 36, 0.12);
+  --info: #6ad6ff;
+  --info-bg: rgba(106, 214, 255, 0.12);
+  --grid-line: rgba(106, 214, 255, 0.04);
+  --scan-line: rgba(106, 214, 255, 0.02);
 
-  --border: #252d3f;
-  --border-focus: #00ce91;
-
-  --text-primary: #e2e6f0;
-  --text-secondary: #a0aabe;
-  --text-muted: #6b7690;
-
-  --accent: #00ce91;
-  --accent-hover: #14e8a5;
-  --accent-text: #0d111b;
-
+  /* Legacy aliases (so existing components keep working) */
+  --bg-page: var(--bg);
+  --bg-surface: var(--bg-1);
+  --bg-card: var(--bg-1);
+  --bg-input: var(--bg);
+  --border-focus: var(--accent);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-3);
+  --accent-hover: var(--accent-2);
+  --color-up: var(--up);
+  --color-up-bg: var(--up-bg);
+  --color-down: var(--down);
+  --color-down-bg: var(--down-bg);
+  --color-degraded: var(--degraded);
+  --color-degraded-bg: var(--degraded-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
   --shadow-card: none;
   --shadow-nav: none;
 
   color-scheme: dark;
 }
 
-/* ======================== LIGHT THEME ======================== */
+/* ======================== THEME: CONSOLE (vert phosphore, NOC) ======================== */
 
-[data-theme="light"] {
-  --bg-page: #f4f5f8;
-  --bg-surface: #eaecf0;
-  --bg-card: #ffffff;
-  --bg-hover: #f0f1f5;
-  --bg-input: #ffffff;
+[data-theme="console"] {
+  --bg: #07090d;
+  --bg-1: #0c1014;
+  --bg-2: #11161d;
+  --bg-3: #161c25;
+  --bg-hover: #1a212c;
+  --border: #1c2531;
+  --border-strong: #283447;
+  --text: #d8e6db;
+  --text-2: #8a9c92;
+  --text-3: #5d6c63;
+  --accent: #45ff9c;
+  --accent-2: #29d97e;
+  --accent-bg: rgba(69, 255, 156, 0.10);
+  --accent-text: #07090d;
+  --up: #45ff9c;
+  --up-bg: rgba(69, 255, 156, 0.10);
+  --down: #ff5468;
+  --down-bg: rgba(255, 84, 104, 0.12);
+  --degraded: #ffc245;
+  --degraded-bg: rgba(255, 194, 69, 0.12);
+  --info: #6ec6ff;
+  --info-bg: rgba(110, 198, 255, 0.12);
+  --grid-line: rgba(69, 255, 156, 0.04);
+  --scan-line: rgba(69, 255, 156, 0.025);
 
-  --border: #dde0e8;
-  --border-focus: #059669;
+  --bg-page: var(--bg);
+  --bg-surface: var(--bg-1);
+  --bg-card: var(--bg-1);
+  --bg-input: var(--bg);
+  --border-focus: var(--accent);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-3);
+  --accent-hover: var(--accent-2);
+  --color-up: var(--up);
+  --color-up-bg: var(--up-bg);
+  --color-down: var(--down);
+  --color-down-bg: var(--down-bg);
+  --color-degraded: var(--degraded);
+  --color-degraded-bg: var(--degraded-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --shadow-card: none;
+  --shadow-nav: none;
 
-  --text-primary: #1a2030;
-  --text-secondary: #4b5568;
-  --text-muted: #8b92a0;
+  color-scheme: dark;
+}
 
-  --accent: #059669;
-  --accent-hover: #047857;
-  --accent-text: #ffffff;
+/* ======================== THEME: HALOGENE (ambre chaud, control room) ======================== */
 
-  --color-up: #059669;
-  --color-up-bg: rgba(5, 150, 105, 0.1);
-  --color-down: #dc2626;
-  --color-down-bg: rgba(220, 38, 38, 0.1);
-  --color-degraded: #d97706;
-  --color-degraded-bg: rgba(217, 119, 6, 0.1);
-  --color-info: #2563eb;
-  --color-info-bg: rgba(37, 99, 235, 0.1);
+[data-theme="halogene"] {
+  --bg: #0d0c08;
+  --bg-1: #14130d;
+  --bg-2: #1c1a12;
+  --bg-3: #25221a;
+  --bg-hover: #2c2920;
+  --border: #2a2618;
+  --border-strong: #3a3422;
+  --text: #ece6d4;
+  --text-2: #a39a83;
+  --text-3: #6e6655;
+  --accent: #ffa845;
+  --accent-2: #f08a1f;
+  --accent-bg: rgba(255, 168, 69, 0.10);
+  --accent-text: #0d0c08;
+  --up: #aee06b;
+  --up-bg: rgba(174, 224, 107, 0.12);
+  --down: #ff6b5e;
+  --down-bg: rgba(255, 107, 94, 0.12);
+  --degraded: #ffd24a;
+  --degraded-bg: rgba(255, 210, 74, 0.12);
+  --info: #f0c98a;
+  --info-bg: rgba(240, 201, 138, 0.12);
+  --grid-line: rgba(255, 168, 69, 0.035);
+  --scan-line: rgba(255, 168, 69, 0.02);
 
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
-  --shadow-nav: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --bg-page: var(--bg);
+  --bg-surface: var(--bg-1);
+  --bg-card: var(--bg-1);
+  --bg-input: var(--bg);
+  --border-focus: var(--accent);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-3);
+  --accent-hover: var(--accent-2);
+  --color-up: var(--up);
+  --color-up-bg: var(--up-bg);
+  --color-down: var(--down);
+  --color-down-bg: var(--down-bg);
+  --color-degraded: var(--degraded);
+  --color-degraded-bg: var(--degraded-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --shadow-card: none;
+  --shadow-nav: none;
+
+  color-scheme: dark;
+}
+
+/* ======================== THEME: VELLUM (crème éditorial, doux) ======================== */
+
+[data-theme="vellum"] {
+  --bg: #f4efe6;
+  --bg-1: #fbf7ee;
+  --bg-2: #ede5d4;
+  --bg-3: #e2d8c2;
+  --bg-hover: #ede5d4;
+  --border: #ddd2bb;
+  --border-strong: #c8baa0;
+  --text: #2c2820;
+  --text-2: #6b6452;
+  --text-3: #98907b;
+  --accent: #b85c3a;
+  --accent-2: #9c4a2c;
+  --accent-bg: rgba(184, 92, 58, 0.10);
+  --accent-text: #fbf7ee;
+  --up: #5b8a52;
+  --up-bg: rgba(91, 138, 82, 0.12);
+  --down: #c0463e;
+  --down-bg: rgba(192, 70, 62, 0.12);
+  --degraded: #c8862a;
+  --degraded-bg: rgba(200, 134, 42, 0.14);
+  --info: #5a7a9a;
+  --info-bg: rgba(90, 122, 154, 0.12);
+  --grid-line: transparent;
+  --scan-line: transparent;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+
+  --bg-page: var(--bg);
+  --bg-surface: var(--bg-1);
+  --bg-card: var(--bg-1);
+  --bg-input: var(--bg-1);
+  --border-focus: var(--accent);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-2);
+  --text-muted: var(--text-3);
+  --accent-hover: var(--accent-2);
+  --color-up: var(--up);
+  --color-up-bg: var(--up-bg);
+  --color-down: var(--down);
+  --color-down-bg: var(--down-bg);
+  --color-degraded: var(--degraded);
+  --color-degraded-bg: var(--degraded-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+  --shadow-card: 0 1px 0 rgba(255,255,255,0.6) inset, 0 1px 3px rgba(0,0,0,0.04);
+  --shadow-nav: 0 1px 3px rgba(0,0,0,0.06);
 
   color-scheme: light;
 }
@@ -256,17 +396,23 @@ nav {
 }
 
 .nav-brand {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
   color: var(--accent);
-  letter-spacing: 3px;
-  text-transform: uppercase;
   margin-right: var(--sp-md);
   text-decoration: none;
+  height: var(--nav-height);
+  padding: 8px 0;
+  flex-shrink: 0;
+}
+.nav-brand svg {
+  height: 32px;
+  width: auto;
+  display: block;
 }
 .nav-brand:hover {
   color: var(--accent);
+  opacity: 0.85;
 }
 
 /* Hamburger menu button — hidden on desktop */
@@ -749,13 +895,7 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--border-focus);
-  box-shadow: 0 0 0 3px rgba(0, 206, 145, 0.15);
-}
-
-[data-theme="light"] input:focus,
-[data-theme="light"] select:focus,
-[data-theme="light"] textarea:focus {
-  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.12);
+  box-shadow: 0 0 0 3px var(--accent-bg);
 }
 
 textarea {
@@ -1833,4 +1973,140 @@ button.loading::after {
 .grafana-detail-row .grafana-panel-wide iframe {
   height: 250px;
   border-radius: var(--radius-md);
+}
+
+/* ============================================================
+   PALETTE PICKER (topbar — replaces sun/moon toggle)
+   ============================================================ */
+
+.palette-picker {
+  position: relative;
+  display: inline-flex;
+}
+
+.palette-toggle {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 12px;
+  transition: color var(--transition-fast), border-color var(--transition-fast), background-color var(--transition-fast);
+  line-height: 1;
+}
+.palette-toggle:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong, var(--text-muted));
+  background: var(--bg-hover);
+}
+.palette-toggle .vi {
+  width: 18px;
+  height: 18px;
+}
+.palette-toggle .palette-current {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.palette-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 180px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  padding: 4px;
+  z-index: 200;
+  display: none;
+  flex-direction: column;
+  gap: 1px;
+}
+[data-theme="vellum"] .palette-menu {
+  box-shadow: 0 8px 24px rgba(44, 40, 32, 0.10);
+}
+.palette-picker.open .palette-menu {
+  display: flex;
+}
+
+.palette-option {
+  background: none;
+  border: none;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+.palette-option:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.palette-option.active {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+.palette-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  background: linear-gradient(135deg, var(--swatch-bg, #000) 50%, var(--swatch-accent, #fff) 50%);
+}
+.palette-option-label {
+  flex: 1;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.palette-option-meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* ============================================================
+   VELLUM THEME — typographic refinements
+   (soft case, serif display, no scanlines on shell — kept minimal
+    for Phase 1; full overrides come with the new shell in Phase 2)
+   ============================================================ */
+
+[data-theme="vellum"] body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+[data-theme="vellum"] h1,
+[data-theme="vellum"] h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.005em;
+  font-weight: 600;
+}
+[data-theme="vellum"] .nav-brand {
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+[data-theme="vellum"] .pill,
+[data-theme="vellum"] .badge,
+[data-theme="vellum"] .tag {
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: 'Inter', sans-serif;
+  font-weight: 500;
 }

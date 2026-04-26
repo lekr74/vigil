@@ -69,6 +69,7 @@ var iconSVGs = map[string]string{
 	"vi-menu":            `<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>`,
 	"vi-close":           `<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>`,
 	"vi-chevron-down":    `<polyline points="6 9 12 15 18 9"/>`,
+	"vi-palette":         `<circle cx="12" cy="12" r="9"/><circle cx="8" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="7" r="1.2" fill="currentColor" stroke="none"/><circle cx="16" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="17" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><path d="M12 21a3 3 0 0 1-3-3c0-2 3-2 3-4s-1.5-3-1-3"/>`,
 }
 
 var funcMap = template.FuncMap{
@@ -99,6 +100,15 @@ var funcMap = template.FuncMap{
 			return template.HTML(`<!-- unknown icon: ` + name + ` -->`)
 		}
 		return template.HTML(`<svg class="vi ` + name + `" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">` + inner + `</svg>`)
+	},
+	"brand": func(name string) template.HTML {
+		// Inline a brand SVG asset from static/ so currentColor inherits the surrounding text color.
+		path := "static/" + name + ".svg"
+		raw, err := staticFS.ReadFile(path)
+		if err != nil {
+			return template.HTML(`<!-- unknown brand asset: ` + name + ` -->`)
+		}
+		return template.HTML(raw)
 	},
 	"pct": func(num, denom int) float64 {
 		if denom == 0 {
@@ -204,7 +214,7 @@ func init() {
 
 	// Standalone pages (no layout)
 	tmplMap["login.html"] = template.Must(
-		template.New("").ParseFS(templatesFS, "templates/login.html"),
+		template.New("").Funcs(funcMap).ParseFS(templatesFS, "templates/login.html"),
 	)
 }
 

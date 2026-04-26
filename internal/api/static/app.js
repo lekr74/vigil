@@ -1294,8 +1294,9 @@ document.addEventListener('click', (e) => {
     if (isExpanded) {
         const iframe = detailRow.querySelector('iframe[data-grafana-src]');
         if (iframe && !iframe.src) {
-            const theme = document.documentElement.getAttribute('data-theme') || 'dark';
-            iframe.src = iframe.dataset.grafanaSrc + '&theme=' + theme;
+            const palette = document.documentElement.getAttribute('data-theme') || 'cobalt';
+            const grafanaTheme = palette === 'vellum' ? 'light' : 'dark';
+            iframe.src = iframe.dataset.grafanaSrc + '&theme=' + grafanaTheme;
         }
     }
 });
@@ -1314,7 +1315,7 @@ document.addEventListener('click', (e) => {
 
     switch (action) {
         case 'toggle-nav': toggleNav(); break;
-        case 'toggle-theme': toggleTheme(); break;
+        case 'toggle-palette': togglePaletteMenu(); break;
         case 'toggle-filter': toggleFilter(); break;
 
         case 'open-dialog': openDialog(el.dataset.dialog); break;

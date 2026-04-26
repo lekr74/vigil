@@ -4,10 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <script>document.documentElement.setAttribute('data-theme',localStorage.getItem('vigil-theme')||(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'))</script>
+    <script>(function(){var V=['cobalt','console','halogene','vellum'],s=localStorage.getItem('vigil-theme');if(s==='dark')s='cobalt';else if(s==='light')s='vellum';if(V.indexOf(s)===-1)s=matchMedia('(prefers-color-scheme:light)').matches?'vellum':'cobalt';document.documentElement.setAttribute('data-theme',s);})();</script>
     <title>Vigil — Login</title>
     <link rel="icon" type="image/png" href="/static/vigil-icon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
     <style>
         body {
@@ -31,13 +31,16 @@
         }
 
         .login-logo {
-            font-family: var(--font-display);
-            font-size: 32px;
-            font-weight: 600;
-            letter-spacing: 3px;
-            text-transform: uppercase;
+            display: flex;
+            justify-content: center;
+            align-items: center;
             color: var(--accent);
             margin-bottom: var(--sp-xs);
+        }
+        .login-logo svg {
+            width: 200px;
+            height: auto;
+            display: block;
         }
 
         .login-subtitle {
@@ -98,7 +101,7 @@
 </head>
 <body>
     <div class="login-card card">
-        <div class="login-logo">Vigil</div>
+        <div class="login-logo">{{brand "vigil-lockup"}}</div>
         <p class="login-subtitle">Infrastructure Service Tracker</p>
 
         <a href="/auth/start?provider=authentik" class="btn-oidc">
