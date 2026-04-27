@@ -4,112 +4,166 @@
 {{with .Data}}
 {{$hostMap := .HostMap}}
 {{$sentinelMap := .SentinelMap}}
-<div class="page-header">
-    <h1>Active Check #{{.Check.ID}}</h1>
-    <div class="header-actions">
-        <button class="btn btn-secondary" data-action="open-dialog" data-dialog="edit-ac-dialog">Edit</button>
-        <button class="btn-icon-sm btn-icon-ok" title="Trigger now" data-action="trigger-active-check" data-id="{{.Check.ID}}">{{icon "vi-trigger"}}</button>
-        <button class="btn-icon-sm btn-icon-danger" title="Delete" data-action="confirm-delete-active-check" data-id="{{.Check.ID}}">{{icon "vi-delete"}}</button>
-    </div>
-</div>
 
-<div class="detail-grid">
-    <div class="detail-card">
-        <h3>Configuration</h3>
-        <dl>
-            <dt>Host</dt><dd>{{index $hostMap .Check.HostID}}</dd>
-            <dt>Plugin</dt><dd><span class="badge badge-neutral">{{.Check.PluginType}}</span></dd>
-            <dt>Target</dt><dd class="mono">{{.Check.Target}}</dd>
-            <dt>Interval</dt><dd>{{.Check.CheckInterval}}s</dd>
-            <dt>Timeout</dt><dd>{{.Check.Timeout}}s</dd>
-            <dt>Conditions</dt><dd>{{if .Check.Conditions}}<code>{{.Check.Conditions}}</code>{{else}}<em>none</em>{{end}}</dd>
-            <dt>Enabled</dt><dd>{{if .Check.Enabled}}<span class="badge badge-up">{{icon "vi-status-up"}} On</span>{{else}}<span class="badge badge-neutral">Off</span>{{end}}</dd>
-            <dt>Channels</dt>
-            <dd>
+<nav class="breadcrumb">
+    <a href="/active-checks">Active checks</a>
+    <span class="bc-sep">/</span>
+    <span class="mono">#{{.Check.ID}}</span>
+</nav>
+
+<section class="host-hero">
+    <div class="host-hero-l">
+        <div class="host-hero-icon">
+            {{with .LastResult}}
+                {{if eq .Status "up"}}<span class="dot dot-up"></span>
+                {{else if eq .Status "down"}}<span class="dot dot-down"></span>
+                {{else if eq .Status "degraded"}}<span class="dot dot-degraded"></span>
+                {{else}}<span class="dot dot-neutral"></span>{{end}}
+            {{else}}<span class="dot dot-neutral"></span>{{end}}
+        </div>
+        <div class="host-hero-info">
+            <div class="host-hero-name mono">{{.Check.Target}}</div>
+            <div class="host-hero-display">
+                <a href="/hosts/{{.Check.HostID}}" class="cell-link">{{index $hostMap .Check.HostID}}</a> ·
+                <span class="plugin-tag">{{.Check.PluginType}}</span>
+            </div>
+            <div class="host-hero-tags">
+                {{if .Check.Enabled}}<span class="pill pill-up">enabled</span>{{else}}<span class="pill pill-neutral">disabled</span>{{end}}
+                <span class="tag mono">interval {{.Check.CheckInterval}}s</span>
+                <span class="tag mono">timeout {{.Check.Timeout}}s</span>
+            </div>
+        </div>
+    </div>
+    <div class="host-hero-r">
+        <div class="host-stat">
+            <div class="host-stat-l">Status</div>
+            <div class="host-stat-v">
+                {{with .LastResult}}
+                    {{if eq .Status "up"}}<span class="pill pill-up">UP</span>
+                    {{else if eq .Status "down"}}<span class="pill pill-down">DOWN</span>
+                    {{else if eq .Status "degraded"}}<span class="pill pill-degraded">DEGRADED</span>
+                    {{else}}<span class="pill pill-neutral">{{.Status}}</span>{{end}}
+                {{else}}<span class="pill pill-neutral">pending</span>{{end}}
+            </div>
+        </div>
+        <div class="host-stat">
+            <div class="host-stat-l">Latency</div>
+            <div class="host-stat-v mono">{{with .LastResult}}{{if .LatencyMs}}{{deref_int .LatencyMs}} ms{{else}}—{{end}}{{else}}—{{end}}</div>
+        </div>
+        <div class="host-stat">
+            <div class="host-stat-l">Last run</div>
+            <div class="host-stat-v mono">{{with .LastResult}}{{timeAgo .Timestamp}}{{else}}—{{end}}</div>
+        </div>
+        <div class="host-stat">
+            <div class="host-stat-l">Source</div>
+            <div class="host-stat-v">
+                {{with .LastResult}}
+                    {{if .SentinelID}}<span class="region-tag">{{index $sentinelMap (deref .SentinelID)}}</span>
+                    {{else}}<span class="region-tag">server</span>{{end}}
+                {{else}}<span class="muted">—</span>{{end}}
+            </div>
+        </div>
+    </div>
+    <div class="host-actions">
+        <button class="btn-ghost-sm" data-action="trigger-active-check" data-id="{{.Check.ID}}">{{icon "vi-trigger"}} Trigger now</button>
+        <button class="btn-ghost-sm" data-action="open-dialog" data-dialog="edit-ac-dialog">{{icon "vi-edit"}} Edit</button>
+        <button class="btn-ghost-sm icon-btn-danger" data-action="confirm-delete-active-check" data-id="{{.Check.ID}}">{{icon "vi-delete"}} Delete</button>
+    </div>
+</section>
+
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Configuration</h2>
+    </header>
+    <div class="card card-b detail-grid">
+        <div class="detail-card">
+            <dl>
+                <dt>Conditions</dt><dd>{{if .Check.Conditions}}<code>{{.Check.Conditions}}</code>{{else}}<span class="muted">none</span>{{end}}</dd>
+                <dt>Channels</dt>
+                <dd>
+                    {{if .HostChannelIDs}}
+                        {{range .HostChannelIDs}}<span class="tag">{{index $.Data.ChannelMap .}}</span> {{end}}
+                        <small class="muted">via host</small>
+                    {{else}}<span class="muted">none</span> <small>(<a href="/hosts/{{.Check.HostID}}" class="cell-link">configure on host</a>)</small>{{end}}
+                </dd>
                 {{if .HostChannelIDs}}
-                    {{range .HostChannelIDs}}<span class="badge badge-info">{{index $.Data.ChannelMap .}}</span> {{end}}
-                    <small>(via host)</small>
-                {{else}}<em>none</em> <small>(<a href="/hosts/{{.Check.HostID}}">configure on host</a>)</small>{{end}}
-            </dd>
-            {{if .HostChannelIDs}}
-            <dt>Alert after</dt><dd>{{.Check.NotifyDownThreshold}} consecutive failure(s)</dd>
-            <dt>Recovery after</dt><dd>{{.Check.NotifyUpThreshold}} consecutive success(es)</dd>
-            {{end}}
-        </dl>
+                <dt>Alert after</dt><dd class="mono">{{.Check.NotifyDownThreshold}} consecutive failure(s)</dd>
+                <dt>Recovery after</dt><dd class="mono">{{.Check.NotifyUpThreshold}} consecutive success(es)</dd>
+                {{end}}
+            </dl>
+        </div>
+        {{with .LastResult}}
+        <div class="detail-card">
+            <dl>
+                <dt>Last message</dt><dd>{{if .Message}}{{.Message}}{{else}}<span class="muted">—</span>{{end}}</dd>
+                <dt>Last timestamp</dt><dd class="mono">{{.Timestamp.Format "2006-01-02 15:04:05"}}</dd>
+            </dl>
+        </div>
+        {{end}}
     </div>
+</section>
 
-    {{with .LastResult}}
-    <div class="detail-card">
-        <h3>Last Result</h3>
-        <dl>
-            <dt>Status</dt>
-            <dd>
-                {{if eq .Status "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
-                {{else if eq .Status "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
-                {{else if eq .Status "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
-                {{else if eq .Status "skipped"}}<span class="badge badge-neutral">{{icon "vi-status-degraded"}} skipped</span>
-                {{else}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}
-            </dd>
-            <dt>Latency</dt><dd>{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}</dd>
-            <dt>Message</dt><dd>{{.Message}}</dd>
-            <dt>Source</dt><dd>{{if .SentinelID}}<span class="badge badge-neutral">{{index $sentinelMap (deref .SentinelID)}}</span>{{else}}<span class="badge badge-neutral">Server</span>{{end}}</dd>
-            <dt>Time</dt><dd>{{.Timestamp.Format "2006-01-02 15:04:05"}}</dd>
-        </dl>
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Result history</h2>
+    </header>
+    {{if .Results}}
+    <div class="card">
+        <div class="tbl-wrap">
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th></th>
+                        <th>Time</th>
+                        <th>Source</th>
+                        <th>Latency</th>
+                        <th>Conditions</th>
+                        <th>Message</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Results}}
+                    <tr>
+                        <td class="dot-cell">
+                            {{if eq .Status "up"}}<span class="dot dot-up"></span>
+                            {{else if eq .Status "down"}}<span class="dot dot-down"></span>
+                            {{else if eq .Status "degraded"}}<span class="dot dot-degraded"></span>
+                            {{else}}<span class="dot dot-neutral"></span>{{end}}
+                        </td>
+                        <td class="mono muted">{{.Timestamp.Format "2006-01-02 15:04:05"}}</td>
+                        <td>{{if .SentinelID}}<span class="region-tag">{{index $sentinelMap (deref .SentinelID)}}</span>{{else}}<span class="region-tag">server</span>{{end}}</td>
+                        <td class="mono">{{if .LatencyMs}}{{deref_int .LatencyMs}} ms{{else}}<span class="muted">—</span>{{end}}</td>
+                        <td>
+                            {{if .ConditionsMet}}
+                                {{if deref_bool .ConditionsMet}}<span class="pill pill-up">met</span>
+                                {{else}}<span class="pill pill-down">unmet</span>{{end}}
+                            {{else}}<span class="muted">—</span>{{end}}
+                        </td>
+                        <td><span class="ellipsis muted">{{.Message}}</span></td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {{else}}
+    <div class="empty-state">
+        <p>No results yet</p>
+        <p class="empty-hint">Run the check to see results</p>
     </div>
     {{end}}
-</div>
+</section>
 
-<h3>Result History</h3>
-{{if .Results}}
-<div class="table-card">
-<table>
-    <thead>
-        <tr>
-            <th>Time</th>
-            <th>Source</th>
-            <th>Status</th>
-            <th>Latency</th>
-            <th>Message</th>
-            <th>Conditions</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Results}}
-        <tr>
-            <td>{{.Timestamp.Format "2006-01-02 15:04:05"}}</td>
-            <td>{{if .SentinelID}}<span class="badge badge-neutral">{{index $sentinelMap (deref .SentinelID)}}</span>{{else}}<span class="badge badge-neutral">Server</span>{{end}}</td>
-            <td>
-                {{if eq .Status "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
-                {{else if eq .Status "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
-                {{else if eq .Status "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
-                {{else if eq .Status "skipped"}}<span class="badge badge-neutral">{{icon "vi-status-degraded"}} skipped</span>
-                {{else}}<span class="badge badge-neutral">{{.Status}}</span>{{end}}
-            </td>
-            <td>{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}</td>
-            <td>{{.Message}}</td>
-            <td>
-                {{if .ConditionsMet}}
-                    {{if deref_bool .ConditionsMet}}<span class="badge badge-up">{{icon "vi-status-up"}}</span>
-                    {{else}}<span class="badge badge-down">{{icon "vi-status-down"}}</span>{{end}}
-                {{else}}<span class="badge badge-neutral">-</span>{{end}}
-            </td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
-</div>
-{{else}}
-<div class="empty-state">
-    <p>No results yet</p>
-    <p class="empty-hint">Run the check to see results</p>
-</div>
-{{end}}
 {{if $.Config.Grafana.BaseURL}}
-<h3>Latency Graph</h3>
-<div class="grafana-panel">
-    <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/vigil-active-checks/vigil-active-checks?orgId={{$.Config.Grafana.OrgID}}&amp;var-host={{index $hostMap .Check.HostID}}&amp;panelId=1&amp;theme=dark"
-        frameborder="0"></iframe>
-</div>
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Latency graph</h2>
+    </header>
+    <div class="grafana-panel">
+        <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/vigil-active-checks/vigil-active-checks?orgId={{$.Config.Grafana.OrgID}}&amp;var-host={{index $hostMap .Check.HostID}}&amp;panelId=1&amp;theme=dark"
+            frameborder="0"></iframe>
+    </div>
+</section>
 {{end}}
 
 {{end}}

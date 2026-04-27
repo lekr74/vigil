@@ -1,42 +1,39 @@
 {{template "layout" .}}
 {{define "content"}}
 
-<div class="page-header">
-    <div>
-        <h1>Discovered Hosts</h1>
-        <p class="page-subtitle">Hosts found by providers but not yet tracked in Vigil</p>
-    </div>
-</div>
+<p class="muted dashboard-filter-label" style="margin-bottom:14px">Hosts found by providers but not yet tracked in Vigil</p>
 
 {{with .Data}}
 {{$svcMap := .ServiceMap}}
 {{if .Hosts}}
-<div class="table-card">
-<table>
-    <thead>
-        <tr>
-            <th class="sortable" data-sort="text">Identifier</th>
-            <th class="sortable" data-sort="text">Provider</th>
-            <th class="sortable" data-sort="text">First Seen</th>
-            <th>Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Hosts}}
-        <tr>
-            <td><strong>{{.Identifier}}</strong></td>
-            <td><span class="badge badge-info">{{with index $svcMap .ServiceID}}{{.}}{{else}}#{{$.ServiceID}}{{end}}</span></td>
-            <td><small>{{.FirstSeen.Format "2006-01-02 15:04"}}</small></td>
-            <td>
-                <div class="actions">
-                    <button class="btn-icon-sm btn-icon-ok" title="Adopt" data-name="{{.Identifier}}" data-action="confirm-adopt-host" data-id="{{.ID}}">{{icon "vi-adopt"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Dismiss" data-name="{{.Identifier}}" data-action="confirm-dismiss-host" data-id="{{.ID}}">{{icon "vi-dismiss"}}</button>
-                </div>
-            </td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
+<div class="card">
+    <div class="tbl-wrap">
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th>Identifier</th>
+                    <th>Provider</th>
+                    <th>First seen</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Hosts}}
+                <tr>
+                    <td class="strong mono">{{.Identifier}}</td>
+                    <td><span class="plugin-tag">{{with index $svcMap .ServiceID}}{{.}}{{else}}#{{$.ServiceID}}{{end}}</span></td>
+                    <td class="mono muted">{{timeAgo .FirstSeen}} <span class="muted">· {{.FirstSeen.Format "2006-01-02 15:04"}}</span></td>
+                    <td>
+                        <div class="row-actions">
+                            <button class="icon-btn-mini" title="Adopt" data-name="{{.Identifier}}" data-action="confirm-adopt-host" data-id="{{.ID}}">{{icon "vi-adopt"}}</button>
+                            <button class="icon-btn-mini icon-btn-danger" title="Dismiss" data-name="{{.Identifier}}" data-action="confirm-dismiss-host" data-id="{{.ID}}">{{icon "vi-dismiss"}}</button>
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
 </div>
 {{else}}
 <div class="empty-state">

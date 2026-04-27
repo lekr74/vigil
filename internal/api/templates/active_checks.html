@@ -5,79 +5,73 @@
 {{$filter := .Filter}}
 {{$hostMap := .HostMap}}
 {{$lastResults := .LastResults}}
-<div class="page-header">
-    <h1>Active Checks</h1>
-    <div class="header-actions">
-        <button class="btn btn-secondary btn-icon" data-action="toggle-filter" title="Filter">{{icon "vi-search"}}</button>
-        <button class="btn btn-primary" data-action="open-add-check-dialog">+ Add</button>
-    </div>
-</div>
 
-<form method="get" action="/active-checks" id="filter-panel" class="filter-panel" {{if not (or $filter.plugin_type $filter.status)}}hidden{{end}}>
-    <div class="filter-row">
-        <select name="plugin_type" data-plugin-select data-selected="{{$filter.plugin_type}}">
-            <option value="">All plugins</option>
-        </select>
-        <select name="status">
-            <option value="">All statuses</option>
-            <option value="up" {{if eq $filter.status "up"}}selected{{end}}>Up</option>
-            <option value="down" {{if eq $filter.status "down"}}selected{{end}}>Down</option>
-            <option value="degraded" {{if eq $filter.status "degraded"}}selected{{end}}>Degraded</option>
-        </select>
-        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
-        {{if or $filter.plugin_type $filter.status}}<a href="/active-checks" class="btn-clear">Clear</a>{{end}}
-    </div>
+<form method="get" action="/active-checks" class="toolbar toolbar-form">
+    <select name="plugin_type" class="select-sm" data-plugin-select data-selected="{{$filter.plugin_type}}" onchange="this.form.submit()">
+        <option value="">All plugins</option>
+    </select>
+    <select name="status" class="select-sm" onchange="this.form.submit()">
+        <option value="">All statuses</option>
+        <option value="up" {{if eq $filter.status "up"}}selected{{end}}>Up</option>
+        <option value="down" {{if eq $filter.status "down"}}selected{{end}}>Down</option>
+        <option value="degraded" {{if eq $filter.status "degraded"}}selected{{end}}>Degraded</option>
+    </select>
+
+    <div class="spacer"></div>
+
+    {{if or $filter.plugin_type $filter.status}}<a href="/active-checks" class="btn-ghost-sm">Clear filters</a>{{end}}
+    <button type="submit" class="btn-ghost-sm">Apply</button>
+    <button type="button" class="btn-primary-sm" data-action="open-add-check-dialog">+ Add check</button>
 </form>
 
 {{if .Checks}}
-<div class="table-card">
-<table>
-    <thead>
-        <tr>
-            <th class="sortable">Host</th>
-            <th class="sortable">Plugin</th>
-            <th class="sortable">Target</th>
-            <th class="sortable">Status</th>
-            <th class="sortable">Latency</th>
-            <th class="sortable">Last Check</th>
-            <th class="sortable">Interval</th>
-            <th>Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Checks}}
-        <tr>
-            <td><strong>{{index $hostMap .HostID}}</strong></td>
-            <td><span class="badge badge-neutral">{{.PluginType}}</span></td>
-            <td class="mono">{{.Target}}</td>
-            <td>
-                {{with (index $lastResults .ID)}}
-                    {{if eq .Status "up"}}<span class="badge badge-up">{{icon "vi-status-up"}} up</span>
-                    {{else if eq .Status "down"}}<span class="badge badge-down">{{icon "vi-status-down"}} down</span>
-                    {{else if eq .Status "degraded"}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} degraded</span>
-                    {{else if eq .Status "skipped"}}<span class="badge badge-neutral">{{icon "vi-status-degraded"}} skipped</span>
-                    {{else}}<span class="badge badge-neutral">-</span>{{end}}
-                {{else}}<span class="badge badge-neutral">pending</span>
+<div class="card">
+    <div class="tbl-wrap">
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Host</th>
+                    <th>Plugin</th>
+                    <th>Target</th>
+                    <th>Latency</th>
+                    <th>Last check</th>
+                    <th>Interval</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Checks}}
+                {{$last := index $lastResults .ID}}
+                <tr>
+                    <td class="dot-cell">
+                        {{if $last}}
+                            {{if eq $last.Status "up"}}<span class="dot dot-up" title="up"></span>
+                            {{else if eq $last.Status "down"}}<span class="dot dot-down" title="down"></span>
+                            {{else if eq $last.Status "degraded"}}<span class="dot dot-degraded" title="degraded"></span>
+                            {{else}}<span class="dot dot-neutral" title="{{$last.Status}}"></span>{{end}}
+                        {{else}}<span class="dot dot-neutral" title="pending"></span>{{end}}
+                    </td>
+                    <td class="strong"><a href="/hosts/{{.HostID}}" class="cell-link">{{index $hostMap .HostID}}</a></td>
+                    <td><span class="plugin-tag">{{.PluginType}}</span></td>
+                    <td><span class="mono ellipsis">{{.Target}}</span></td>
+                    <td class="mono">
+                        {{if $last}}{{if $last.LatencyMs}}{{deref_int $last.LatencyMs}}<span class="muted"> ms</span>{{else}}<span class="muted">—</span>{{end}}{{else}}<span class="muted">—</span>{{end}}
+                    </td>
+                    <td class="mono muted">{{if $last}}{{timeAgo $last.Timestamp}}{{else}}—{{end}}</td>
+                    <td class="mono muted">{{.CheckInterval}}s</td>
+                    <td>
+                        <div class="row-actions">
+                            <button class="icon-btn-mini" title="Trigger" data-action="trigger-active-check" data-id="{{.ID}}">{{icon "vi-trigger"}}</button>
+                            <a href="/active-checks/{{.ID}}" class="icon-btn-mini" title="Details">{{icon "vi-details"}}</a>
+                            <button class="icon-btn-mini icon-btn-danger" title="Delete" data-action="confirm-delete-active-check" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
+                        </div>
+                    </td>
+                </tr>
                 {{end}}
-            </td>
-            <td>
-                {{with (index $lastResults .ID)}}{{if .LatencyMs}}{{deref_int .LatencyMs}}ms{{else}}-{{end}}{{else}}-{{end}}
-            </td>
-            <td>
-                {{with (index $lastResults .ID)}}{{.Timestamp.Format "15:04:05"}}{{else}}-{{end}}
-            </td>
-            <td>{{.CheckInterval}}s</td>
-            <td>
-                <div class="actions">
-                    <button class="btn-icon-sm btn-icon-ok" title="Trigger" data-action="trigger-active-check" data-id="{{.ID}}">{{icon "vi-trigger"}}</button>
-                    <a href="/active-checks/{{.ID}}" class="btn-icon-sm" title="Details">{{icon "vi-details"}}</a>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-action="confirm-delete-active-check" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
-                </div>
-            </td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
+            </tbody>
+        </table>
+    </div>
 </div>
 {{else}}
 <div class="empty-state">
