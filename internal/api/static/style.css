@@ -2861,11 +2861,11 @@ footer.app-footer {
   background: var(--bg-1);
   border: 1px solid var(--border);
   border-radius: var(--r-md);
-  padding: 16px 18px;
+  padding: 20px 22px;
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .ops-metric-label {
   font-size: 10px;
@@ -2931,7 +2931,7 @@ footer.app-footer {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--r-sm);
-  padding: 10px 12px;
+  padding: 12px 14px;
   max-height: 240px;
   min-height: 160px;
   overflow-y: auto;
