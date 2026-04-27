@@ -575,6 +575,15 @@ func (s *PostgresStore) GetFailingActiveChecks() ([]ActiveCheckLatest, error) {
 	return checks, nil
 }
 
+func (s *PostgresStore) CountChecksRunSince(since time.Time) (int, error) {
+	var n int
+	err := s.queryRow(`SELECT COUNT(*) FROM active_check_latest WHERE checked_at >= $1`, since).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("store: count checks run since: %w", err)
+	}
+	return n, nil
+}
+
 func (s *PostgresStore) CreateSentinel(sent *Sentinel) error {
 	err := s.queryRow(
 		`INSERT INTO sentinels (name, display_name, location, ip, ssh_user, arch, deploy_token, auth_token, username, enabled)

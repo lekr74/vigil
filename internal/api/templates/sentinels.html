@@ -2,56 +2,62 @@
 {{define "content"}}
 
 {{with .Data}}
-<div class="page-header">
-    <h1>Sentinels</h1>
-    <div style="display:flex;gap:var(--sp-sm)">
-        {{if .DeployConfigured}}<button class="btn btn-secondary" data-action="deploy-all-sentinels">Deploy All</button>{{end}}
-        <button class="btn btn-primary" data-action="open-dialog" data-dialog="add-sentinel-dialog">+ Add</button>
-    </div>
+
+<div class="toolbar">
+    <div class="spacer"></div>
+    {{if .DeployConfigured}}<button class="btn-ghost-sm" data-action="deploy-all-sentinels">{{icon "vi-trigger"}} Deploy all</button>{{end}}
+    <button class="btn-primary-sm" data-action="open-dialog" data-dialog="add-sentinel-dialog">+ Add sentinel</button>
 </div>
 
 {{if .Sentinels}}
-<div class="table-card">
-<table>
-    <thead>
-        <tr>
-            <th>Status</th>
-            <th>Name</th>
-            <th>Location</th>
-            <th>IP</th>
-            <th>SSH</th>
-            <th>Arch</th>
-            <th>Stack</th>
-            <th>Last Seen</th>
-            <th>Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Sentinels}}
-        <tr>
-            <td>{{if not .Enabled}}<span class="badge badge-neutral">Disabled</span>
-                {{else if not .LastSeen}}<span class="badge badge-neutral">Pending</span>
-                {{else if sentinelOnline .LastSeen}}<span class="badge badge-up">{{icon "vi-status-up"}} Online</span>
-                {{else}}<span class="badge badge-down">{{icon "vi-status-down"}} Offline</span>{{end}}</td>
-            <td><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></td>
-            <td>{{if .Location}}{{.Location}}{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
-            <td>{{if .IP}}<code>{{.IP}}</code>{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
-            <td>{{if .SSHUser}}<code>{{.SSHUser}}</code>{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
-            <td><span class="badge badge-neutral">{{if .Arch}}{{.Arch}}{{else}}amd64{{end}}</span></td>
-            <td>{{if .HasIPv6}}<span class="badge badge-up">Dual-stack</span>{{else}}<span class="badge badge-neutral">IPv4</span>{{end}}</td>
-            <td>{{if .LastSeen}}{{.LastSeen.Format "2006-01-02 15:04"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
-            <td>
-                <div class="actions">
-                    {{if $.Data.DeployConfigured}}<button class="btn-icon-sm btn-icon-ok" title="Deploy" data-name="{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}" data-action="deploy-sentinel" data-id="{{.ID}}">{{icon "vi-trigger"}}</button>{{end}}
-                    <button class="btn-icon-sm" title="Exclusions" data-name="{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}" data-action="open-exclusions-dialog" data-id="{{.ID}}">{{icon "vi-status-down"}}</button>
-                    <button class="btn-icon-sm" title="Edit" data-edit="{{json .}}" data-action="handle-edit" data-dialog="edit-sentinel-dialog">{{icon "vi-edit"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" data-action="confirm-delete-sentinel" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
-                </div>
-            </td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
+<div class="card">
+    <div class="tbl-wrap">
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Name</th>
+                    <th>Location</th>
+                    <th>IP</th>
+                    <th>SSH</th>
+                    <th>Arch</th>
+                    <th>Stack</th>
+                    <th>Last seen</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Sentinels}}
+                <tr>
+                    <td class="dot-cell">
+                        {{if not .Enabled}}<span class="dot dot-neutral" title="disabled"></span>
+                        {{else if not .LastSeen}}<span class="dot dot-neutral" title="pending — never seen"></span>
+                        {{else if sentinelOnline .LastSeen}}<span class="dot dot-up" title="online"></span>
+                        {{else}}<span class="dot dot-down" title="offline"></span>{{end}}
+                    </td>
+                    <td class="strong">
+                        {{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}
+                        {{if not .Enabled}}<span class="pill pill-neutral" style="margin-left:6px">disabled</span>{{end}}
+                    </td>
+                    <td>{{if .Location}}<span class="region-tag">{{.Location}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
+                    <td class="mono">{{if .IP}}{{.IP}}{{else}}<span class="muted">—</span>{{end}}</td>
+                    <td class="mono">{{if .SSHUser}}{{.SSHUser}}{{else}}<span class="muted">—</span>{{end}}</td>
+                    <td><span class="plugin-tag">{{if .Arch}}{{.Arch}}{{else}}amd64{{end}}</span></td>
+                    <td>{{if .HasIPv6}}<span class="pill pill-up">dual-stack</span>{{else}}<span class="pill pill-neutral">ipv4</span>{{end}}</td>
+                    <td class="mono muted">{{if .LastSeen}}{{timeAgo .LastSeen}}{{else}}never{{end}}</td>
+                    <td>
+                        <div class="row-actions">
+                            {{if $.Data.DeployConfigured}}<button class="icon-btn-mini" title="Deploy" data-name="{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}" data-action="deploy-sentinel" data-id="{{.ID}}">{{icon "vi-trigger"}}</button>{{end}}
+                            <button class="icon-btn-mini" title="Exclusions" data-name="{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}" data-action="open-exclusions-dialog" data-id="{{.ID}}">{{icon "vi-status-down"}}</button>
+                            <button class="icon-btn-mini" title="Edit" data-edit="{{json .}}" data-action="handle-edit" data-dialog="edit-sentinel-dialog">{{icon "vi-edit"}}</button>
+                            <button class="icon-btn-mini icon-btn-danger" title="Delete" data-name="{{.Name}}" data-action="confirm-delete-sentinel" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
 </div>
 {{else}}
 <div class="empty-state">
@@ -131,10 +137,10 @@
     <div class="dialog-header"><h3>Sentinel Created</h3></div>
     <div class="dialog-body">
         <div id="sentinel-push-ok" style="display:none; margin-bottom: var(--sp-md);">
-            <span class="badge badge-up">{{icon "vi-status-up"}} Auto-registered</span> The sentinel was automatically configured via its IP.
+            <span class="pill pill-up">{{icon "vi-status-up"}} auto-registered</span> The sentinel was automatically configured via its IP.
         </div>
         <div id="sentinel-push-fail">
-            <p><span class="badge badge-degraded">{{icon "vi-status-degraded"}} Important</span> Paste this token into your sentinel's setup page. It will not be shown again.</p>
+            <p><span class="pill pill-degraded">{{icon "vi-status-degraded"}} important</span> Paste this token into your sentinel's setup page. It will not be shown again.</p>
             <div class="token-display" id="sentinel-token-value"></div>
             <p style="margin-top: var(--sp-sm); font-size: 13px; color: var(--text-muted);">Start the sentinel binary, then open <code>http://&lt;sentinel-host&gt;:8080</code> and paste this token.</p>
         </div>

@@ -2,9 +2,6 @@
 {{define "content"}}
 
 {{with .Data}}
-<div class="page-header">
-    <h1>Settings</h1>
-</div>
 
 <div class="tabs">
     <button class="tab-btn active" data-tab="channels">Notification Channels</button>
@@ -16,41 +13,43 @@
 <!-- ==================== Channels Tab ==================== -->
 <div id="tab-channels" class="tab-panel active">
 
-<p style="color:var(--text-muted);font-size:14px;margin-bottom:var(--sp-md)">
-    Define reusable notification channels, then attach them to your hosts.
-</p>
-<button class="btn btn-primary" data-action="open-add-channel-dialog" style="margin-bottom:var(--sp-md)">+ Add Channel</button>
+<div class="toolbar">
+    <p class="muted" style="margin:0;font-size:12px;flex:1">Define reusable notification channels, then attach them to your hosts.</p>
+    <button class="btn-primary-sm" data-action="open-add-channel-dialog">+ Add channel</button>
+</div>
 
 {{if .Channels}}
-<div class="table-card">
-<table>
-    <thead>
-        <tr>
-            <th class="sortable">Name</th>
-            <th class="sortable">Type</th>
-            <th>Enabled</th>
-            <th class="sortable">Created</th>
-            <th>Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Channels}}
-        <tr>
-            <td><strong>{{.Name}}</strong></td>
-            <td><span class="badge badge-neutral">{{.Type}}</span></td>
-            <td>{{if .Enabled}}<span class="badge badge-up">{{icon "vi-status-up"}} On</span>{{else}}<span class="badge badge-neutral">Off</span>{{end}}</td>
-            <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-            <td>
-                <div class="actions">
-                    <button class="btn-icon-sm btn-icon-ok" title="Test" data-action="test-notification-channel" data-id="{{.ID}}">{{icon "vi-test"}}</button>
-                    <button class="btn-icon-sm" title="Edit" data-id="{{.ID}}" data-name="{{.Name}}" data-type="{{.Type}}" data-enabled="{{.Enabled}}" data-action="open-edit-channel-dialog">{{icon "vi-edit"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" data-action="confirm-delete-channel" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
-                </div>
-            </td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
+<div class="card">
+    <div class="tbl-wrap">
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Channels}}
+                <tr>
+                    <td class="strong">{{.Name}}</td>
+                    <td><span class="plugin-tag">{{.Type}}</span></td>
+                    <td>{{if .Enabled}}<span class="pill pill-up">on</span>{{else}}<span class="pill pill-neutral">off</span>{{end}}</td>
+                    <td class="mono muted">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+                    <td>
+                        <div class="row-actions">
+                            <button class="icon-btn-mini" title="Test" data-action="test-notification-channel" data-id="{{.ID}}">{{icon "vi-test"}}</button>
+                            <button class="icon-btn-mini" title="Edit" data-id="{{.ID}}" data-name="{{.Name}}" data-type="{{.Type}}" data-enabled="{{.Enabled}}" data-action="open-edit-channel-dialog">{{icon "vi-edit"}}</button>
+                            <button class="icon-btn-mini icon-btn-danger" title="Delete" data-name="{{.Name}}" data-action="confirm-delete-channel" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
 </div>
 {{else}}
 <div class="empty-state">
@@ -65,39 +64,41 @@
 <!-- ==================== Tokens Tab ==================== -->
 <div id="tab-tokens" class="tab-panel">
 
-<p style="color:var(--text-muted);font-size:14px;margin-bottom:var(--sp-md)">
-    API tokens allow scripts and CLI tools to access the Vigil API.
-</p>
-<button class="btn btn-primary" data-action="open-dialog" data-dialog="add-token-dialog" style="margin-bottom:var(--sp-md)">+ New Token</button>
+<div class="toolbar">
+    <p class="muted" style="margin:0;font-size:12px;flex:1">API tokens allow scripts and CLI tools to access the Vigil API.</p>
+    <button class="btn-primary-sm" data-action="open-dialog" data-dialog="add-token-dialog">+ New token</button>
+</div>
 
 {{if .Tokens}}
-<div class="table-card">
-<table>
-    <thead>
-        <tr>
-            <th class="sortable">Name</th>
-            <th class="sortable">Created</th>
-            <th class="sortable">Last Used</th>
-            <th class="sortable">Expires</th>
-            <th>Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Tokens}}
-        <tr>
-            <td><strong>{{.Name}}</strong></td>
-            <td>{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
-            <td>{{if .LastUsed}}{{.LastUsed.Format "2006-01-02 15:04"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
-            <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02"}}{{else}}<span class="badge badge-neutral">Never</span>{{end}}</td>
-            <td>
-                <div class="actions">
-                    <button class="btn-icon-sm btn-icon-danger" title="Revoke" data-name="{{.Name}}" data-action="confirm-delete-api-token" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
-                </div>
-            </td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
+<div class="card">
+    <div class="tbl-wrap">
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Created</th>
+                    <th>Last used</th>
+                    <th>Expires</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Tokens}}
+                <tr>
+                    <td class="strong">{{.Name}}</td>
+                    <td class="mono muted">{{.CreatedAt.Format "2006-01-02 15:04"}}</td>
+                    <td class="mono muted">{{if .LastUsed}}{{timeAgo .LastUsed}}{{else}}<span class="pill pill-neutral">never</span>{{end}}</td>
+                    <td class="mono muted">{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02"}}{{else}}<span class="pill pill-neutral">never</span>{{end}}</td>
+                    <td>
+                        <div class="row-actions">
+                            <button class="icon-btn-mini icon-btn-danger" title="Revoke" data-name="{{.Name}}" data-action="confirm-delete-api-token" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
 </div>
 {{else}}
 <div class="empty-state">
@@ -112,114 +113,125 @@
 <!-- ==================== Integrations Tab ==================== -->
 <div id="tab-integrations" class="tab-panel">
 
-<h3>GitLab CI/CD</h3>
-<p style="color:var(--text-muted);font-size:14px;margin-bottom:var(--sp-md)">
-    Connect Vigil to your GitLab instance to enable automated sentinel deployment via CI/CD pipelines.
-</p>
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">GitLab CI/CD</h2>
+    </header>
+    <p class="muted" style="font-size:12px;margin-bottom:14px">
+        Connect Vigil to your GitLab instance to enable automated sentinel deployment via CI/CD pipelines.
+    </p>
 
-<div class="table-card" style="margin-bottom:var(--sp-lg)">
-<table>
-    <tbody>
-        <tr>
-            <td style="width:200px"><strong>GitLab URL</strong></td>
-            <td>{{if .GitLabURL}}<code>{{.GitLabURL}}</code>{{else}}<span class="badge badge-neutral">Not configured</span> <small class="text-muted">(set <code>gitlab.url</code> in config.yaml)</small>{{end}}</td>
-        </tr>
-        <tr>
-            <td><strong>Project</strong></td>
-            <td>{{if .GitLabProject}}<code>{{.GitLabProject}}</code>{{else}}<span class="badge badge-neutral">Not configured</span> <small class="text-muted">(set <code>gitlab.project_id</code> in config.yaml)</small>{{end}}</td>
-        </tr>
-        <tr>
-            <td><strong>Trigger Token</strong></td>
-            <td>
-                {{if .GitLabTriggerConfigured}}<span class="badge badge-up">{{icon "vi-status-up"}} Configured</span>{{else}}<span class="badge badge-neutral">Not set</span>{{end}}
-                <button class="btn btn-secondary" style="margin-left:var(--sp-sm)" data-action="open-dialog" data-dialog="gitlab-config-dialog">{{if .GitLabTriggerConfigured}}Update{{else}}Configure{{end}}</button>
-            </td>
-        </tr>
-        <tr>
-            <td><strong>Deploy Status</strong></td>
-            <td>
-                {{if .DeployConfigured}}<span class="badge badge-up">{{icon "vi-status-up"}} Ready</span> <small class="text-muted">You can deploy sentinels from the <a href="/sentinels">Sentinels</a> page.</small>
-                {{else}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} Incomplete</span> <small class="text-muted">Configure all fields above to enable deployment.</small>{{end}}
-            </td>
-        </tr>
-    </tbody>
-</table>
-</div>
+    <div class="card">
+        <div class="card-b">
+            <dl class="kv-grid">
+                <dt>GitLab URL</dt>
+                <dd>{{if .GitLabURL}}<code class="mono">{{.GitLabURL}}</code>{{else}}<span class="pill pill-neutral">not configured</span> <small class="muted">set <code>gitlab.url</code> in config.yaml</small>{{end}}</dd>
 
-<p class="text-muted" style="font-size:13px">
-    The trigger token can be created in GitLab under <strong>Settings &gt; CI/CD &gt; Pipeline trigger tokens</strong>.<br>
-    It only has permission to trigger pipelines — no code or admin access.
-</p>
+                <dt>Project</dt>
+                <dd>{{if .GitLabProject}}<code class="mono">{{.GitLabProject}}</code>{{else}}<span class="pill pill-neutral">not configured</span> <small class="muted">set <code>gitlab.project_id</code> in config.yaml</small>{{end}}</dd>
+
+                <dt>Trigger token</dt>
+                <dd>
+                    {{if .GitLabTriggerConfigured}}<span class="pill pill-up">configured</span>{{else}}<span class="pill pill-neutral">not set</span>{{end}}
+                    <button class="btn-ghost-sm" style="margin-left:8px" data-action="open-dialog" data-dialog="gitlab-config-dialog">{{if .GitLabTriggerConfigured}}Update{{else}}Configure{{end}}</button>
+                </dd>
+
+                <dt>Deploy status</dt>
+                <dd>
+                    {{if .DeployConfigured}}<span class="pill pill-up">ready</span> <small class="muted">deploy sentinels from the <a href="/sentinels" class="cell-link">Sentinels</a> page</small>
+                    {{else}}<span class="pill pill-degraded">incomplete</span> <small class="muted">configure all fields above to enable deployment</small>{{end}}
+                </dd>
+            </dl>
+        </div>
+    </div>
+
+    <p class="muted" style="font-size:11px;margin-top:14px">
+        The trigger token can be created in GitLab under <strong>Settings &gt; CI/CD &gt; Pipeline trigger tokens</strong>.
+        It only has permission to trigger pipelines — no code or admin access.
+    </p>
+</section>
 
 </div>
 
 <!-- ==================== Status Page Tab ==================== -->
 <div id="tab-status-page" class="tab-panel">
 
-<p style="color:var(--text-muted);font-size:14px;margin-bottom:var(--sp-md)">
-    Control which groups and services are visible on the <a href="/status">Status Page</a>.<br>
+<p class="muted" style="font-size:12px;margin-bottom:14px">
+    Control which groups and services are visible on the <a href="/status" class="cell-link">Status Page</a>.
     Only groups and services marked as <strong>public</strong> will appear to viewers.
 </p>
 
-<h3 style="margin-top:var(--sp-lg)">Service Groups</h3>
-{{if .Groups}}
-<div class="table-card" style="margin-bottom:var(--sp-lg)">
-<table>
-    <thead>
-        <tr>
-            <th>Group</th>
-            <th>Public</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Groups}}
-        <tr>
-            <td><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></td>
-            <td>
-                <label style="display:flex;align-items:center;gap:var(--sp-sm);margin:0">
-                    <input type="checkbox" {{if .Public}}checked{{end}} data-action="toggle-public-group" data-id="{{.ID}}">
-                    {{if .Public}}<span class="badge badge-up">Public</span>{{else}}<span class="badge badge-neutral">Private</span>{{end}}
-                </label>
-            </td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
-</div>
-{{else}}
-<p class="text-muted">No service groups defined yet.</p>
-{{end}}
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Service Groups</h2>
+    </header>
+    {{if .Groups}}
+    <div class="card">
+        <div class="tbl-wrap">
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>Group</th>
+                        <th>Public</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Groups}}
+                    <tr>
+                        <td class="strong">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
+                        <td>
+                            <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer">
+                                <input type="checkbox" {{if .Public}}checked{{end}} data-action="toggle-public-group" data-id="{{.ID}}">
+                                {{if .Public}}<span class="pill pill-up">public</span>{{else}}<span class="pill pill-neutral">private</span>{{end}}
+                            </label>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {{else}}
+    <p class="muted">No service groups defined yet.</p>
+    {{end}}
+</section>
 
-<h3>Services</h3>
-{{if .Services}}
-<div class="table-card">
-<table>
-    <thead>
-        <tr>
-            <th>Service</th>
-            <th>Type</th>
-            <th>Public</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Services}}
-        <tr>
-            <td><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></td>
-            <td><span class="badge badge-neutral">{{.Type}}</span></td>
-            <td>
-                <label style="display:flex;align-items:center;gap:var(--sp-sm);margin:0">
-                    <input type="checkbox" {{if .Public}}checked{{end}} data-action="toggle-public-service" data-id="{{.ID}}">
-                    {{if .Public}}<span class="badge badge-up">Public</span>{{else}}<span class="badge badge-neutral">Private</span>{{end}}
-                </label>
-            </td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
-</div>
-{{else}}
-<p class="text-muted">No services defined yet.</p>
-{{end}}
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Services</h2>
+    </header>
+    {{if .Services}}
+    <div class="card">
+        <div class="tbl-wrap">
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>Service</th>
+                        <th>Type</th>
+                        <th>Public</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Services}}
+                    <tr>
+                        <td class="strong">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
+                        <td><span class="plugin-tag">{{.Type}}</span></td>
+                        <td>
+                            <label style="display:flex;align-items:center;gap:8px;margin:0;cursor:pointer">
+                                <input type="checkbox" {{if .Public}}checked{{end}} data-action="toggle-public-service" data-id="{{.ID}}">
+                                {{if .Public}}<span class="pill pill-up">public</span>{{else}}<span class="pill pill-neutral">private</span>{{end}}
+                            </label>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {{else}}
+    <p class="muted">No services defined yet.</p>
+    {{end}}
+</section>
 
 </div>
 
@@ -241,9 +253,7 @@
                     <option value="generic">Generic Webhook</option>
                 </select>
             </div>
-            <div id="add-channel-fields">
-                <!-- Dynamically injected by onChannelTypeChange() -->
-            </div>
+            <div id="add-channel-fields"></div>
             <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="enabled" checked> Enabled</label>
         </div>
         <div class="dialog-footer">
@@ -270,9 +280,7 @@
                 </select>
             </div>
             <p style="color:var(--text-muted);font-size:13px;margin-bottom:var(--sp-sm)">Fill in the fields below to update the URL. Leave empty to keep the current configuration.</p>
-            <div id="edit-channel-fields">
-                <!-- Dynamically injected by onChannelTypeChange() -->
-            </div>
+            <div id="edit-channel-fields"></div>
             <label style="display:flex;align-items:center;gap:var(--sp-sm)"><input type="checkbox" name="enabled"> Enabled</label>
         </div>
         <div class="dialog-footer">
@@ -301,7 +309,7 @@
 <dialog id="api-token-dialog">
     <div class="dialog-header"><h3>Token Created</h3></div>
     <div class="dialog-body">
-        <p><span class="badge badge-degraded">{{icon "vi-status-degraded"}} Important</span> Copy this token now! It will not be shown again.</p>
+        <p><span class="pill pill-degraded">{{icon "vi-status-degraded"}} important</span> Copy this token now! It will not be shown again.</p>
         <div class="token-display" id="api-token-value"></div>
     </div>
     <div class="dialog-footer">

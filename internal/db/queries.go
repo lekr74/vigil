@@ -677,6 +677,24 @@ func GetFailingActiveChecks(db *sql.DB) ([]ActiveCheckLatest, error) {
 	return checks, nil
 }
 
+// CountChecksRunSince returns the number of active checks whose latest
+// result is more recent than `since`. Approximates the per-minute check
+// throughput for the dashboard "live ops" counter without paying the
+// cost of querying the time-series backend (Influx).
+//
+// Note: under-counts if a check has an interval shorter than the window
+// (it can have multiple results in the window but only the latest is
+// kept in active_check_latest). For default 60s+ intervals this matches
+// the actual rate.
+func CountChecksRunSince(db *sql.DB, since time.Time) (int, error) {
+	var n int
+	err := db.QueryRow(`SELECT COUNT(*) FROM active_check_latest WHERE checked_at >= ?`, since).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("db: count checks run since: %w", err)
+	}
+	return n, nil
+}
+
 // ============================================================
 // SENTINELS
 // ============================================================

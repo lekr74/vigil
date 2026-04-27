@@ -69,12 +69,38 @@ var iconSVGs = map[string]string{
 	"vi-menu":            `<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>`,
 	"vi-close":           `<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>`,
 	"vi-chevron-down":    `<polyline points="6 9 12 15 18 9"/>`,
+	"vi-palette":         `<circle cx="12" cy="12" r="9"/><circle cx="8" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="7" r="1.2" fill="currentColor" stroke="none"/><circle cx="16" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="17" cy="13.5" r="1.2" fill="currentColor" stroke="none"/><path d="M12 21a3 3 0 0 1-3-3c0-2 3-2 3-4s-1.5-3-1-3"/>`,
 }
 
 var funcMap = template.FuncMap{
 	"sub":       func(a, b int) int { return a - b },
 	"hasPrefix": strings.HasPrefix,
 	"split":     strings.Split,
+	"upper":     strings.ToUpper,
+	"initial": func(s string) string {
+		if s == "" {
+			return "?"
+		}
+		return strings.ToUpper(string([]rune(s)[0]))
+	},
+	"timeAgo": func(t time.Time) string {
+		if t.IsZero() {
+			return "—"
+		}
+		d := time.Since(t)
+		switch {
+		case d < 0:
+			return t.Format("15:04")
+		case d < time.Minute:
+			return fmt.Sprintf("%ds ago", int(d.Seconds()))
+		case d < time.Hour:
+			return fmt.Sprintf("%dm ago", int(d.Minutes()))
+		case d < 24*time.Hour:
+			return fmt.Sprintf("%dh ago", int(d.Hours()))
+		default:
+			return fmt.Sprintf("%dd ago", int(d.Hours()/24))
+		}
+	},
 	"deref": func(p *int64) int64 {
 		if p != nil {
 			return *p
@@ -99,6 +125,15 @@ var funcMap = template.FuncMap{
 			return template.HTML(`<!-- unknown icon: ` + name + ` -->`)
 		}
 		return template.HTML(`<svg class="vi ` + name + `" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">` + inner + `</svg>`)
+	},
+	"brand": func(name string) template.HTML {
+		// Inline a brand SVG asset from static/ so currentColor inherits the surrounding text color.
+		path := "static/" + name + ".svg"
+		raw, err := staticFS.ReadFile(path)
+		if err != nil {
+			return template.HTML(`<!-- unknown brand asset: ` + name + ` -->`)
+		}
+		return template.HTML(raw)
 	},
 	"pct": func(num, denom int) float64 {
 		if denom == 0 {
@@ -204,7 +239,7 @@ func init() {
 
 	// Standalone pages (no layout)
 	tmplMap["login.html"] = template.Must(
-		template.New("").ParseFS(templatesFS, "templates/login.html"),
+		template.New("").Funcs(funcMap).ParseFS(templatesFS, "templates/login.html"),
 	)
 }
 
@@ -370,6 +405,17 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 	// Client filter values for dropdown
 	clientValues, _ := s.dataStore().ListTagValues("client")
 
+	// Sentinels (for the dashboard strip + online count KPI).
+	sentinels, _ := s.dataStore().ListSentinels()
+	sentinelsOnline := 0
+	for _, sent := range sentinels {
+		if sent.LastSeen != nil && time.Since(*sent.LastSeen) < 3*time.Minute {
+			sentinelsOnline++
+		}
+	}
+
+	enabledChecks := len(checksWithHistory)
+
 	data := map[string]any{
 		"Summary":           summary,
 		"Gaps":              gaps,
@@ -382,6 +428,9 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 		"HostMap":           hostMap,
 		"MetricAlerts":      metricAlerts,
 		"ClientValues":      clientValues,
+		"Sentinels":         sentinels,
+		"SentinelsOnline":   sentinelsOnline,
+		"EnabledChecks":     enabledChecks,
 	}
 
 	renderTemplate(w, "dashboard.html", s.newPageData(r, "Dashboard", data))
@@ -777,8 +826,26 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		return mailboxDomains[i].Domain < mailboxDomains[j].Domain
 	})
 
+	// Hero KPIs: per-host check summary + most recent activity timestamp.
+	hostSummaries, _ := s.dataStore().GetHostCheckSummaries()
+	checkSummary, _ := hostSummaries[host.ID]
+	hasCheckSummary := checkSummary.Expected > 0 || checkSummary.Present > 0
+	var lastCheckedAt time.Time
+	for _, c := range checks {
+		if c.CheckedAt.After(lastCheckedAt) {
+			lastCheckedAt = c.CheckedAt
+		}
+	}
+	for _, ac := range activeChecks {
+		if ac.CheckedAt.After(lastCheckedAt) {
+			lastCheckedAt = ac.CheckedAt
+		}
+	}
+
 	data := map[string]any{
 		"Host":              host,
+		"CheckSummary":      nil,
+		"LastCheckedAt":     lastCheckedAt,
 		"Checks":            checks,
 		"ActiveChecks":      activeChecks,
 		"Aliases":           aliases,
@@ -810,6 +877,9 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"QueueUpdatedAt":    queueUpdatedAt,
 		"MailboxDomains":    mailboxDomains,
 		"MailboxUpdatedAt":  mailboxUpdatedAt,
+	}
+	if hasCheckSummary {
+		data["CheckSummary"] = checkSummary
 	}
 
 	renderTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data))
@@ -914,10 +984,19 @@ func (s *Server) webServices(w http.ResponseWriter, r *http.Request) {
 	}
 
 	groups, _ := s.dataStore().ListServiceGroups()
+	groupMap := make(map[int64]string, len(groups))
+	for _, g := range groups {
+		name := g.DisplayName
+		if name == "" {
+			name = g.Name
+		}
+		groupMap[g.ID] = name
+	}
 
 	data := map[string]any{
 		"Services": services,
 		"Groups":   groups,
+		"GroupMap": groupMap,
 		"Filter": map[string]string{
 			"category": category,
 			"group_id": groupIDStr,

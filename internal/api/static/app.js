@@ -1294,8 +1294,9 @@ document.addEventListener('click', (e) => {
     if (isExpanded) {
         const iframe = detailRow.querySelector('iframe[data-grafana-src]');
         if (iframe && !iframe.src) {
-            const theme = document.documentElement.getAttribute('data-theme') || 'dark';
-            iframe.src = iframe.dataset.grafanaSrc + '&theme=' + theme;
+            const palette = document.documentElement.getAttribute('data-theme') || 'cobalt';
+            const grafanaTheme = palette === 'vellum' ? 'light' : 'dark';
+            iframe.src = iframe.dataset.grafanaSrc + '&theme=' + grafanaTheme;
         }
     }
 });
@@ -1314,7 +1315,9 @@ document.addEventListener('click', (e) => {
 
     switch (action) {
         case 'toggle-nav': toggleNav(); break;
-        case 'toggle-theme': toggleTheme(); break;
+        case 'toggle-sidebar': toggleSidebar(); break;
+        case 'toggle-palette': togglePaletteMenu(); break;
+        case 'toggle-clock-mode': toggleClockMode(); break;
         case 'toggle-filter': toggleFilter(); break;
 
         case 'open-dialog': openDialog(el.dataset.dialog); break;
@@ -1471,4 +1474,97 @@ document.addEventListener('change', (e) => {
     }
 
     setInterval(smoothRefresh, interval);
+})();
+
+// =============================================================
+// Dashboard live ops — polls /api/v1/dashboard/live every 5 s.
+// Updates the "checks / min" counter (with a small pulse on change)
+// and appends new audit-log entries to the live-logs terminal.
+// =============================================================
+(function () {
+    const counterEl = document.getElementById('live-checks-per-min');
+    const counterMeta = document.getElementById('live-checks-meta');
+    const logsEl = document.getElementById('live-logs');
+    const logsMeta = document.getElementById('live-logs-meta');
+    if (!counterEl && !logsEl) return; // not on the dashboard
+
+    const POLL_MS = 5000;
+    let lastValue = null;
+    const seenIds = new Set();
+
+    function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+    function fmtTime(iso) {
+        try {
+            const d = new Date(iso);
+            return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+        } catch (e) { return '--:--:--'; }
+    }
+
+    function levelFor(action) {
+        const a = (action || '').toLowerCase();
+        if (a.includes('delete') || a.includes('remove') || a.includes('dismiss')) return 'warn';
+        if (a.includes('fail') || a.includes('error')) return 'error';
+        return 'info';
+    }
+
+    function renderLog(entry) {
+        const row = document.createElement('div');
+        const lvl = levelFor(entry.action);
+        row.className = 'log log-' + lvl;
+        const t = document.createElement('span'); t.className = 'log-time'; t.textContent = fmtTime(entry.created_at);
+        const l = document.createElement('span'); l.className = 'log-lvl log-lvl-' + lvl; l.textContent = lvl.toUpperCase();
+        const x = document.createElement('span'); x.className = 'log-txt';
+        const who = entry.username || 'system';
+        const what = entry.action || '?';
+        const target = entry.target ? ' · ' + entry.target : '';
+        x.textContent = who + ' · ' + what + target;
+        row.appendChild(t); row.appendChild(l); row.appendChild(x);
+        return row;
+    }
+
+    function poll() {
+        fetch('/api/v1/dashboard/live', { credentials: 'same-origin' })
+            .then((r) => r.ok ? r.json() : Promise.reject(r.status))
+            .then((data) => {
+                if (counterEl) {
+                    const v = data.checks_per_min || 0;
+                    counterEl.textContent = v;
+                    if (lastValue !== null && v !== lastValue) {
+                        counterEl.classList.remove('bumped');
+                        // restart animation
+                        void counterEl.offsetWidth;
+                        counterEl.classList.add('bumped');
+                    }
+                    lastValue = v;
+                }
+                if (counterMeta) {
+                    counterMeta.textContent = v + ' completed in last 60 s';
+                }
+                if (logsEl && Array.isArray(data.logs)) {
+                    // Initial fill: show the latest 12 in chronological order.
+                    if (seenIds.size === 0) {
+                        logsEl.innerHTML = '';
+                        const slice = data.logs.slice(0, 12).reverse();
+                        slice.forEach((e) => { seenIds.add(e.id); logsEl.appendChild(renderLog(e)); });
+                    } else {
+                        // Append only entries we haven't seen, oldest first.
+                        const fresh = data.logs.filter((e) => !seenIds.has(e.id)).reverse();
+                        fresh.forEach((e) => { seenIds.add(e.id); logsEl.appendChild(renderLog(e)); });
+                        // Cap displayed rows at 60 to keep DOM lean.
+                        while (logsEl.children.length > 60) logsEl.removeChild(logsEl.firstChild);
+                    }
+                    if (logsMeta) {
+                        logsMeta.textContent = data.logs.length ? data.logs.length + ' events tracked' : 'no recent activity';
+                    }
+                    logsEl.scrollTop = logsEl.scrollHeight;
+                }
+            })
+            .catch(() => {
+                if (logsMeta) logsMeta.textContent = 'feed offline';
+            });
+    }
+
+    poll();
+    setInterval(poll, POLL_MS);
 })();

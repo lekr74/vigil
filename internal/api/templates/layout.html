@@ -7,43 +7,112 @@
     <script src="/static/theme.js?v={{.Version}}"></script>
     <title>Vigil — {{.Title}}</title>
     <link rel="icon" type="image/png" href="/static/vigil-icon.png">
-    <link href="https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Jura:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700&family=Cormorant+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css?v={{.Version}}">
     {{if .CSRFToken}}<meta name="csrf-token" content="{{.CSRFToken}}">{{end}}
 </head>
 <body>
-    <nav>
-        <a href="/" class="nav-brand">Vigil</a>
-        <button class="nav-hamburger" data-action="toggle-nav" aria-label="Toggle menu">{{icon "vi-menu"}}</button>
-        <div class="nav-links" id="nav-links">
-            {{if .IsAdmin}}
-            <a href="/" {{if eq .CurrentPath "/"}}class="active"{{end}}>{{icon "vi-dashboard"}} Dashboard</a>
-            <a href="/hosts" {{if hasPrefix .CurrentPath "/hosts"}}class="active"{{end}}>{{icon "vi-hosts"}} Hosts</a>
-            <a href="/groups" {{if hasPrefix .CurrentPath "/groups"}}class="active"{{end}}>{{icon "vi-groups"}} Groups</a>
-            <a href="/services" {{if eq .CurrentPath "/services"}}class="active"{{end}}>{{icon "vi-services"}} Services</a>
-            <a href="/sentinels" {{if eq .CurrentPath "/sentinels"}}class="active"{{end}}>{{icon "vi-sentinels"}} Sentinels</a>
-            <a href="/discovered" {{if eq .CurrentPath "/discovered"}}class="active"{{end}}>{{icon "vi-discovered"}} Discovered</a>
-            <a href="/active-checks" {{if hasPrefix .CurrentPath "/active-checks"}}class="active"{{end}}>{{icon "vi-active-checks"}} Active Checks</a>
-            {{end}}
-            <a href="/status" {{if eq .CurrentPath "/status"}}class="active"{{end}}>{{icon "vi-status-up"}} Status</a>
-            {{if .IsAdmin}}
-            <a href="/settings" {{if eq .CurrentPath "/settings"}}class="active"{{end}}>{{icon "vi-settings"}} Settings</a>
-            {{end}}
+    <div class="app">
+        <aside class="sidebar" id="sidebar">
+            <a href="/" class="brand" aria-label="Vigil home">
+                <span class="brand-mark">{{brand "vigil-mark-small"}}</span>
+                <span class="brand-name">VIGIL</span>
+            </a>
+
+            <nav class="nav" aria-label="Main navigation">
+                {{if .IsAdmin}}
+                <div class="nav-label">Operations</div>
+                <a href="/" class="nav-item{{if eq .CurrentPath "/"}} active{{end}}">{{icon "vi-dashboard"}} Dashboard</a>
+
+                <div class="nav-label">Infrastructure</div>
+                <a href="/hosts" class="nav-item{{if hasPrefix .CurrentPath "/hosts"}} active{{end}}">{{icon "vi-hosts"}} Hosts</a>
+                <a href="/groups" class="nav-item{{if hasPrefix .CurrentPath "/groups"}} active{{end}}">{{icon "vi-groups"}} Groups</a>
+                <a href="/services" class="nav-item{{if eq .CurrentPath "/services"}} active{{end}}">{{icon "vi-services"}} Services</a>
+                <a href="/sentinels" class="nav-item{{if eq .CurrentPath "/sentinels"}} active{{end}}">{{icon "vi-sentinels"}} Sentinels</a>
+                <a href="/discovered" class="nav-item{{if eq .CurrentPath "/discovered"}} active{{end}}">{{icon "vi-discovered"}} Discovered</a>
+
+                <div class="nav-label">Activity</div>
+                <a href="/active-checks" class="nav-item{{if hasPrefix .CurrentPath "/active-checks"}} active{{end}}">{{icon "vi-active-checks"}} Active Checks</a>
+                {{end}}
+
+                <div class="nav-label">System</div>
+                <a href="/status" class="nav-item{{if eq .CurrentPath "/status"}} active{{end}}">{{icon "vi-status-up"}} Status</a>
+                {{if .IsAdmin}}<a href="/settings" class="nav-item{{if eq .CurrentPath "/settings"}} active{{end}}">{{icon "vi-settings"}} Settings</a>{{end}}
+            </nav>
+
+            <div class="side-foot">
+                <div class="status-strip" title="Vigil instance status">
+                    <div class="status-strip-row"><span class="dot dot-up"></span><span>operational</span></div>
+                    <div class="status-strip-meta">build {{.Version}}</div>
+                </div>
+                <div class="user">
+                    <div class="avatar" aria-hidden="true">{{initial .Username}}</div>
+                    <div class="user-info">
+                        <div class="user-name">{{.Username}}</div>
+                        <div class="user-role">{{if .IsAdmin}}admin{{else}}viewer{{end}}</div>
+                    </div>
+                    <a href="/auth/logout" class="user-logout" title="Logout" aria-label="Logout">{{icon "vi-logout"}}</a>
+                </div>
+            </div>
+        </aside>
+
+        <div class="main">
+            <header class="topbar">
+                <button class="topbar-burger" data-action="toggle-sidebar" aria-label="Toggle sidebar">{{icon "vi-menu"}}</button>
+                <div class="topbar-left">
+                    <h1 class="page-title">{{.Title}}</h1>
+                </div>
+                <div class="topbar-search" role="search">
+                    {{icon "vi-search"}}
+                    <input type="search" placeholder="Search hosts, checks, sentinels…" aria-label="Search" disabled>
+                    <kbd>⌘K</kbd>
+                </div>
+                <div class="topbar-right">
+                    <button type="button" class="clock" data-action="toggle-clock-mode" title="Click to switch between local time and UTC">
+                        <span class="clock-label" id="clock-label">…</span>
+                        <span class="clock-val" id="clock-val">--:--:--</span>
+                    </button>
+                    <div class="palette-picker" id="palette-picker">
+                        <button class="palette-toggle" data-action="toggle-palette" aria-label="Choose palette" aria-haspopup="menu" aria-expanded="false">
+                            {{icon "vi-palette"}}
+                            <span class="palette-current">theme</span>
+                        </button>
+                        <div class="palette-menu" role="menu">
+                            <button class="palette-option" data-palette="cobalt" role="menuitem" style="--swatch-bg:#0f1424;--swatch-accent:#6ad6ff">
+                                <span class="palette-swatch"></span>
+                                <span class="palette-option-label">Cobalt</span>
+                                <span class="palette-option-meta">cyan</span>
+                            </button>
+                            <button class="palette-option" data-palette="console" role="menuitem" style="--swatch-bg:#0c1014;--swatch-accent:#45ff9c">
+                                <span class="palette-swatch"></span>
+                                <span class="palette-option-label">Console</span>
+                                <span class="palette-option-meta">phosphor</span>
+                            </button>
+                            <button class="palette-option" data-palette="halogene" role="menuitem" style="--swatch-bg:#14130d;--swatch-accent:#ffa845">
+                                <span class="palette-swatch"></span>
+                                <span class="palette-option-label">Halogène</span>
+                                <span class="palette-option-meta">amber</span>
+                            </button>
+                            <button class="palette-option" data-palette="vellum" role="menuitem" style="--swatch-bg:#fbf7ee;--swatch-accent:#b85c3a">
+                                <span class="palette-swatch"></span>
+                                <span class="palette-option-label">Vellum</span>
+                                <span class="palette-option-meta">cream</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main class="container">
+                {{template "content" .}}
+            </main>
+
+            <footer class="container app-footer">
+                <small>Vigil {{.Version}}</small>
+            </footer>
         </div>
-        <div class="nav-right">
-            <button class="theme-toggle" data-action="toggle-theme" aria-label="Toggle theme">
-                <span class="theme-icon" id="theme-icon-light">{{icon "vi-sun"}}</span>
-                <span class="theme-icon" id="theme-icon-dark" style="display:none">{{icon "vi-moon"}}</span>
-            </button>
-            <span class="nav-user"><span class="status-dot"></span> {{.Username}} <a href="/auth/logout" title="Logout">{{icon "vi-logout"}}</a></span>
-        </div>
-    </nav>
-    <main class="container">
-        {{template "content" .}}
-    </main>
-    <footer class="container">
-        <small>Vigil {{.Version}}</small>
-    </footer>
+    </div>
+
     <div id="toast-container"></div>
     <dialog id="confirm-dialog" class="confirm-dialog">
         <div class="dialog-header"><h3 id="confirm-title">Confirm</h3></div>

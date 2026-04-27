@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Vigil">
+  <circle cx="100" cy="100" r="96" fill="none" stroke="currentColor" stroke-width="1" opacity="0.25"></circle>
+  <circle cx="100" cy="100" r="84" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 14" opacity="0.35"></circle>
+  <circle cx="100" cy="100" r="68" fill="currentColor" opacity="0.06"></circle>
+  <circle cx="100" cy="100" r="68" fill="none" stroke="currentColor" stroke-width="2" opacity="0.55"></circle>
+  <circle cx="92" cy="40" r="2.5" fill="currentColor"></circle>
+  <circle cx="100" cy="38" r="2.5" fill="currentColor"></circle>
+  <circle cx="108" cy="40" r="2.5" fill="currentColor"></circle>
+  <circle cx="14" cy="118" r="2" fill="currentColor" opacity="0.6"></circle>
+  <circle cx="186" cy="78" r="2" fill="currentColor" opacity="0.6"></circle>
+  <circle cx="22" cy="62" r="1.5" fill="currentColor" opacity="0.5"></circle>
+  <circle cx="178" cy="142" r="1.5" fill="currentColor" opacity="0.5"></circle>
+  <path d="M 68 70 L 100 132 L 132 70" fill="none" stroke="currentColor" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"></path>
+  <circle cx="100" cy="142" r="3.5" fill="currentColor"></circle>
+</svg>

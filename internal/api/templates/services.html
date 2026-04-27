@@ -3,69 +3,71 @@
 
 {{with .Data}}
 {{$filter := .Filter}}
-<div class="page-header">
-    <h1>Services</h1>
-    <div class="header-actions">
-        <button class="btn btn-secondary btn-icon" data-action="toggle-filter" title="Filter">{{icon "vi-search"}}</button>
-        <button class="btn btn-primary" data-action="open-dialog" data-dialog="add-service-dialog">+ Add</button>
-    </div>
-</div>
+{{$gm := .GroupMap}}
 
-<form method="get" action="/services" id="filter-panel" class="filter-panel" {{if not (or $filter.category $filter.group_id)}}hidden{{end}}>
-    <div class="filter-row">
-        <select name="category">
-            <option value="">All categories</option>
-            <option value="passive" {{if eq $filter.category "passive"}}selected{{end}}>Passive</option>
-            <option value="active" {{if eq $filter.category "active"}}selected{{end}}>Active</option>
-            <option value="provider" {{if eq $filter.category "provider"}}selected{{end}}>Provider</option>
-        </select>
-        <select name="group_id">
-            <option value="">All groups</option>
-            {{range .Groups}}
-            <option value="{{.ID}}" {{if eq $filter.group_id (printf "%d" .ID)}}selected{{end}}>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
-            {{end}}
-        </select>
-        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
-        {{if or $filter.category $filter.group_id}}<a href="/services" class="btn-clear">Clear</a>{{end}}
-    </div>
+<form method="get" action="/services" class="toolbar toolbar-form">
+    <select name="category" class="select-sm" onchange="this.form.submit()">
+        <option value="">All categories</option>
+        <option value="passive" {{if eq $filter.category "passive"}}selected{{end}}>Passive</option>
+        <option value="active" {{if eq $filter.category "active"}}selected{{end}}>Active</option>
+        <option value="provider" {{if eq $filter.category "provider"}}selected{{end}}>Provider</option>
+    </select>
+    <select name="group_id" class="select-sm" onchange="this.form.submit()">
+        <option value="">All groups</option>
+        {{range .Groups}}
+        <option value="{{.ID}}" {{if eq $filter.group_id (printf "%d" .ID)}}selected{{end}}>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
+        {{end}}
+    </select>
+
+    <div class="spacer"></div>
+
+    {{if or $filter.category $filter.group_id}}<a href="/services" class="btn-ghost-sm">Clear filters</a>{{end}}
+    <button type="submit" class="btn-ghost-sm">Apply</button>
+    <button type="button" class="btn-primary-sm" data-action="open-dialog" data-dialog="add-service-dialog">+ Add service</button>
 </form>
 
 {{if .Services}}
-<div class="table-card">
-<table>
-    <thead>
-        <tr>
-            <th>Name</th>
-            <th>Type</th>
-            <th>Category</th>
-            <th>Group</th>
-            <th>Interval</th>
-            <th>Mandatory</th>
-            <th>Status</th>
-            <th>Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Services}}
-        <tr>
-            <td><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></td>
-            <td><span class="badge badge-neutral">{{.Type}}</span></td>
-            <td>{{if eq .Category "provider"}}<span class="badge badge-info">provider</span>{{else if eq .Category "active"}}<span class="badge badge-degraded">active</span>{{else}}<span class="badge badge-neutral">passive</span>{{end}}</td>
-            <td>{{if .GroupID}}Group #{{.GroupID}}{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
-            <td>{{.CheckInterval}}s</td>
-            <td>{{if .Mandatory}}<span class="badge badge-up">{{icon "vi-status-up"}}</span>{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
-            <td>{{if .Enabled}}<span class="badge badge-up">{{icon "vi-status-up"}} On</span>{{else}}<span class="badge badge-neutral">Off</span>{{end}}</td>
-            <td>
-                <div class="actions">
-                    {{if eq .Category "provider"}}<button class="btn-icon-sm btn-icon-ok" title="Trigger scan" data-action="trigger-check" data-id="{{.ID}}">{{icon "vi-trigger"}}</button>{{end}}
-                    <button class="btn-icon-sm" title="Edit" data-edit="{{json .}}" data-action="handle-edit" data-dialog="edit-service-dialog">{{icon "vi-edit"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" data-action="confirm-delete-service" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
-                </div>
-            </td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
+<div class="card">
+    <div class="tbl-wrap">
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Category</th>
+                    <th>Group</th>
+                    <th>Interval</th>
+                    <th>Mandatory</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Services}}
+                <tr>
+                    <td class="strong">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
+                    <td><span class="plugin-tag">{{.Type}}</span></td>
+                    <td>
+                        {{if eq .Category "provider"}}<span class="pill pill-info">provider</span>
+                        {{else if eq .Category "active"}}<span class="pill pill-degraded">active</span>
+                        {{else}}<span class="pill pill-neutral">passive</span>{{end}}
+                    </td>
+                    <td>{{if .GroupID}}<span class="grp-pill">{{index $gm (deref .GroupID)}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
+                    <td class="mono muted">{{.CheckInterval}}s</td>
+                    <td>{{if .Mandatory}}<span class="pill pill-up">required</span>{{else}}<span class="muted">—</span>{{end}}</td>
+                    <td>{{if .Enabled}}<span class="pill pill-up">on</span>{{else}}<span class="pill pill-neutral">off</span>{{end}}</td>
+                    <td>
+                        <div class="row-actions">
+                            {{if eq .Category "provider"}}<button class="icon-btn-mini" title="Trigger scan" data-action="trigger-check" data-id="{{.ID}}">{{icon "vi-trigger"}}</button>{{end}}
+                            <button class="icon-btn-mini" title="Edit" data-edit="{{json .}}" data-action="handle-edit" data-dialog="edit-service-dialog">{{icon "vi-edit"}}</button>
+                            <button class="icon-btn-mini icon-btn-danger" title="Delete" data-name="{{.Name}}" data-action="confirm-delete-service" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
 </div>
 {{else}}
 <div class="empty-state">
