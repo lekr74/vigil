@@ -22,8 +22,6 @@ function toggleNav() {
 }
 
 function updatePaletteLabel(t) {
-    var c = document.getElementById('palette-current');
-    if (c) c.textContent = t;
     document.querySelectorAll('.palette-option').forEach(function (b) {
         b.classList.toggle('active', b.getAttribute('data-palette') === t);
     });
