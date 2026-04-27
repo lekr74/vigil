@@ -387,6 +387,17 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 	// Client filter values for dropdown
 	clientValues, _ := s.dataStore().ListTagValues("client")
 
+	// Sentinels (for the dashboard strip + online count KPI).
+	sentinels, _ := s.dataStore().ListSentinels()
+	sentinelsOnline := 0
+	for _, sent := range sentinels {
+		if sent.LastSeen != nil && time.Since(*sent.LastSeen) < 3*time.Minute {
+			sentinelsOnline++
+		}
+	}
+
+	enabledChecks := len(checksWithHistory)
+
 	data := map[string]any{
 		"Summary":           summary,
 		"Gaps":              gaps,
@@ -399,6 +410,9 @@ func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 		"HostMap":           hostMap,
 		"MetricAlerts":      metricAlerts,
 		"ClientValues":      clientValues,
+		"Sentinels":         sentinels,
+		"SentinelsOnline":   sentinelsOnline,
+		"EnabledChecks":     enabledChecks,
 	}
 
 	renderTemplate(w, "dashboard.html", s.newPageData(r, "Dashboard", data))
