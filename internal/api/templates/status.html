@@ -3,52 +3,58 @@
 
 {{with .Data}}
 {{$root := $}}
-<div class="page-header">
-    <h1>Service Status</h1>
-</div>
 
 <!-- ==================== Overall Status Banner ==================== -->
-<div class="status-banner {{if eq .OverallStatus "operational"}}status-ok{{else if eq .OverallStatus "degraded"}}status-warn{{else}}status-crit{{end}}">
+<section class="status-banner-card {{if eq .OverallStatus "operational"}}status-card-up{{else if eq .OverallStatus "degraded"}}status-card-degraded{{else}}status-card-down{{end}}">
     <div class="status-banner-icon">
-        {{if eq .OverallStatus "operational"}}{{icon "vi-status-up"}}{{else if eq .OverallStatus "degraded"}}{{icon "vi-status-degraded"}}{{else}}{{icon "vi-status-down"}}{{end}}
+        {{if eq .OverallStatus "operational"}}{{icon "vi-status-up"}}
+        {{else if eq .OverallStatus "degraded"}}{{icon "vi-status-degraded"}}
+        {{else}}{{icon "vi-status-down"}}{{end}}
     </div>
     <div class="status-banner-text">
-        {{if eq .OverallStatus "operational"}}All systems operational
-        {{else if eq .OverallStatus "degraded"}}Some services are experiencing issues
-        {{else}}Major outage detected
-        {{end}}
+        <div class="status-banner-title">
+            {{if eq .OverallStatus "operational"}}All systems operational
+            {{else if eq .OverallStatus "degraded"}}Some services are experiencing issues
+            {{else}}Major outage detected{{end}}
+        </div>
+        <div class="status-banner-sub muted">monitored by Vigil</div>
     </div>
-</div>
+</section>
 
 <!-- ==================== Service Groups ==================== -->
 {{if .Groups}}
 {{range .Groups}}
-<h2 class="section-heading">{{if .Group.Icon}}{{.Group.Icon}} {{end}}{{if .Group.DisplayName}}{{.Group.DisplayName}}{{else}}{{.Group.Name}}{{end}}</h2>
-<div class="status-services">
-    {{range .Services}}
-    {{$svc := .}}
-    <div class="status-service-row">
-        <div class="status-service-name">
-            <strong>{{if .Service.DisplayName}}{{.Service.DisplayName}}{{else}}{{.Service.Name}}{{end}}</strong>
-        </div>
-        <div class="status-service-indicator">
-            {{$allUp := true}}
-            {{$hasChecks := false}}
-            {{range .Checks}}
-                {{$hasChecks = true}}
-                {{$result := index $svc.Last .ID}}
-                {{if $result}}
-                    {{if ne $result.Status "up"}}{{$allUp = false}}{{end}}
-                {{end}}
-            {{end}}
-            {{if not $hasChecks}}<span class="badge badge-neutral">No checks</span>
-            {{else if $allUp}}<span class="badge badge-up">Operational</span>
-            {{else}}<span class="badge badge-down">Issue detected</span>
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">{{if .Group.Icon}}<span class="grp-icon-inline">{{.Group.Icon}}</span> {{end}}{{if .Group.DisplayName}}{{.Group.DisplayName}}{{else}}{{.Group.Name}}{{end}}</h2>
+    </header>
+    <div class="card">
+        <div class="card-b">
+            {{range .Services}}
+            {{$svc := .}}
+            <div class="status-service-row">
+                <div class="status-service-name">
+                    <strong>{{if .Service.DisplayName}}{{.Service.DisplayName}}{{else}}{{.Service.Name}}{{end}}</strong>
+                </div>
+                <div class="status-service-indicator">
+                    {{$allUp := true}}
+                    {{$hasChecks := false}}
+                    {{range .Checks}}
+                        {{$hasChecks = true}}
+                        {{$result := index $svc.Last .ID}}
+                        {{if $result}}
+                            {{if ne $result.Status "up"}}{{$allUp = false}}{{end}}
+                        {{end}}
+                    {{end}}
+                    {{if not $hasChecks}}<span class="pill pill-neutral">no checks</span>
+                    {{else if $allUp}}<span class="pill pill-up">operational</span>
+                    {{else}}<span class="pill pill-down">issue detected</span>{{end}}
+                </div>
+            </div>
             {{end}}
         </div>
     </div>
-    {{end}}
-</div>
+</section>
 {{end}}
 {{else}}
 <div class="empty-state">
@@ -61,98 +67,118 @@
 <!-- ==================== Uptime Table ==================== -->
 {{$d := .}}
 {{if or .Avail24h .Avail7d .Avail30d}}
-<h2 class="section-heading">Uptime</h2>
-<div class="table-card">
-<table>
-    <thead>
-        <tr>
-            {{if $root.Config.Grafana.BaseURL}}<th style="width:30px"></th>{{end}}
-            <th>Host</th>
-            <th>Group</th>
-            <th>24 hours</th>
-            <th>7 days</th>
-            <th>30 days</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Avail24h}}
-        {{$host := .ServiceName}}
-        {{$hostID := .ServiceID}}
-        {{$group := .GroupName}}
-        {{$pct24 := .UptimePct}}
-        {{$hasGrafana := $root.Config.Grafana.BaseURL}}
-        <tr {{if $hasGrafana}}class="expandable-row" data-host-id="{{$hostID}}"{{end}}>
-            {{if $hasGrafana}}<td class="expand-toggle"><span class="expand-icon">{{icon "vi-chevron-down"}}</span></td>{{end}}
-            <td><strong>{{if $root.IsAdmin}}<a href="/hosts/{{$hostID}}">{{$host}}</a>{{else}}{{$host}}{{end}}</strong></td>
-            <td>{{if $group}}{{$group}}{{else}}<span class="text-muted">-</span>{{end}}</td>
-            <td><span class="{{if ge $pct24 99.5}}text-up{{else if ge $pct24 95.0}}text-degraded{{else}}text-down{{end}}">{{$pct24}}%</span></td>
-            <td>
-                {{range $d.Avail7d}}{{if eq .ServiceName $host}}<span class="{{if ge .UptimePct 99.5}}text-up{{else if ge .UptimePct 95.0}}text-degraded{{else}}text-down{{end}}">{{.UptimePct}}%</span>{{end}}{{end}}
-            </td>
-            <td>
-                {{range $d.Avail30d}}{{if eq .ServiceName $host}}<span class="{{if ge .UptimePct 99.5}}text-up{{else if ge .UptimePct 95.0}}text-degraded{{else}}text-down{{end}}">{{.UptimePct}}%</span>{{end}}{{end}}
-            </td>
-        </tr>
-        {{if $hasGrafana}}
-        <tr class="grafana-detail-row" id="grafana-row-{{$hostID}}" style="display:none">
-            <td colspan="6">
-                <div class="grafana-panel grafana-panel-wide">
-                    <iframe data-grafana-src="{{$root.Config.Grafana.BaseURL}}/d-solo/{{$root.Config.Grafana.DashboardUID}}/{{$root.Config.Grafana.DashboardUID}}?orgId={{$root.Config.Grafana.OrgID}}&amp;panelId=1&amp;var-host={{$host}}&amp;from=now-24h&amp;to=now"
-                        frameborder="0"></iframe>
-                </div>
-            </td>
-        </tr>
-        {{end}}
-        {{end}}
-    </tbody>
-</table>
-</div>
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Uptime</h2>
+    </header>
+    <div class="card">
+        <div class="tbl-wrap">
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        {{if $root.Config.Grafana.BaseURL}}<th style="width:30px"></th>{{end}}
+                        <th>Host</th>
+                        <th>Group</th>
+                        <th>24 hours</th>
+                        <th>7 days</th>
+                        <th>30 days</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Avail24h}}
+                    {{$host := .ServiceName}}
+                    {{$hostID := .ServiceID}}
+                    {{$group := .GroupName}}
+                    {{$pct24 := .UptimePct}}
+                    {{$hasGrafana := $root.Config.Grafana.BaseURL}}
+                    <tr {{if $hasGrafana}}class="expandable-row" data-host-id="{{$hostID}}"{{end}}>
+                        {{if $hasGrafana}}<td class="expand-toggle"><span class="expand-icon">{{icon "vi-chevron-down"}}</span></td>{{end}}
+                        <td class="strong">{{if $root.IsAdmin}}<a href="/hosts/{{$hostID}}" class="cell-link">{{$host}}</a>{{else}}{{$host}}{{end}}</td>
+                        <td class="muted">{{if $group}}{{$group}}{{else}}—{{end}}</td>
+                        <td class="mono"><span class="{{if ge $pct24 99.5}}text-up{{else if ge $pct24 95.0}}text-degraded{{else}}text-down{{end}}">{{$pct24}}%</span></td>
+                        <td class="mono">
+                            {{range $d.Avail7d}}{{if eq .ServiceName $host}}<span class="{{if ge .UptimePct 99.5}}text-up{{else if ge .UptimePct 95.0}}text-degraded{{else}}text-down{{end}}">{{.UptimePct}}%</span>{{end}}{{end}}
+                        </td>
+                        <td class="mono">
+                            {{range $d.Avail30d}}{{if eq .ServiceName $host}}<span class="{{if ge .UptimePct 99.5}}text-up{{else if ge .UptimePct 95.0}}text-degraded{{else}}text-down{{end}}">{{.UptimePct}}%</span>{{end}}{{end}}
+                        </td>
+                    </tr>
+                    {{if $hasGrafana}}
+                    <tr class="grafana-detail-row" id="grafana-row-{{$hostID}}" style="display:none">
+                        <td colspan="6">
+                            <div class="grafana-panel grafana-panel-wide">
+                                <iframe data-grafana-src="{{$root.Config.Grafana.BaseURL}}/d-solo/{{$root.Config.Grafana.DashboardUID}}/{{$root.Config.Grafana.DashboardUID}}?orgId={{$root.Config.Grafana.OrgID}}&amp;panelId=1&amp;var-host={{$host}}&amp;from=now-24h&amp;to=now"
+                                    frameborder="0"></iframe>
+                            </div>
+                        </td>
+                    </tr>
+                    {{end}}
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
 {{end}}
 
 <!-- ==================== Open Incidents ==================== -->
 {{if .OpenIncidents}}
-<h2 class="section-heading">Current Incidents</h2>
-<div class="incident-list">
-    {{range .OpenIncidents}}
-    <div class="incident-card incident-open">
-        <div class="incident-indicator"></div>
-        <div class="incident-content">
-            <div class="incident-title">{{.Title}}</div>
-            <div class="incident-meta">
-                Started {{.StartedAt.Format "Jan 02 15:04"}} &mdash; Duration: {{incidentDuration .}}
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Current Incidents</h2>
+    </header>
+    <div class="card">
+        <div class="card-b">
+            {{range .OpenIncidents}}
+            <div class="incident incident-large">
+                <div class="incident-rail incident-critical"></div>
+                <div>
+                    <div class="incident-head">
+                        <span class="incident-id">#{{.ID}}</span>
+                        <span class="incident-title">{{.Title}}</span>
+                        <span class="incident-host">started {{.StartedAt.Format "Jan 02 15:04"}}</span>
+                    </div>
+                    {{if .Message}}<div class="incident-msg">{{.Message}}</div>{{end}}
+                    <div class="incident-meta"><span>duration</span><span>{{incidentDuration .}}</span></div>
+                </div>
             </div>
-            {{if .Message}}<div class="incident-message">{{.Message}}</div>{{end}}
+            {{end}}
         </div>
     </div>
-    {{end}}
-</div>
+</section>
 {{end}}
 
 <!-- ==================== Past Incidents ==================== -->
 {{if .RecentIncidents}}
-<h2 class="section-heading">Past Incidents (7 days)</h2>
-<div class="table-card">
-<table>
-    <thead>
-        <tr>
-            <th>Title</th>
-            <th>Started</th>
-            <th>Resolved</th>
-            <th>Duration</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .RecentIncidents}}
-        <tr>
-            <td>{{.Title}}</td>
-            <td>{{.StartedAt.Format "Jan 02 15:04"}}</td>
-            <td>{{if .ResolvedAt}}{{.ResolvedAt.Format "Jan 02 15:04"}}{{else}}<span class="badge badge-down">Ongoing</span>{{end}}</td>
-            <td>{{incidentDuration .}}</td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
-</div>
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Past Incidents · 7 days</h2>
+    </header>
+    <div class="card">
+        <div class="tbl-wrap">
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Started</th>
+                        <th>Resolved</th>
+                        <th>Duration</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .RecentIncidents}}
+                    <tr>
+                        <td class="strong">{{.Title}}</td>
+                        <td class="mono muted">{{.StartedAt.Format "Jan 02 15:04"}}</td>
+                        <td class="mono muted">{{if .ResolvedAt}}{{.ResolvedAt.Format "Jan 02 15:04"}}{{else}}<span class="pill pill-down">ongoing</span>{{end}}</td>
+                        <td class="mono">{{incidentDuration .}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
 {{end}}
 
 {{end}}

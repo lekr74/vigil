@@ -3123,6 +3123,111 @@ footer.app-footer {
   height: 13px;
 }
 
+/* ---------- Status page banner + per-service rows ---------- */
+
+.status-banner-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 24px;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  margin-bottom: 18px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+.status-banner-card::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--text-3);
+}
+.status-card-up::before { background: linear-gradient(90deg, transparent, var(--up), transparent); }
+.status-card-degraded::before { background: linear-gradient(90deg, transparent, var(--degraded), transparent); }
+.status-card-down::before { background: linear-gradient(90deg, transparent, var(--down), transparent); }
+
+.status-banner-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.status-card-up .status-banner-icon { color: var(--up); }
+.status-card-degraded .status-banner-icon { color: var(--degraded); }
+.status-card-down .status-banner-icon { color: var(--down); }
+.status-banner-icon .vi { width: 22px; height: 22px; }
+
+.status-banner-text { display: flex; flex-direction: column; gap: 2px; }
+.status-banner-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+[data-theme="vellum"] .status-banner-title {
+  letter-spacing: -0.005em;
+  font-weight: 500;
+  font-size: 22px;
+}
+.status-banner-sub {
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+[data-theme="vellum"] .status-banner-sub {
+  font-family: 'Inter', sans-serif;
+}
+
+.status-service-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--border);
+  gap: 12px;
+}
+.status-service-row:last-child { border-bottom: none; }
+.status-service-name { color: var(--text); font-size: 13px; }
+
+/* Key/value grid (Integrations panel, host detail Info card, …) */
+.kv-grid {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 8px 16px;
+  margin: 0;
+  font-size: 13px;
+}
+.kv-grid dt {
+  color: var(--text-3);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  align-self: center;
+}
+[data-theme="vellum"] .kv-grid dt {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.kv-grid dd {
+  margin: 0;
+  color: var(--text);
+  align-self: center;
+}
+@media (max-width: 700px) {
+  .kv-grid { grid-template-columns: 1fr; gap: 4px 0; }
+  .kv-grid dt { margin-top: 8px; }
+}
+
 /* Inline emoji icon next to a label */
 .grp-icon-inline {
   display: inline-block;
