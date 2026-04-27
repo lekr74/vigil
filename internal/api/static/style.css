@@ -2818,6 +2818,156 @@ footer.app-footer {
   padding: 12px 16px;
 }
 
+/* ---------- Live operations card ---------- */
+
+.live-section .section-h {
+  align-items: center;
+}
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent);
+  background: var(--accent-bg);
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+[data-theme="vellum"] .live-badge {
+  letter-spacing: 0.04em;
+}
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse-down 1.2s ease-in-out infinite;
+}
+
+.live-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) 1fr;
+  gap: 12px;
+}
+@media (max-width: 900px) {
+  .live-grid { grid-template-columns: 1fr; }
+}
+
+.live-counter-card,
+.live-logs-card {
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 16px 18px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ops-metric-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-3);
+  font-weight: 600;
+}
+[data-theme="vellum"] .ops-metric-label {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+}
+.ops-metric-value {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.05;
+  margin: 4px 0 4px;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.ops-metric-unit {
+  font-size: 14px;
+  color: var(--text-3);
+  font-weight: 500;
+}
+.ops-metric-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-3);
+}
+[data-theme="vellum"] .ops-metric-meta {
+  font-family: 'Inter', sans-serif;
+}
+
+.live-num {
+  display: inline-block;
+  transition: color 200ms ease, transform 200ms ease;
+}
+.live-num.bumped {
+  color: var(--accent);
+  animation: live-bump 600ms ease;
+}
+@keyframes live-bump {
+  0%   { color: var(--accent); transform: scale(1.06); }
+  100% { color: var(--text);   transform: scale(1); }
+}
+
+.live-logs-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.logs {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 10px 12px;
+  max-height: 240px;
+  min-height: 160px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+[data-theme="vellum"] .logs {
+  background: var(--bg-2);
+}
+.log {
+  display: grid;
+  grid-template-columns: 64px 50px 1fr;
+  gap: 10px;
+  padding: 1px 0;
+  line-height: 1.5;
+  animation: log-in 220ms ease;
+}
+@keyframes log-in {
+  from { opacity: 0; transform: translateX(-4px); }
+  to   { opacity: 1; transform: none; }
+}
+.log-time { color: var(--text-3); }
+.log-lvl  { font-weight: 600; letter-spacing: 0.04em; }
+.log-lvl-info  { color: var(--info); }
+.log-lvl-warn  { color: var(--degraded); }
+.log-lvl-error { color: var(--down); }
+.log-lvl-debug { color: var(--text-3); }
+.log-txt {
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.log-error .log-txt { color: var(--text); }
+
 /* Incident styling (legacy, slimmed down) */
 .incident {
   display: grid;

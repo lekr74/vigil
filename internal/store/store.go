@@ -53,6 +53,7 @@ type RelationalStore interface {
 	GetActiveCheckLatestForHost(hostID int64) ([]ActiveCheckLatest, error)
 	GetAllActiveCheckLatest() ([]ActiveCheckLatest, error)
 	GetFailingActiveChecks() ([]ActiveCheckLatest, error)
+	CountChecksRunSince(since time.Time) (int, error)
 
 	CreateSentinel(s *Sentinel) error
 	GetSentinel(id int64) (*Sentinel, error)

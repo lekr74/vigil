@@ -57,6 +57,33 @@
 </div>
 {{end}}
 
+<!-- ==================== Live operations ==================== -->
+<section class="section live-section">
+    <header class="section-h">
+        <h2 class="section-h-title">Live operations</h2>
+        <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+    </header>
+    <div class="live-grid">
+        <div class="card live-counter-card">
+            <div class="ops-metric-label">Active checks · last minute</div>
+            <div class="ops-metric-value">
+                <span class="live-num" id="live-checks-per-min">—</span>
+                <span class="ops-metric-unit">/ min</span>
+            </div>
+            <div class="ops-metric-meta" id="live-checks-meta">awaiting first poll…</div>
+        </div>
+        <div class="card live-logs-card">
+            <div class="live-logs-h">
+                <span class="ops-metric-label">Audit stream</span>
+                <span class="muted mono" id="live-logs-meta"></span>
+            </div>
+            <div class="logs" id="live-logs">
+                <div class="log log-info"><span class="log-time">--:--:--</span><span class="log-lvl log-lvl-info">…</span><span class="log-txt">connecting to live feed</span></div>
+            </div>
+        </div>
+    </div>
+</section>
+
 <!-- ==================== Service Groups grid ==================== -->
 {{if .Summary.Groups}}
 <section class="section">

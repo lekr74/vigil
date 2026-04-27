@@ -123,6 +123,9 @@ func (s *SQLiteStore) GetAllActiveCheckLatest() ([]ActiveCheckLatest, error) {
 func (s *SQLiteStore) GetFailingActiveChecks() ([]ActiveCheckLatest, error) {
 	return db.GetFailingActiveChecks(s.db)
 }
+func (s *SQLiteStore) CountChecksRunSince(since time.Time) (int, error) {
+	return db.CountChecksRunSince(s.db, since)
+}
 func (s *SQLiteStore) CreateSentinel(sent *Sentinel) error     { return db.CreateSentinel(s.db, sent) }
 func (s *SQLiteStore) GetSentinel(id int64) (*Sentinel, error) { return db.GetSentinel(s.db, id) }
 func (s *SQLiteStore) GetSentinelByName(name string) (*Sentinel, error) {

@@ -218,6 +218,7 @@ func registerProtectedRoutes(r chi.Router, s *Server) {
 
 			// Dashboard, Audit & Version
 			r.Get("/dashboard/summary", s.GetDashboardSummary)
+			r.Get("/dashboard/live", s.GetDashboardLive)
 			r.Get("/audit", s.ListAudit)
 			r.Get("/version", s.GetVersion)
 		})
