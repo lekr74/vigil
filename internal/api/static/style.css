@@ -2110,3 +2110,375 @@ button.loading::after {
   font-family: 'Inter', sans-serif;
   font-weight: 500;
 }
+
+/* ============================================================
+   SHELL — sidebar 232px + topbar 56px (Phase 2)
+   Replaces the old fixed top nav. Old <nav> styles still exist
+   in this file but match no element on the page.
+   ============================================================ */
+
+.app {
+  display: grid;
+  grid-template-columns: 232px 1fr;
+  min-height: 100vh;
+  background: var(--bg);
+  position: relative;
+}
+
+/* Subtle grid backdrop on sharp themes (vellum stays clean). */
+.app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+  pointer-events: none;
+  z-index: 0;
+  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+[data-theme="vellum"] .app::before { display: none; }
+
+/* The right-hand column hosting topbar + content. */
+.main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ============================================================
+   SIDEBAR
+   ============================================================ */
+
+.sidebar {
+  background: var(--bg-1);
+  border-right: 1px solid var(--border);
+  padding: 18px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  z-index: 10;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 6px 14px;
+  border-bottom: 1px solid var(--border);
+  text-decoration: none;
+  color: var(--accent);
+}
+.brand:hover { color: var(--accent); opacity: 0.85; }
+.brand-mark {
+  width: 32px; height: 32px;
+  background: var(--accent-bg);
+  border-radius: 8px;
+  display: grid; place-items: center;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.brand-mark svg { width: 22px; height: 22px; display: block; }
+.brand-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.18em;
+  color: var(--text);
+}
+[data-theme="vellum"] .brand-name {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.sidebar .nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  align-items: stretch;
+}
+.sidebar .nav-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--text-3);
+  padding: 12px 10px 6px;
+  font-weight: 600;
+}
+[data-theme="vellum"] .sidebar .nav-label {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+}
+
+.sidebar .nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background 120ms ease, color 120ms ease;
+  position: relative;
+}
+.sidebar .nav-item:hover { background: var(--bg-2); color: var(--text); }
+.sidebar .nav-item.active {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+.sidebar .nav-item.active::before {
+  content: ""; position: absolute; left: -12px; top: 6px; bottom: 6px; width: 2px;
+  background: var(--accent);
+  border-radius: 0 2px 2px 0;
+}
+.sidebar .nav-item .vi {
+  width: 16px; height: 16px;
+  flex-shrink: 0;
+}
+
+/* Sidebar footer: status strip + user. */
+.side-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.status-strip {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 8px 10px;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.status-strip-row {
+  display: flex; align-items: center; gap: 8px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.status-strip-meta {
+  font-family: var(--font-mono);
+  color: var(--text-3);
+  font-size: 10px;
+  padding-left: 16px;
+  white-space: nowrap;
+}
+.user {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 6px;
+  border-top: 1px dashed var(--border);
+}
+.avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent-bg); color: var(--accent);
+  display: grid; place-items: center;
+  font-family: var(--font-mono); font-weight: 600; font-size: 11px;
+  border: 1px solid var(--border);
+}
+.user-info { min-width: 0; }
+.user-name {
+  font-size: 12px; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.user-role {
+  font-size: 10px; color: var(--text-3);
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+[data-theme="vellum"] .user-role {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-family: 'Inter', sans-serif;
+}
+.user-logout {
+  width: 28px; height: 28px;
+  display: grid; place-items: center;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+  text-decoration: none;
+  transition: color 120ms ease, background 120ms ease;
+}
+.user-logout:hover {
+  color: var(--down);
+  background: var(--down-bg);
+}
+.user-logout .vi { width: 16px; height: 16px; }
+
+/* ============================================================
+   TOPBAR (sticky inside .main)
+   ============================================================ */
+
+.topbar {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-1) 88%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  position: sticky; top: 0;
+  z-index: 9;
+  min-height: 56px;
+}
+[data-theme="vellum"] .topbar {
+  background: rgba(251, 247, 238, 0.78);
+}
+
+.topbar-burger {
+  display: none;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  cursor: pointer;
+  padding: 6px;
+  line-height: 1;
+}
+.topbar-burger .vi { width: 18px; height: 18px; }
+.topbar-burger:hover { color: var(--text); }
+
+.topbar-left { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.page-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  margin: 0;
+  text-transform: uppercase;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+[data-theme="vellum"] .page-title {
+  text-transform: none;
+  letter-spacing: -0.01em;
+  font-weight: 500;
+}
+
+/* Hide redundant <h1> inside per-page .page-header
+   (the page title now lives in the topbar). The .page-header
+   div remains visible for the action buttons it usually hosts. */
+main.container .page-header h1 { display: none; }
+main.container .page-header { padding-top: 0; }
+
+.topbar-search {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 6px 10px;
+  max-width: 480px;
+  color: var(--text-3);
+  justify-self: start;
+  width: 100%;
+}
+.topbar-search .vi { width: 14px; height: 14px; }
+.topbar-search input {
+  background: none; border: none; outline: none;
+  flex: 1; color: var(--text);
+  font-family: var(--font-body); font-size: 12px;
+  min-width: 0;
+}
+.topbar-search input:disabled { cursor: not-allowed; opacity: 0.7; }
+.topbar-search kbd {
+  font-family: var(--font-mono); font-size: 10px;
+  background: var(--bg-3); padding: 2px 5px; border-radius: 3px;
+  color: var(--text-3); border: 1px solid var(--border);
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: end;
+}
+
+.clock {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-1);
+}
+.clock-label {
+  color: var(--text-3);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+.clock-val {
+  color: var(--accent);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  min-width: 64px;
+  text-align: right;
+}
+
+/* ============================================================
+   CONTENT AREA — overrides for the new shell
+   The old .container had top padding compensating for fixed nav.
+   Now the topbar is in flow inside .main.
+   ============================================================ */
+
+main.container {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 24px;
+  padding-top: 24px;
+  width: 100%;
+}
+footer.app-footer {
+  max-width: 1600px;
+  margin: 0 auto;
+  text-align: center;
+  padding: 16px 24px 24px;
+  color: var(--text-3);
+  font-size: 11px;
+  border-top: none;
+}
+
+/* ============================================================
+   RESPONSIVE — collapse sidebar under 900px
+   ============================================================ */
+
+@media (max-width: 900px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    width: 232px;
+    transform: translateX(-100%);
+    transition: transform 200ms ease;
+    box-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .topbar-burger { display: grid; place-items: center; }
+  .topbar { grid-template-columns: auto 1fr auto auto; }
+  .topbar-search { display: none; }
+  main.container { padding: 16px; }
+}
+
+/* Hide the legacy hamburger and nav-links blocks if they ever
+   render — they belong to the old horizontal nav. */
+.nav-hamburger { display: none !important; }

@@ -10,3 +10,5 @@ vigil.support123.fr-storage-secrets.local.md
 .venv/
 public/
 inspiration/
+config.local.yaml
+config.local.*.yaml

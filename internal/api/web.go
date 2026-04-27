@@ -76,6 +76,13 @@ var funcMap = template.FuncMap{
 	"sub":       func(a, b int) int { return a - b },
 	"hasPrefix": strings.HasPrefix,
 	"split":     strings.Split,
+	"upper":     strings.ToUpper,
+	"initial": func(s string) string {
+		if s == "" {
+			return "?"
+		}
+		return strings.ToUpper(string([]rune(s)[0]))
+	},
 	"deref": func(p *int64) int64 {
 		if p != nil {
 			return *p

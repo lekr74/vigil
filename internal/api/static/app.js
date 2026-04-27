@@ -1315,6 +1315,7 @@ document.addEventListener('click', (e) => {
 
     switch (action) {
         case 'toggle-nav': toggleNav(); break;
+        case 'toggle-sidebar': toggleSidebar(); break;
         case 'toggle-palette': togglePaletteMenu(); break;
         case 'toggle-filter': toggleFilter(); break;
 

@@ -21,6 +21,24 @@ function toggleNav() {
     if (l) l.classList.toggle('open');
 }
 
+function toggleSidebar() {
+    var s = document.getElementById('sidebar');
+    if (s) s.classList.toggle('open');
+}
+
+// UTC clock — ticks once per second.
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+function tickUtcClock() {
+    var el = document.getElementById('utc-clock');
+    if (!el) return;
+    var d = new Date();
+    el.textContent = pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ':' + pad2(d.getUTCSeconds());
+}
+document.addEventListener('DOMContentLoaded', function () {
+    tickUtcClock();
+    setInterval(tickUtcClock, 1000);
+});
+
 function updatePaletteLabel(t) {
     document.querySelectorAll('.palette-option').forEach(function (b) {
         b.classList.toggle('active', b.getAttribute('data-palette') === t);
