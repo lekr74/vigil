@@ -2292,6 +2292,14 @@ main.container .page-header { padding-top: 0; }
   border: 1px solid var(--border);
   border-radius: var(--r-md);
   background: var(--bg-1);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+.clock:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+.clock:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-bg);
 }
 .clock-label {
   color: var(--text-3);

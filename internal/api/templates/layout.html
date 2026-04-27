@@ -68,10 +68,10 @@
                     <kbd>⌘K</kbd>
                 </div>
                 <div class="topbar-right">
-                    <div class="clock" title="UTC clock">
-                        <span class="clock-label">UTC</span>
-                        <span class="clock-val" id="utc-clock">--:--:--</span>
-                    </div>
+                    <button type="button" class="clock" data-action="toggle-clock-mode" title="Click to switch between local time and UTC">
+                        <span class="clock-label" id="clock-label">…</span>
+                        <span class="clock-val" id="clock-val">--:--:--</span>
+                    </button>
                     <div class="palette-picker" id="palette-picker">
                         <button class="palette-toggle" data-action="toggle-palette" aria-label="Choose palette" aria-haspopup="menu" aria-expanded="false">
                             {{icon "vi-palette"}}

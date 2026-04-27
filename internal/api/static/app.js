@@ -1317,6 +1317,7 @@ document.addEventListener('click', (e) => {
         case 'toggle-nav': toggleNav(); break;
         case 'toggle-sidebar': toggleSidebar(); break;
         case 'toggle-palette': togglePaletteMenu(); break;
+        case 'toggle-clock-mode': toggleClockMode(); break;
         case 'toggle-filter': toggleFilter(); break;
 
         case 'open-dialog': openDialog(el.dataset.dialog); break;

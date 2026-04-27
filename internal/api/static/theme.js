@@ -26,17 +26,51 @@ function toggleSidebar() {
     if (s) s.classList.toggle('open');
 }
 
-// UTC clock — ticks once per second.
+// Topbar clock — ticks once per second. Defaults to local time;
+// click toggles between local and UTC; choice persisted in localStorage.
 function pad2(n) { return n < 10 ? '0' + n : '' + n; }
-function tickUtcClock() {
-    var el = document.getElementById('utc-clock');
+
+function getClockMode() {
+    return localStorage.getItem('vigil-clock-tz') === 'utc' ? 'utc' : 'local';
+}
+
+function localTzShort() {
+    try {
+        var parts = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(new Date());
+        for (var i = 0; i < parts.length; i++) {
+            if (parts[i].type === 'timeZoneName') return parts[i].value;
+        }
+    } catch (e) {}
+    return 'LOC';
+}
+
+function tickClock() {
+    var el = document.getElementById('clock-val');
+    var lbl = document.getElementById('clock-label');
     if (!el) return;
     var d = new Date();
-    el.textContent = pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ':' + pad2(d.getUTCSeconds());
+    var mode = getClockMode();
+    var h, m, s, label;
+    if (mode === 'utc') {
+        h = d.getUTCHours(); m = d.getUTCMinutes(); s = d.getUTCSeconds();
+        label = 'UTC';
+    } else {
+        h = d.getHours(); m = d.getMinutes(); s = d.getSeconds();
+        label = localTzShort();
+    }
+    el.textContent = pad2(h) + ':' + pad2(m) + ':' + pad2(s);
+    if (lbl) lbl.textContent = label;
 }
+
+function toggleClockMode() {
+    var cur = getClockMode();
+    localStorage.setItem('vigil-clock-tz', cur === 'utc' ? 'local' : 'utc');
+    tickClock();
+}
+
 document.addEventListener('DOMContentLoaded', function () {
-    tickUtcClock();
-    setInterval(tickUtcClock, 1000);
+    tickClock();
+    setInterval(tickClock, 1000);
 });
 
 function updatePaletteLabel(t) {
