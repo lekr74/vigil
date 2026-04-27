@@ -5,77 +5,103 @@
 {{$cs := .CheckSummaries}}
 {{$gm := .GroupMap}}
 {{$filter := .Filter}}
-<div class="page-header">
-    <h1>Hosts</h1>
-    <div class="header-actions">
-        <button class="btn btn-secondary btn-icon" data-action="toggle-filter" title="Filter">{{icon "vi-search"}}</button>
-        <button class="btn btn-primary" data-action="open-dialog" data-dialog="add-host-dialog">+ Add</button>
-    </div>
-</div>
 
-<form method="get" action="/hosts" id="filter-panel" class="filter-panel" {{if not (or $filter.search $filter.tag $filter.group)}}hidden{{end}}>
-    <div class="filter-row">
-        <input type="text" name="search" placeholder="Search hostname..." value="{{$filter.search}}">
-        <input type="text" name="tag" placeholder="Tag (key:value)..." value="{{$filter.tag}}">
-        {{if .ClientValues}}
-        <select onchange="if(this.value){document.querySelector('input[name=tag]').value='client:'+this.value;this.form.submit()}">
-            <option value="">Filter by client...</option>
-            {{range .ClientValues}}<option value="{{.}}" {{if eq $filter.tag (printf "client:%s" .)}}selected{{end}}>{{.}}</option>{{end}}
-        </select>
-        {{end}}
-        <select name="group">
-            <option value="">All groups</option>
-            {{range .Groups}}
-            <option value="{{.Name}}" {{if eq $filter.group .Name}}selected{{end}}>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
-            {{end}}
-        </select>
-        <button type="submit" class="btn btn-primary btn-sm">Apply</button>
-        {{if or $filter.search $filter.tag $filter.group}}<a href="/hosts" class="btn-clear">Clear</a>{{end}}
+<form method="get" action="/hosts" class="toolbar toolbar-form">
+    <div class="toolbar-search">
+        {{icon "vi-search"}}
+        <input type="search" name="search" placeholder="Search hostnames…" value="{{$filter.search}}" autocomplete="off">
     </div>
+
+    <select name="group" class="select-sm" onchange="this.form.submit()">
+        <option value="">All groups</option>
+        {{range .Groups}}
+        <option value="{{.Name}}" {{if eq $filter.group .Name}}selected{{end}}>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</option>
+        {{end}}
+    </select>
+
+    {{if .ClientValues}}
+    <select class="select-sm" onchange="if(this.value){document.querySelector('input[name=tag]').value='client:'+this.value;this.form.submit()}">
+        <option value="">All clients</option>
+        {{range .ClientValues}}<option value="{{.}}" {{if eq $filter.tag (printf "client:%s" .)}}selected{{end}}>{{.}}</option>{{end}}
+    </select>
+    {{end}}
+
+    <input type="text" name="tag" placeholder="tag (key:value)…" value="{{$filter.tag}}" class="toolbar-tag-input">
+
+    <div class="spacer"></div>
+
+    {{if or $filter.search $filter.tag $filter.group}}
+        <a href="/hosts" class="btn-ghost-sm">Clear filters</a>
+    {{end}}
+    <button type="submit" class="btn-ghost-sm">Apply</button>
+    <button type="button" class="btn-primary-sm" data-action="open-dialog" data-dialog="add-host-dialog">+ Add host</button>
 </form>
 
-<div class="table-card">
-<table id="hosts-table">
-    <thead>
-        <tr>
-            <th class="sortable" data-sort="text">Hostname</th>
-            <th class="sortable" data-sort="text">Display Name</th>
-            <th class="sortable" data-sort="text">Group</th>
-            <th class="sortable" data-sort="status">Status</th>
-            <th>Tags</th>
-            <th class="sortable" data-sort="text">Created</th>
-            <th>Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Hosts}}
-        <tr>
-            <td><a href="/hosts/{{.ID}}"><strong>{{.Hostname}}</strong></a></td>
-            <td>{{.DisplayName}}</td>
-            <td>{{if .GroupID}}<span class="badge badge-info">{{index $gm (deref .GroupID)}}</span>{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
-            <td>{{with index $cs .ID}}{{if eq .Present .Expected}}<span class="badge badge-up">{{icon "vi-status-up"}} {{.Present}}/{{.Expected}}</span>{{else}}<span class="badge badge-degraded">{{icon "vi-status-degraded"}} {{.Present}}/{{.Expected}}</span>{{end}}{{else}}<span class="badge badge-neutral">-</span>{{end}}</td>
-            <td>
-                {{if .Tags}}<div class="tag-list">{{range $i, $t := split .Tags ", "}}<span class="tag">{{$t}}</span>{{end}}</div>{{end}}
-            </td>
-            <td><small>{{.CreatedAt.Format "2006-01-02"}}</small></td>
-            <td>
-                <div class="actions">
-                    <button class="btn-icon-sm" title="Edit" data-edit="{{json .}}" data-action="handle-edit" data-dialog="edit-host-dialog">{{icon "vi-edit"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Hostname}}" data-action="confirm-delete-host" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
-                </div>
-            </td>
-        </tr>
-        {{else}}
-        <tr><td colspan="7">
-            <div class="empty-state">
-                <div class="empty-icon">{{icon "vi-hosts"}}</div>
-                <p>No hosts found</p>
-                <p class="empty-hint">Add your first host to get started</p>
-            </div>
-        </td></tr>
-        {{end}}
-    </tbody>
-</table>
+<div class="card">
+    <div class="tbl-wrap">
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th class="sortable" data-sort="text">Hostname</th>
+                    <th class="sortable" data-sort="text">Display name</th>
+                    <th class="sortable" data-sort="text">Group</th>
+                    <th class="sortable" data-sort="status">Coverage</th>
+                    <th>Tags</th>
+                    <th class="sortable" data-sort="text">Created</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Hosts}}
+                {{$summary := index $cs .ID}}
+                <tr class="row-link">
+                    <td class="dot-cell">
+                        {{if $summary}}
+                            {{if eq $summary.Present $summary.Expected}}<span class="dot dot-up" title="all expected services present"></span>
+                            {{else if gt $summary.Present 0}}<span class="dot dot-degraded" title="partial coverage"></span>
+                            {{else}}<span class="dot dot-down" title="no expected service present"></span>{{end}}
+                        {{else}}<span class="dot dot-neutral" title="no expectations"></span>{{end}}
+                    </td>
+                    <td class="strong"><a href="/hosts/{{.ID}}" class="cell-link">{{.Hostname}}</a></td>
+                    <td>{{if .DisplayName}}{{.DisplayName}}{{else}}<span class="muted">—</span>{{end}}</td>
+                    <td>{{if .GroupID}}<span class="grp-pill">{{index $gm (deref .GroupID)}}</span>{{else}}<span class="muted">—</span>{{end}}</td>
+                    <td>
+                        {{if $summary}}
+                            <div class="cov-row">
+                                <span class="mono cov-val">{{$summary.Present}}/{{$summary.Expected}}</span>
+                                <div class="cov">
+                                    {{if gt $summary.Expected 0}}
+                                    <div class="cov-fill {{if eq $summary.Present $summary.Expected}}cov-up{{else if gt $summary.Present 0}}cov-degraded{{else}}cov-down{{end}}"
+                                         style="width:{{pct $summary.Present $summary.Expected}}%"></div>
+                                    {{end}}
+                                </div>
+                            </div>
+                        {{else}}<span class="muted">—</span>{{end}}
+                    </td>
+                    <td>
+                        {{if .Tags}}<div class="tag-list">{{range $i, $t := split .Tags ", "}}<span class="tag">{{$t}}</span>{{end}}</div>{{else}}<span class="muted">—</span>{{end}}
+                    </td>
+                    <td class="mono muted">{{.CreatedAt.Format "2006-01-02"}}</td>
+                    <td>
+                        <div class="row-actions">
+                            <button class="icon-btn-mini" title="Edit" data-edit="{{json .}}" data-action="handle-edit" data-dialog="edit-host-dialog">{{icon "vi-edit"}}</button>
+                            <button class="icon-btn-mini icon-btn-danger" title="Delete" data-name="{{.Hostname}}" data-action="confirm-delete-host" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
+                        </div>
+                    </td>
+                </tr>
+                {{else}}
+                <tr><td colspan="8">
+                    <div class="empty-state">
+                        <div class="empty-icon">{{icon "vi-hosts"}}</div>
+                        <p>No hosts found</p>
+                        <p class="empty-hint">Add your first host to get started</p>
+                    </div>
+                </td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
 </div>
 {{end}}
 

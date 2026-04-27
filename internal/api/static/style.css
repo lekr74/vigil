@@ -2818,6 +2818,178 @@ footer.app-footer {
   padding: 12px 16px;
 }
 
+/* ---------- Toolbar (filter row above tables) ---------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-card);
+}
+.toolbar-form { margin-top: 0; }
+.toolbar-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 5px 10px;
+  flex: 1;
+  max-width: 360px;
+  color: var(--text-3);
+  min-width: 180px;
+}
+.toolbar-search .vi { width: 14px; height: 14px; }
+.toolbar-search input {
+  background: none;
+  border: none;
+  outline: none;
+  flex: 1;
+  color: var(--text);
+  font-size: 12px;
+  font-family: var(--font-body);
+  min-width: 0;
+}
+.toolbar-tag-input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 5px 10px;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  outline: none;
+  width: 180px;
+}
+.toolbar-tag-input:focus {
+  border-color: var(--accent);
+}
+.spacer { flex: 1; }
+
+.btn-ghost-sm,
+.btn-primary-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  font-size: 11px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-family: var(--font-body);
+  font-weight: 500;
+  border: 1px solid var(--border);
+  letter-spacing: 0.02em;
+  transition: all 120ms ease;
+  white-space: nowrap;
+  text-decoration: none;
+  line-height: 1;
+}
+.btn-ghost-sm {
+  background: var(--bg-2);
+  color: var(--text-2);
+}
+.btn-ghost-sm:hover {
+  background: var(--bg-3);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.btn-primary-sm {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.btn-primary-sm:hover {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+}
+
+/* ---------- Table extras for the new shell ---------- */
+
+.tbl .dot-cell {
+  width: 14px;
+  padding-left: 14px;
+  padding-right: 0;
+}
+.tbl .dot-cell + td { padding-left: 12px; }
+
+.cell-link {
+  color: inherit;
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+.cell-link:hover { color: var(--accent); }
+
+.row-actions {
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.icon-btn-mini {
+  width: 26px;
+  height: 26px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-3);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+.icon-btn-mini:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.icon-btn-mini.icon-btn-danger:hover {
+  color: var(--down);
+  border-color: var(--down);
+}
+.icon-btn-mini .vi {
+  width: 13px;
+  height: 13px;
+}
+
+/* Group pill (used in host rows) */
+.grp-pill {
+  font-size: 11px;
+  background: var(--bg-2);
+  color: var(--text);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  font-family: var(--font-body);
+  display: inline-block;
+}
+
+/* Coverage row inline with mono count */
+.cov-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 140px;
+}
+.cov-val {
+  font-size: 10px;
+  min-width: 36px;
+  color: var(--text-2);
+}
+
+/* Tag list inline */
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
 /* ---------- Live operations card ---------- */
 
 .live-section .section-h {
