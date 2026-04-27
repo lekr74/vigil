@@ -83,6 +83,24 @@ var funcMap = template.FuncMap{
 		}
 		return strings.ToUpper(string([]rune(s)[0]))
 	},
+	"timeAgo": func(t time.Time) string {
+		if t.IsZero() {
+			return "—"
+		}
+		d := time.Since(t)
+		switch {
+		case d < 0:
+			return t.Format("15:04")
+		case d < time.Minute:
+			return fmt.Sprintf("%ds ago", int(d.Seconds()))
+		case d < time.Hour:
+			return fmt.Sprintf("%dm ago", int(d.Minutes()))
+		case d < 24*time.Hour:
+			return fmt.Sprintf("%dh ago", int(d.Hours()))
+		default:
+			return fmt.Sprintf("%dd ago", int(d.Hours()/24))
+		}
+	},
 	"deref": func(p *int64) int64 {
 		if p != nil {
 			return *p
@@ -808,8 +826,26 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		return mailboxDomains[i].Domain < mailboxDomains[j].Domain
 	})
 
+	// Hero KPIs: per-host check summary + most recent activity timestamp.
+	hostSummaries, _ := s.dataStore().GetHostCheckSummaries()
+	checkSummary, _ := hostSummaries[host.ID]
+	hasCheckSummary := checkSummary.Expected > 0 || checkSummary.Present > 0
+	var lastCheckedAt time.Time
+	for _, c := range checks {
+		if c.CheckedAt.After(lastCheckedAt) {
+			lastCheckedAt = c.CheckedAt
+		}
+	}
+	for _, ac := range activeChecks {
+		if ac.CheckedAt.After(lastCheckedAt) {
+			lastCheckedAt = ac.CheckedAt
+		}
+	}
+
 	data := map[string]any{
 		"Host":              host,
+		"CheckSummary":      nil,
+		"LastCheckedAt":     lastCheckedAt,
 		"Checks":            checks,
 		"ActiveChecks":      activeChecks,
 		"Aliases":           aliases,
@@ -841,6 +877,9 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		"QueueUpdatedAt":    queueUpdatedAt,
 		"MailboxDomains":    mailboxDomains,
 		"MailboxUpdatedAt":  mailboxUpdatedAt,
+	}
+	if hasCheckSummary {
+		data["CheckSummary"] = checkSummary
 	}
 
 	renderTemplate(w, "host_detail.html", s.newPageData(r, host.Hostname, data))

@@ -2818,6 +2818,171 @@ footer.app-footer {
   padding: 12px 16px;
 }
 
+/* ---------- Breadcrumb (host detail, etc.) ---------- */
+
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-3);
+  margin-bottom: 12px;
+}
+.breadcrumb a {
+  color: var(--text-2);
+  text-decoration: none;
+  transition: color 120ms ease;
+}
+.breadcrumb a:hover { color: var(--accent); }
+.bc-sep { color: var(--text-3); }
+
+/* ---------- Host hero card (host detail page) ---------- */
+
+.host-hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 24px;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 20px 24px;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-card);
+}
+.host-hero::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0.5;
+}
+.host-hero-l {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  min-width: 0;
+}
+.host-hero-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.host-hero-icon .dot {
+  width: 14px;
+  height: 14px;
+}
+.host-hero-info { min-width: 0; }
+.host-hero-name {
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: var(--text);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-theme="vellum"] .host-hero-name {
+  letter-spacing: -0.005em;
+  font-weight: 500;
+}
+.host-hero-display {
+  font-size: 13px;
+  color: var(--text-2);
+  margin: 2px 0;
+}
+.host-hero-desc {
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.host-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.host-hero-r {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 8px 28px;
+  align-items: center;
+}
+.host-stat-l {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-3);
+  font-weight: 600;
+}
+[data-theme="vellum"] .host-stat-l {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+  font-weight: 500;
+}
+.host-stat-v {
+  font-size: 14px;
+  color: var(--text);
+  margin-top: 4px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.host-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.host-actions .btn-ghost-sm .vi {
+  width: 12px;
+  height: 12px;
+}
+
+@media (max-width: 1100px) {
+  .host-hero { grid-template-columns: 1fr; }
+  .host-hero-r { grid-template-columns: repeat(2, auto); }
+  .host-actions { justify-content: flex-start; }
+}
+
+/* ---------- Tab nav refinements (used by host detail) ---------- */
+
+.tabs {
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+  gap: 2px;
+}
+.tab-btn {
+  padding: 10px 14px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+  border-bottom-width: 2px;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.tab-btn:hover { color: var(--text); background: transparent; }
+.tab-btn.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+  background: transparent;
+}
+[data-theme="vellum"] .tab-btn { letter-spacing: 0; }
+
 /* ---------- Toolbar (filter row above tables) ---------- */
 
 .toolbar {

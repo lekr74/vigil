@@ -6,13 +6,59 @@
 {{$groupMap := .GroupMap}}
 {{$sentinelMap := .SentinelMap}}
 
-<div class="page-header">
-    <div>
-        <h1>{{.Host.Hostname}}</h1>
-        <p class="page-subtitle">{{.Host.DisplayName}} — {{.Host.Description}}</p>
+<nav class="breadcrumb">
+    <a href="/hosts">Hosts</a>
+    <span class="bc-sep">/</span>
+    <span class="mono">{{.Host.Hostname}}</span>
+</nav>
+
+<section class="host-hero">
+    <div class="host-hero-l">
+        <div class="host-hero-icon">
+            {{if .CheckSummary}}
+                {{if eq .CheckSummary.Present .CheckSummary.Expected}}<span class="dot dot-up"></span>
+                {{else if gt .CheckSummary.Present 0}}<span class="dot dot-degraded"></span>
+                {{else}}<span class="dot dot-down"></span>{{end}}
+            {{else}}<span class="dot dot-neutral"></span>{{end}}
+        </div>
+        <div class="host-hero-info">
+            <div class="host-hero-name mono">{{.Host.Hostname}}</div>
+            {{if .Host.DisplayName}}<div class="host-hero-display">{{.Host.DisplayName}}</div>{{end}}
+            {{if .Host.Description}}<div class="host-hero-desc muted">{{.Host.Description}}</div>{{end}}
+            <div class="host-hero-tags">
+                {{if .Host.GroupID}}<span class="grp-pill">{{index $groupMap (deref .Host.GroupID)}}</span>{{end}}
+                {{if .HostTags}}{{range .HostTags}}<span class="tag">{{.Key}}:{{.Value}}</span>{{end}}{{end}}
+            </div>
+        </div>
     </div>
-    <button class="btn btn-secondary" data-edit="{{json .Host}}" data-action="handle-edit" data-dialog="edit-host-dialog">Edit Host</button>
-</div>
+    <div class="host-hero-r">
+        <div class="host-stat">
+            <div class="host-stat-l">Status</div>
+            <div class="host-stat-v">
+                {{if .CheckSummary}}
+                    {{if eq .CheckSummary.Present .CheckSummary.Expected}}<span class="pill pill-up">UP</span>
+                    {{else if gt .CheckSummary.Present 0}}<span class="pill pill-degraded">DEGRADED</span>
+                    {{else}}<span class="pill pill-down">DOWN</span>{{end}}
+                {{else}}<span class="pill pill-neutral">unknown</span>{{end}}
+            </div>
+        </div>
+        <div class="host-stat">
+            <div class="host-stat-l">Services</div>
+            <div class="host-stat-v mono">{{if .CheckSummary}}{{.CheckSummary.Present}}/{{.CheckSummary.Expected}}{{else}}—{{end}}</div>
+        </div>
+        <div class="host-stat">
+            <div class="host-stat-l">Active checks</div>
+            <div class="host-stat-v mono">{{len .PluginChecks}}</div>
+        </div>
+        <div class="host-stat">
+            <div class="host-stat-l">Last check</div>
+            <div class="host-stat-v mono">{{if .LastCheckedAt}}{{timeAgo .LastCheckedAt}}{{else}}—{{end}}</div>
+        </div>
+    </div>
+    <div class="host-actions">
+        <button class="btn-ghost-sm" data-edit="{{json .Host}}" data-action="handle-edit" data-dialog="edit-host-dialog">{{icon "vi-edit"}} Edit host</button>
+    </div>
+</section>
 
 <!-- Tabs -->
 <div class="tabs">
