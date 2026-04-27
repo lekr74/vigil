@@ -3123,6 +3123,13 @@ footer.app-footer {
   height: 13px;
 }
 
+/* Inline emoji icon next to a label */
+.grp-icon-inline {
+  display: inline-block;
+  margin-right: 2px;
+  vertical-align: -1px;
+}
+
 /* Group pill (used in host rows) */
 .grp-pill {
   font-size: 11px;

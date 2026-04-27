@@ -984,10 +984,19 @@ func (s *Server) webServices(w http.ResponseWriter, r *http.Request) {
 	}
 
 	groups, _ := s.dataStore().ListServiceGroups()
+	groupMap := make(map[int64]string, len(groups))
+	for _, g := range groups {
+		name := g.DisplayName
+		if name == "" {
+			name = g.Name
+		}
+		groupMap[g.ID] = name
+	}
 
 	data := map[string]any{
 		"Services": services,
 		"Groups":   groups,
+		"GroupMap": groupMap,
 		"Filter": map[string]string{
 			"category": category,
 			"group_id": groupIDStr,

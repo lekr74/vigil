@@ -2,46 +2,58 @@
 {{define "content"}}
 
 {{with .Data}}
-<div class="page-header">
-    <h1>Service Groups</h1>
-    <button class="btn btn-primary" data-action="open-dialog" data-dialog="add-group-dialog">+ Add</button>
+
+<div class="toolbar">
+    <div class="spacer"></div>
+    <button class="btn-primary-sm" data-action="open-dialog" data-dialog="add-group-dialog">+ Add group</button>
 </div>
 
 {{if .Summary.Groups}}
-<div class="table-card">
-<table>
-    <thead>
-        <tr>
-            <th>Group</th>
-            <th>Services</th>
-            <th>Hosts</th>
-            <th>Gaps</th>
-            <th>Coverage</th>
-            <th>Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Summary.Groups}}
-        <tr>
-            <td>{{if .Icon}}{{.Icon}} {{end}}<a href="/groups/{{.ID}}"><strong>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</strong></a></td>
-            <td>{{.ServiceCount}}</td>
-            <td>{{.HostCount}}</td>
-            <td>{{if gt .GapCount 0}}<span class="badge badge-down">{{.GapCount}}</span>{{else}}<span class="badge badge-up">0</span>{{end}}</td>
-            <td>
-                {{if gt .HostCount 0}}
-                <progress value="{{sub .HostCount .GapCount}}" max="{{.HostCount}}"></progress>
-                {{else}}<span class="badge badge-neutral">-</span>{{end}}
-            </td>
-            <td>
-                <div class="actions">
-                    <button class="btn-icon-sm" title="Edit" data-edit="{{json .}}" data-action="handle-edit" data-dialog="edit-group-dialog">{{icon "vi-edit"}}</button>
-                    <button class="btn-icon-sm btn-icon-danger" title="Delete" data-name="{{.Name}}" data-action="confirm-delete-group" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
-                </div>
-            </td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
+<div class="card">
+    <div class="tbl-wrap">
+        <table class="tbl">
+            <thead>
+                <tr>
+                    <th>Group</th>
+                    <th>Services</th>
+                    <th>Hosts</th>
+                    <th>Gaps</th>
+                    <th>Coverage</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Summary.Groups}}
+                <tr class="row-link">
+                    <td class="strong">
+                        {{if .Icon}}<span class="grp-icon-inline">{{.Icon}}</span> {{end}}
+                        <a href="/groups/{{.ID}}" class="cell-link">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</a>
+                    </td>
+                    <td class="mono">{{.ServiceCount}}</td>
+                    <td class="mono">{{.HostCount}}</td>
+                    <td>{{if gt .GapCount 0}}<span class="pill pill-degraded">{{.GapCount}}</span>{{else}}<span class="pill pill-up">0</span>{{end}}</td>
+                    <td>
+                        {{if gt .HostCount 0}}
+                        <div class="cov-row">
+                            <span class="mono cov-val">{{pct (sub .HostCount .GapCount) .HostCount}}%</span>
+                            <div class="cov">
+                                <div class="cov-fill {{if gt .GapCount 0}}cov-degraded{{else}}cov-up{{end}}"
+                                     style="width:{{pct (sub .HostCount .GapCount) .HostCount}}%"></div>
+                            </div>
+                        </div>
+                        {{else}}<span class="muted">—</span>{{end}}
+                    </td>
+                    <td>
+                        <div class="row-actions">
+                            <button class="icon-btn-mini" title="Edit" data-edit="{{json .}}" data-action="handle-edit" data-dialog="edit-group-dialog">{{icon "vi-edit"}}</button>
+                            <button class="icon-btn-mini icon-btn-danger" title="Delete" data-name="{{.Name}}" data-action="confirm-delete-group" data-id="{{.ID}}">{{icon "vi-delete"}}</button>
+                        </div>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
 </div>
 {{else}}
 <div class="empty-state">

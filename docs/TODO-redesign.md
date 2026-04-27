@@ -64,7 +64,34 @@ L'utilisateur veut prendre du recul là-dessus avant qu'on développe.
 
 ---
 
-## 3. Search globale dans la topbar (`⌘K`)
+## 3. Découpage du host detail en 6 onglets
+
+**Statut :** différé. Phase 4b a livré le hero card + restyle des onglets,
+mais on a gardé les 3 onglets existants (Overview / Expectations /
+Settings) parce que le contenu "Active checks" et "Coverage" est déjà
+inline dans Overview, et "History" n'a pas encore de query dédiée.
+
+**Le design propose 6 onglets :**
+
+1. **Overview** — résumé, KPIs, sparkline d'uptime live.
+2. **Expectations** — services attendus avec pass/fail (déjà OK).
+3. **Active checks** — checks ciblant ce host avec bar chart des 10
+   derniers résultats. Aujourd'hui inline dans Overview, à isoler.
+4. **Coverage** — sentinels qui watchent ce host, avec pills régionales
+   et latence par sentinel. Pas encore représenté dans Vigil.
+5. **History** — timeline des transitions d'état (UP→DEGRADED→UP) avec
+   durées. **Manque la query DB** : il faut soit dériver de
+   `active_check_results` (lourd), soit utiliser la table `incidents`
+   (déjà existante, ne capture que les transitions DOWN), soit
+   ajouter une table `host_state_transitions`.
+6. **Settings** — host config (déjà OK).
+
+**Effort estimé :** 1 journée. Le gros morceau = History (décision sur
+la source) + Coverage (query "which sentinels watch this host").
+
+---
+
+## 4. Search globale dans la topbar (`⌘K`)
 
 **Statut :** placeholder visible, input désactivé.
 

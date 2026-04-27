@@ -2,46 +2,71 @@
 {{define "content"}}
 {{with .Data}}
 
-<div class="page-header">
-    <div>
-        <h1>{{if .Group.Icon}}{{.Group.Icon}} {{end}}{{if .Group.DisplayName}}{{.Group.DisplayName}}{{else}}{{.Group.Name}}{{end}}</h1>
-        <p class="page-subtitle">{{.Group.Description}}</p>
-    </div>
-    <div class="header-actions">
-        <button class="btn btn-secondary" data-edit="{{json .Group}}" data-action="handle-edit" data-dialog="edit-group-dialog">Edit</button>
-        <button class="btn btn-danger" data-action="confirm-delete-group" data-id="{{.Group.ID}}" data-name="{{if .Group.DisplayName}}{{.Group.DisplayName}}{{else}}{{.Group.Name}}{{end}}">Delete</button>
-    </div>
-</div>
+<nav class="breadcrumb">
+    <a href="/groups">Groups</a>
+    <span class="bc-sep">/</span>
+    <span>{{if .Group.DisplayName}}{{.Group.DisplayName}}{{else}}{{.Group.Name}}{{end}}</span>
+</nav>
 
-{{if .Services}}
-<h2>Services in this group</h2>
-<div class="table-card">
-<table>
-    <thead>
-        <tr>
-            <th>Service</th>
-            <th>Type</th>
-            <th>Category</th>
-            <th>Enabled</th>
-            <th>Interval</th>
-        </tr>
-    </thead>
-    <tbody>
-        {{range .Services}}
-        <tr>
-            <td>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
-            <td>{{.Type}}</td>
-            <td>{{.Category}}</td>
-            <td>{{if .Enabled}}Yes{{else}}No{{end}}</td>
-            <td>{{.CheckInterval}}s</td>
-        </tr>
-        {{end}}
-    </tbody>
-</table>
-</div>
-{{else}}
-<p>No services in this group.</p>
-{{end}}
+<section class="host-hero">
+    <div class="host-hero-l">
+        <div class="grp-icon-lg">{{if .Group.Icon}}{{.Group.Icon}}{{else}}{{icon "vi-groups"}}{{end}}</div>
+        <div class="host-hero-info">
+            <div class="host-hero-name">{{if .Group.DisplayName}}{{.Group.DisplayName}}{{else}}{{.Group.Name}}{{end}}</div>
+            {{if .Group.Description}}<div class="host-hero-display">{{.Group.Description}}</div>{{end}}
+            <div class="host-hero-tags">
+                <span class="grp-pill">{{.Group.Name}}</span>
+                <span class="tag mono">sort #{{.Group.SortOrder}}</span>
+            </div>
+        </div>
+    </div>
+    <div class="host-actions">
+        <button class="btn-ghost-sm" data-edit="{{json .Group}}" data-action="handle-edit" data-dialog="edit-group-dialog">{{icon "vi-edit"}} Edit</button>
+        <button class="btn-ghost-sm icon-btn-danger" data-action="confirm-delete-group" data-id="{{.Group.ID}}" data-name="{{if .Group.DisplayName}}{{.Group.DisplayName}}{{else}}{{.Group.Name}}{{end}}">{{icon "vi-delete"}} Delete</button>
+    </div>
+</section>
+
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Services in this group</h2>
+    </header>
+    {{if .Services}}
+    <div class="card">
+        <div class="tbl-wrap">
+            <table class="tbl">
+                <thead>
+                    <tr>
+                        <th>Service</th>
+                        <th>Type</th>
+                        <th>Category</th>
+                        <th>Status</th>
+                        <th>Interval</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Services}}
+                    <tr>
+                        <td class="strong">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</td>
+                        <td><span class="plugin-tag">{{.Type}}</span></td>
+                        <td>
+                            {{if eq .Category "provider"}}<span class="pill pill-info">provider</span>
+                            {{else if eq .Category "active"}}<span class="pill pill-degraded">active</span>
+                            {{else}}<span class="pill pill-neutral">passive</span>{{end}}
+                        </td>
+                        <td>{{if .Enabled}}<span class="pill pill-up">on</span>{{else}}<span class="pill pill-neutral">off</span>{{end}}</td>
+                        <td class="mono muted">{{.CheckInterval}}s</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {{else}}
+    <div class="empty-state">
+        <p class="empty-hint">No services in this group.</p>
+    </div>
+    {{end}}
+</section>
 
 {{end}}
 
