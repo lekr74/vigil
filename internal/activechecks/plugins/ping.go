@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -109,24 +110,9 @@ func (p *PingPlugin) Execute(ctx context.Context, target string, rawConfig json.
 	// Parse fping output (always on stderr)
 	output := strings.TrimSpace(stderr.String())
 
-	// fping exits non-zero if host is unreachable, but we parse output regardless
-	sent, recv, totalRtt := 0, 0, 0.0
-	if output != "" {
-		// Format: "target : rtt1 rtt2 rtt3" or "target : - - -"
-		parts := strings.SplitN(output, ":", 2)
-		if len(parts) == 2 {
-			fields := strings.Fields(strings.TrimSpace(parts[1]))
-			for _, f := range fields {
-				sent++
-				if f != "-" {
-					if rtt, err := strconv.ParseFloat(f, 64); err == nil {
-						recv++
-						totalRtt += rtt
-					}
-				}
-			}
-		}
-	}
+	// Parse only a complete packet summary, never diagnostic words or the
+	// colons inside an IPv6 address as packet losses.
+	sent, recv, totalRtt := parsePingSummary(output)
 
 	var packetLoss float64
 	var avgLatency int
@@ -148,7 +134,15 @@ func (p *PingPlugin) Execute(ctx context.Context, target string, rawConfig json.
 	result.Details["PacketsSent"] = sent
 	result.Details["PacketsRecv"] = recv
 
-	// If fping binary not found, report clearly
+	// A cancelled process may have printed partial successes. It did not finish
+	// the requested check, so it must not become UP based on those samples.
+	if ctx.Err() != nil {
+		result.Status = activechecks.StatusDown
+		result.Error = ctx.Err()
+		result.Message = fmt.Sprintf("fping interrupted: %v", ctx.Err())
+		return result, nil
+	}
+
 	if err != nil {
 		if execErr, ok := err.(*exec.Error); ok {
 			result.Status = activechecks.StatusDown
@@ -156,6 +150,34 @@ func (p *PingPlugin) Execute(ctx context.Context, target string, rawConfig json.
 			result.Error = err
 			return result, nil
 		}
+		// Exit 1 with a valid summary denotes packet loss. Other exit codes
+		// denote invocation/resolution/system errors, not an unreachable host.
+		exitErr, exited := err.(*exec.ExitError)
+		if !exited || exitErr.ExitCode() != 1 || sent == 0 || recv == sent {
+			result.Status = activechecks.StatusDown
+			result.Error = err
+			result.Message = fmt.Sprintf("fping failed: %v", err)
+			if output != "" {
+				diagnostic := output
+				if len(diagnostic) > 512 {
+					diagnostic = diagnostic[:512]
+				}
+				result.Message += ": " + diagnostic
+			}
+			return result, nil
+		}
+	}
+	if sent == 0 {
+		result.Status = activechecks.StatusDown
+		result.Message = "fping returned no valid packet summary"
+		result.Error = fmt.Errorf("missing fping packet summary")
+		return result, nil
+	}
+	if sent != cfg.Count {
+		result.Status = activechecks.StatusDown
+		result.Message = fmt.Sprintf("fping returned incomplete packet summary: %d of %d samples", sent, cfg.Count)
+		result.Error = fmt.Errorf("incomplete fping packet summary")
+		return result, nil
 	}
 
 	// Determine status based on packet loss
@@ -172,4 +194,35 @@ func (p *PingPlugin) Execute(ctx context.Context, target string, rawConfig json.
 	}
 
 	return result, nil
+}
+
+func parsePingSummary(output string) (sent, recv int, totalRtt float64) {
+	for _, line := range strings.Split(output, "\n") {
+		// The separator is the final colon, after any IPv6 address colons.
+		separator := strings.LastIndex(line, ":")
+		if separator < 0 || strings.TrimSpace(line[:separator]) == "" {
+			continue
+		}
+		fields := strings.Fields(line[separator+1:])
+		if len(fields) == 0 {
+			continue
+		}
+		valid, received, total := true, 0, 0.0
+		for _, field := range fields {
+			if field == "-" {
+				continue
+			}
+			rtt, err := strconv.ParseFloat(field, 64)
+			if err != nil || rtt < 0 || math.IsNaN(rtt) || math.IsInf(rtt, 0) {
+				valid = false
+				break
+			}
+			received++
+			total += rtt
+		}
+		if valid {
+			sent, recv, totalRtt = len(fields), received, total
+		}
+	}
+	return sent, recv, totalRtt
 }

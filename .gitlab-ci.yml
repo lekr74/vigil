@@ -289,3 +289,48 @@ deploy-exchange-databases:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $DEPLOY_EXCHANGE_DATABASES == "true"'
       when: manual
       allow_failure: false
+
+# Disk-only rollout, independently pinned from peer and database collectors.
+test-exchange-disk-deploy:
+  stage: test
+  image: python:3.13-alpine
+  script:
+    - python3 -m unittest discover -s deploy -p 'test_deploy_exchange_disks.py' -v
+    - |
+      python3 - <<'PYCODE'
+      import os, sys
+      sys.path.insert(0, "deploy")
+      from deploy_exchange_peers import GitLab, validate_ref, DeployError
+      from deploy_exchange_disks import FILES
+      ref = os.environ.get("EXCHANGE_DISK_SCRIPTS_REF")
+      if ref:
+          try:
+              ref = validate_ref(ref)
+              api = GitLab(os.environ["CI_API_V4_URL"], os.environ["CI_JOB_TOKEN"])
+              api.commit(ref)
+              files = api.files(ref, FILES)
+              print(f"Job-token disk source check passed: project 30, {ref}, {len(files)} scripts")
+          except DeployError as exc:
+              print(str(exc), file=sys.stderr)
+              sys.exit(1)
+      else:
+          print("No disk scripts SHA supplied; source check skipped")
+      PYCODE
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+deploy-exchange-disks:
+  stage: deploy
+  image: $CI_DEPLOY_IMAGE
+  resource_group: exchange-disk-collectors
+  timeout: 25m
+  script:
+    - python3 deploy/deploy_exchange_disks.py --apply
+  needs:
+    - deploy
+    - test-exchange-disk-deploy
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $DEPLOY_EXCHANGE_DISKS == "true"'
+      when: manual
+      allow_failure: false
