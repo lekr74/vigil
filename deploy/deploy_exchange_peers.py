@@ -5,10 +5,12 @@ import base64
 import datetime
 import hashlib
 import io
+import ipaddress
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import shlex
 import subprocess
 import sys
 import tarfile
@@ -229,27 +231,117 @@ def manifest(files):
              "content": base64.b64encode(files[name]).decode()} for name in FILES]
 
 
-def ssh_command(host, user, key, known_hosts):
-    if host not in HOSTS or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.\\-]*", user or ""):
-        raise DeployError("Invalid Exchange SSH host or user")
-    encoded = base64.b64encode(BOOTSTRAP.encode("utf-16-le")).decode()
-    return ["ssh", "-4", "-F", "/dev/null", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+def private_ipv4(value):
+    if not isinstance(value, str):
+        raise DeployError("Exchange SSH route requires private IPv4 addresses")
+    try:
+        address = ipaddress.IPv4Address(value)
+    except (ipaddress.AddressValueError, TypeError):
+        raise DeployError("Exchange SSH route requires private IPv4 addresses") from None
+    if not any(address in ipaddress.IPv4Network(network) for network in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")):
+        raise DeployError("Exchange SSH route requires private IPv4 addresses")
+    return str(address)
+
+
+def ssh_route(env):
+    enabled = env.get("EXCHANGE_SSH_VIA_VIGIL", "")
+    if enabled in ("", "false"):
+        return None
+    if enabled != "true":
+        raise DeployError("EXCHANGE_SSH_VIA_VIGIL must be true or false")
+    jump_host = private_ipv4(env.get("DEPLOY_HOST", ""))
+    jump_user = env.get("DEPLOY_USER", "")
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.\\-]*", jump_user):
+        raise DeployError("Invalid Exchange SSH jump user")
+
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise DeployError("Duplicate Exchange SSH target mapping")
+            result[key] = value
+        return result
+
+    try:
+        targets = json.loads(env.get("EXCHANGE_SSH_TARGETS", ""), object_pairs_hook=unique_object)
+    except (TypeError, ValueError):
+        raise DeployError("EXCHANGE_SSH_TARGETS must be a JSON map of the five Exchange hosts") from None
+    if not isinstance(targets, dict) or set(targets) != set(HOSTS):
+        raise DeployError("EXCHANGE_SSH_TARGETS must map exactly the five Exchange hosts")
+    return {"jump_host": jump_host, "jump_user": jump_user,
+            "targets": {host: private_ipv4(targets[host]) for host in HOSTS}}
+
+
+def ssh_base(key, known_hosts):
+    return ["ssh", "-4", "-a", "-F", "/dev/null", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
             "-o", "ConnectionAttempts=1", "-o", "ServerAliveInterval=10", "-o", "ServerAliveCountMax=2",
             "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=yes",
             "-o", "UserKnownHostsFile=" + str(known_hosts), "-o", "GlobalKnownHostsFile=/dev/null",
-            "-i", str(key), user + "@" + host,
+            "-i", str(key)]
+
+
+def ssh_command(host, user, key, known_hosts, route=None):
+    if host not in HOSTS or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.\\-]*", user or ""):
+        raise DeployError("Invalid Exchange SSH host or user")
+    encoded = base64.b64encode(BOOTSTRAP.encode("utf-16-le")).decode()
+    command = ssh_base(key, known_hosts)
+    if route is not None:
+        proxy = ssh_base(key, known_hosts) + ["-o", "HostKeyAlias=vigil.support123.fr",
+                 "-W", route["targets"][host] + ":22", route["jump_user"] + "@" + route["jump_host"]]
+        command += ["-o", "HostKeyAlias=" + host, "-o", "ProxyCommand=" + shlex.join(proxy)]
+    return command + [user + "@" + host,
             "powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + encoded]
 
 
-def remote(host, user, key, known_hosts, code, data):
+def ssh_failure_category(stderr):
+    """Classify known diagnostics; never return any substring of remote output."""
+    message = stderr.decode("utf-8", errors="replace").lower()
+    if "remote host identification has changed" in message or "host key has changed" in message:
+        return "host-key-mismatch"
+    if "host key is known for" in message and "strict checking" in message:
+        return "host-key-missing"
+    if "host key verification failed" in message:
+        return "host-key-verification"
+    if ("invalid format" in message or "error in libcrypto" in message) and "key" in message:
+        return "key-invalid-format"
+    if (("identity file" in message and "not accessible" in message)
+            or ("load key" in message and "no such file or directory" in message)):
+        return "key-missing"
+    if any(marker in message for marker in ("bad configuration option", "unsupported option",
+                                           "unknown option", "illegal option", "invalid option")):
+        return "bad-option"
+    if any(marker in message for marker in ("could not resolve hostname", "name or service not known",
+                                           "temporary failure in name resolution")):
+        return "dns"
+    if any(marker in message for marker in ("connection timed out", "operation timed out", "connect timeout")):
+        return "timeout"
+    if "connection refused" in message:
+        return "connection-refused"
+    if any(marker in message for marker in ("network is unreachable", "no route to host", "host is down")):
+        return "network-unreachable"
+    if any(marker in message for marker in ("permission denied (", "authentication failed",
+                                           "no supported authentication methods", "no more authentication methods")):
+        return "authentication-refused"
+    if "exchange remote operation failed" in message or "clixml" in message:
+        return "powershell-remote-error"
+    if "powershell.exe" in message and "not recognized" in message:
+        return "powershell-unavailable"
+    return "unclassified"
+
+
+def remote(host, user, key, known_hosts, code, data, route=None):
     try:
-        done = subprocess.run(ssh_command(host, user, key, known_hosts), input=payload(code, data),
+        done = subprocess.run(ssh_command(host, user, key, known_hosts, route=route), input=payload(code, data),
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=55, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        raise DeployError("Exchange SSH operation failed or timed out") from None
+    except subprocess.TimeoutExpired:
+        raise DeployError("Exchange SSH operation failed [timeout]") from None
+    except FileNotFoundError:
+        raise DeployError("Exchange SSH operation failed [ssh-client-missing]") from None
+    except OSError:
+        raise DeployError("Exchange SSH operation failed [local-process-error]") from None
     if done.returncode:
         # PowerShell and SSH output can contain paths, configuration, or secrets.
-        raise DeployError("Exchange SSH operation failed; inspect the host locally")
+        raise DeployError("Exchange SSH operation failed [" + ssh_failure_category(done.stderr) + "]")
     try:
         result = json.loads(done.stdout.decode("utf-8-sig").strip())
         if not isinstance(result, dict):
@@ -282,6 +374,7 @@ def parse_timestamp(value):
 def run(apply, env):
     ref = validate_ref(env.get("EXCHANGE_SCRIPTS_REF"))
     user = env.get("EXCHANGE_SSH_USER", "")
+    route = ssh_route(env)
     api = GitLab(env.get("CI_API_V4_URL", ""), env.get("CI_JOB_TOKEN", ""))
     if apply and (env.get("CI_COMMIT_BRANCH") != env.get("CI_DEFAULT_BRANCH")
                   or not env.get("CI_DEFAULT_BRANCH") or env.get("DEPLOY_EXCHANGE_PEERS") != "true"):
@@ -299,7 +392,7 @@ def run(apply, env):
         # Finish all read-only checks before changing any of the five hosts.
         for host in HOSTS:
             print(f"{host}: preflight", flush=True)
-            ready = remote(host, user, key, known, PREFLIGHT, {"host": host})
+            ready = remote(host, user, key, known, PREFLIGHT, {"host": host}, route=route)
             if ready.get("Status") != "ready" or ready.get("Hostname") != host:
                 raise DeployError("Exchange preflight result rejected")
         if not apply:
@@ -310,11 +403,11 @@ def run(apply, env):
             print(f"{host}: installing pinned peer collector", flush=True)
             api.require_main_ancestor(ref)
             data = {"host": host, "sha": ref, "peers": HOSTS, "files": records}
-            installed = remote(host, user, key, known, APPLY, data)
+            installed = remote(host, user, key, known, APPLY, data, route=route)
             if (installed.get("Status") not in ("installed", "updated")
                     or installed.get("TaskName") != "Vigil-ExchangePeers"
                     or installed.get("Hostname") != host
-                    or installed.get("ScriptPath") != "C:\\ProgramData\\Vigil\\collectors\\" + ref + "\\Test-ExchangePeers.ps1"
+                    or installed.get("ScriptPath") != r"C:\ProgramData\Vigil\collectors" + "\\" + ref + r"\Test-ExchangePeers.ps1"
                     or installed.get("PeerCount") != 4 or installed.get("IntervalSeconds") != 60):
                 raise DeployError("Exchange installer status rejected")
             installed_at[host] = parse_timestamp(installed.get("DeploymentStartedAt"))
@@ -322,7 +415,7 @@ def run(apply, env):
             deadline = time.monotonic() + 150
             while True:
                 print(f"{host}: verifying scheduled execution", flush=True)
-                checked = remote(host, user, key, known, VERIFY, {"sha": ref})
+                checked = remote(host, user, key, known, VERIFY, {"sha": ref}, route=route)
                 if checked.get("Status") != "present" or checked.get("TaskState") not in ("Ready", "Running"):
                     raise DeployError("Exchange scheduled task verification failed")
                 recent = parse_timestamp(checked.get("LastRunTime")) >= installed_at[host]
