@@ -14,13 +14,14 @@ import (
 // Context is captured with each transition, so retries never describe an old
 // incident using the current inventory (which may have recovered or disappeared).
 type exchangeEventContext struct {
-	Host      string            `json:"host,omitempty"`
-	Metric    string            `json:"metric,omitempty"`
-	Labels    map[string]string `json:"labels,omitempty"`
-	Value     float64           `json:"value,omitempty"`
-	Unit      string            `json:"unit,omitempty"`
-	Message   string            `json:"message,omitempty"`
-	Collector string            `json:"collector,omitempty"`
+	Host              string            `json:"host,omitempty"`
+	Metric            string            `json:"metric,omitempty"`
+	Labels            map[string]string `json:"labels,omitempty"`
+	Value             float64           `json:"value,omitempty"`
+	Unit              string            `json:"unit,omitempty"`
+	Message           string            `json:"message,omitempty"`
+	Collector         string            `json:"collector,omitempty"`
+	ConfirmationCount int               `json:"confirmation_count,omitempty"`
 }
 
 var legacyMetricLabel = regexp.MustCompile(`^(.+) / ([a-zA-Z0-9_]+) #[0-9]+ (\{.*\})$`)
@@ -127,6 +128,13 @@ func eventPresentation(e exchangePendingEvent) (string, []string) {
 			title = h + " → " + briefHost(peer) + " : le ping répond à nouveau"
 		}
 		lines = append(lines, "Destination : "+peer)
+		if c.ConfirmationCount > 1 {
+			outcome := "en échec"
+			if e.Status == "ok" {
+				outcome = "réussies"
+			}
+			lines = append(lines, fmt.Sprintf("Confirmation : %d mesures successives %s.", c.ConfirmationCount, outcome))
+		}
 		if m := peerAddress.FindStringSubmatch(c.Message); m != nil {
 			lines = append(lines, "Adresse testée : "+m[1])
 		}
