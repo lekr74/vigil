@@ -75,6 +75,7 @@ nav:
   - Sentinels:
       - Overview: sentinels/overview.md
   - Deployment: deployment.md
+  - Exchange peer deployment: deployment-exchange-peers.md
   - Architecture:
       - Overview: architecture/overview.md
   - API Reference:
