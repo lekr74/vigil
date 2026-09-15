@@ -235,3 +235,48 @@ deploy-exchange-peers:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $DEPLOY_EXCHANGE_PEERS == "true"'
       when: manual
       allow_failure: false
+
+# Database-only rollout, independently pinned from the running peer collectors.
+test-exchange-database-deploy:
+  stage: test
+  image: python:3.13-alpine
+  script:
+    - python3 -m unittest discover -s deploy -p 'test_deploy_exchange_databases.py' -v
+    - |
+      python3 - <<'PYCODE'
+      import os, sys
+      sys.path.insert(0, "deploy")
+      from deploy_exchange_peers import GitLab, validate_ref, DeployError
+      from deploy_exchange_databases import FILES
+      ref = os.environ.get("EXCHANGE_DATABASE_SCRIPTS_REF")
+      if ref:
+          try:
+              ref = validate_ref(ref)
+              api = GitLab(os.environ["CI_API_V4_URL"], os.environ["CI_JOB_TOKEN"])
+              api.commit(ref)
+              files = api.files(ref, FILES)
+              print(f"Job-token database source check passed: project 30, {ref}, {len(files)} scripts")
+          except DeployError as exc:
+              print(str(exc), file=sys.stderr)
+              sys.exit(1)
+      else:
+          print("No database scripts SHA supplied; source check skipped")
+      PYCODE
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+deploy-exchange-databases:
+  stage: deploy
+  image: $CI_DEPLOY_IMAGE
+  resource_group: exchange-database-collectors
+  timeout: 25m
+  script:
+    - python3 deploy/deploy_exchange_databases.py --apply
+  needs:
+    - deploy
+    - test-exchange-database-deploy
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $DEPLOY_EXCHANGE_DATABASES == "true"'
+      when: manual
+      allow_failure: false

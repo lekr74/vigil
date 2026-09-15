@@ -8,11 +8,17 @@ const source = fs.readFileSync(path.join(__dirname, 'static/group-monitoring.js'
 function fragment() {
     const status = {textContent: ''};
     const summary = {textContent: '20 / 20 responding'};
-    const badges = [{className: 'pill pill-up', textContent: 'OK'}];
+    const databaseSummary = {textContent: '4 / 4 databases healthy'};
+    const badges = [{className: 'pill pill-up', textContent: 'OK'}, {className: 'pill pill-up', textContent: 'Active · Mounted'}];
+    const details = [{textContent: 'Copy 0 · Replay 0'}, {textContent: 'Active: ex1.example.test'}];
     return {
-        status, summary, badges, replacement: null,
+        status, summary, databaseSummary, badges, details, replacement: null,
         querySelector(selector) { return selector === '[data-group-refresh-status]' ? status : summary; },
-        querySelectorAll() { return badges; },
+        querySelectorAll(selector) {
+            if (selector.includes('summary')) return [summary, databaseSummary];
+            if (selector.includes('detail')) return details;
+            return badges;
+        },
         replaceWith(next) { this.replacement = next; }
     };
 }
@@ -42,6 +48,10 @@ test('failed refresh removes old successful badges and summary', async () => {
     assert.equal(h.current.badges[0].textContent, 'Unavailable');
     assert.equal(h.current.badges[0].className, 'pill pill-neutral');
     assert.equal(h.current.summary.textContent, 'Current state unavailable');
+    assert.equal(h.current.databaseSummary.textContent, 'Current state unavailable');
+    assert.equal(h.current.badges[1].textContent, 'Unavailable');
+    assert.equal(h.current.badges[1].className, 'pill pill-neutral');
+    h.current.details.forEach(detail => assert.equal(detail.textContent, 'Current state unavailable'));
     assert.match(h.current.status.textContent, /Refresh failed/);
 });
 
@@ -56,6 +66,8 @@ test('success replaces only monitoring content and can restore fresh results', a
     await h.tick(); failed = false; await h.tick();
     assert.equal(h.current.replacement, h.next);
     assert.equal(h.next.badges[0].textContent, 'OK');
+    assert.equal(h.next.badges[1].textContent, 'Active · Mounted');
+    assert.equal(h.next.databaseSummary.textContent, '4 / 4 databases healthy');
     assert.match(h.next.status.textContent, /View refreshed/);
 });
 

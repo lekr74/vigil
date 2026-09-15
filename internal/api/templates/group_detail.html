@@ -39,6 +39,7 @@
         <article class="group-host-card">
             <a class="strong" href="/hosts/{{.Host.ID}}">{{.Host.Hostname}}</a>
             <div class="group-collector-state"><span class="muted">Peer checks</span> {{template "group-peer-state" .Collector}}</div>
+            <div class="group-collector-state"><span class="muted">DB inventory</span> {{template "group-peer-state" .DatabaseCollector}}</div>
         </article>
         {{end}}
     </div>
@@ -46,6 +47,45 @@
     <div class="empty-state"><p class="empty-hint">No servers assigned to this group.</p></div>
     {{end}}
 </section>
+
+{{with .DatabaseMatrix}}
+<section class="section">
+    <header class="section-h"><h2 class="section-h-title">Database copies (DBx)</h2><span class="pill pill-neutral" data-live-peer-summary data-live-monitoring-summary>{{.Healthy}} / {{.Total}} databases healthy</span></header>
+    <p class="muted group-matrix-note">Each row is a database; each column is a server. Active means Mounted, passive means Healthy. Not configured is confirmed by a complete, current inventory — it is not a failed copy. Each server’s results must belong to its current collection and be less than {{.FreshnessSeconds}} seconds old.</p>
+    {{if .Rows}}
+    <div class="card tbl-wrap">
+        <table class="tbl group-database-matrix">
+            <caption class="group-matrix-caption">Configured database copies · copy and replay queues count log files</caption>
+            <thead><tr><th scope="col">Database</th>{{range .Columns}}<th scope="col"><a href="/hosts/{{.ID}}">{{.Hostname}}</a></th>{{end}}<th scope="col">Database health</th></tr></thead>
+            <tbody>
+                {{range .Rows}}
+                <tr><th scope="row" class="mono">{{.Database}}</th>
+                    {{range .Cells}}
+                    <td class="group-database-cell">
+                        {{template "group-peer-state" .PeerMetricState}}
+                        {{if and .StateName (not .Complete)}}<span class="group-database-detail" data-live-monitoring-detail>Last state: {{.StateName}}</span>{{end}}
+                        {{if .Complete}}{{if .Expected}}
+                        <span class="group-database-queues" data-live-monitoring-detail><span>Copy <strong>{{.CopyQueueText}}</strong></span><span>Replay <strong>{{.ReplayQueueText}}</strong></span></span>
+                        {{end}}{{end}}
+                        {{if not .UpdatedAt.IsZero}}<time class="group-peer-time" datetime="{{.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{.UpdatedAt.UTC.Format "15:04:05"}} UTC</time>{{end}}
+                    </td>
+                    {{end}}
+                    <td class="group-database-summary">
+                        {{template "group-peer-state" .PeerMetricState}}
+                        {{if .ActiveHost}}<span class="group-database-detail" data-live-monitoring-detail>Active: <a href="/hosts/{{.ActiveHost.ID}}">{{.ActiveHost.Hostname}}</a></span>{{end}}
+                        <span class="group-database-detail" data-live-monitoring-detail>{{.ExpectedCopies}} configured copies</span>
+                    </td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    {{else}}
+    <div class="empty-state"><p class="empty-hint">No DBx inventory received. Database health is unknown until the collectors report.</p></div>
+    {{end}}
+    <p class="muted group-matrix-note">A healthy database requires exactly one active copy and healthy configured copies and queues. Missing, stale or incomplete inventory never confirms database health. Queue counts alone do not measure the age of the last replicated log.</p>
+</section>
+{{end}}
 
 {{with .PeerMatrix}}
 <section class="section">
@@ -135,5 +175,5 @@
 
 {{define "group-peer-state"}}
 {{if eq .Status "self"}}<span class="muted" aria-label="Same server">—</span>
-{{else}}<span data-live-peer-status class="pill {{if eq .Status "ok"}}pill-up{{else if eq .Status "critical"}}pill-down{{else if eq .Status "warning"}}pill-degraded{{else}}pill-neutral{{end}}" title="{{.Message}}{{if not .UpdatedAt.IsZero}} · {{.UpdatedAt.UTC.Format "2006-01-02 15:04:05"}} UTC{{end}}">{{.Label}}</span>{{end}}
+{{else}}<span data-live-peer-status data-live-monitoring-status class="pill {{if eq .Status "ok"}}pill-up{{else if eq .Status "critical"}}pill-down{{else if eq .Status "warning"}}pill-degraded{{else}}pill-neutral{{end}}" title="{{.Message}}{{if not .UpdatedAt.IsZero}} · {{.UpdatedAt.UTC.Format "2006-01-02 15:04:05"}} UTC{{end}}">{{.Label}}</span>{{end}}
 {{end}}

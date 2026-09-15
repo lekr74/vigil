@@ -100,12 +100,12 @@ class GitLab:
             pending.extend((parent, None) for parent in known_parents if parent not in seen)
         raise DeployError("Requested scripts SHA is not reachable from project 30 main")
 
-    def files(self, ref):
+    def files(self, ref, names=FILES):
         archive = self.get("/repository/archive.tar.gz?" + urllib.parse.urlencode({"sha": ref}))
-        return extract_files(archive)
+        return extract_files(archive, names)
 
 
-def extract_files(archive):
+def extract_files(archive, names=FILES):
     """Read four regular root files in memory; never extract arbitrary archive paths."""
     selected = {}
     try:
@@ -114,7 +114,7 @@ def extract_files(archive):
                 path = PurePosixPath(member.name)
                 if path.is_absolute() or ".." in path.parts or "\\" in member.name:
                     raise DeployError("Unsafe source archive path")
-                if len(path.parts) != 2 or path.parts[1] not in FILES:
+                if len(path.parts) != 2 or path.parts[1] not in names:
                     continue
                 name = path.parts[1]
                 if name in selected or not member.isfile() or not 0 < member.size <= MAX_FILE:
@@ -126,7 +126,7 @@ def extract_files(archive):
                 selected[name] = content
     except (tarfile.TarError, OSError, EOFError):
         raise DeployError("Invalid source archive") from None
-    if set(selected) != set(FILES):
+    if set(selected) != set(names):
         raise DeployError("Source archive does not contain all four root collector scripts")
     return selected
 

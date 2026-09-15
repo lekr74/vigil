@@ -925,7 +925,7 @@ func (s *Server) webGroupDetail(w http.ResponseWriter, r *http.Request) {
 
 	services, _ := s.dataStore().ListServiceDefinitions("", &id)
 	observedAt := time.Now().UTC()
-	groupHosts, peerMatrix, monitoringErr := loadGroupMonitoring(s.dataStore(), *group, observedAt)
+	groupHosts, peerMatrix, databaseMatrix, monitoringErr := loadGroupMonitoringWithDatabases(s.dataStore(), *group, observedAt)
 	monitoringError := ""
 	if monitoringErr != nil {
 		slog.Error("web: failed to load group monitoring", "group_id", id, "error", monitoringErr)
@@ -937,6 +937,7 @@ func (s *Server) webGroupDetail(w http.ResponseWriter, r *http.Request) {
 		"Services":                  services,
 		"GroupHosts":                groupHosts,
 		"PeerMatrix":                peerMatrix,
+		"DatabaseMatrix":            databaseMatrix,
 		"GroupMonitoringError":      monitoringError,
 		"GroupMonitoringObservedAt": observedAt,
 	}

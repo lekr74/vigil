@@ -25,12 +25,16 @@
         } catch (_) {
             const status = current.querySelector('[data-group-refresh-status]');
             if (status) status.textContent = 'Refresh failed — current state unavailable. Retrying…';
-            const summary = current.querySelector('[data-live-peer-summary]');
-            if (summary) summary.textContent = 'Current state unavailable';
-            current.querySelectorAll('[data-live-peer-status]').forEach((badge) => {
+            current.querySelectorAll('[data-live-peer-summary], [data-live-monitoring-summary]').forEach((summary) => {
+                summary.textContent = 'Current state unavailable';
+            });
+            current.querySelectorAll('[data-live-peer-status], [data-live-monitoring-status]').forEach((badge) => {
                 badge.className = 'pill pill-neutral';
                 badge.textContent = 'Unavailable';
                 badge.title = 'The page could not refresh. The current state cannot be confirmed.';
+            });
+            current.querySelectorAll('[data-live-monitoring-detail]').forEach((detail) => {
+                detail.textContent = 'Current state unavailable';
             });
         } finally {
             clearTimeout(timeout);
