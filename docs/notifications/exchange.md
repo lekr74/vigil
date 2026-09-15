@@ -7,9 +7,10 @@ n’est pas activée explicitement.
 
 ## Ce qui est surveillé
 
-- Les métriques poussées : chaque ressource `warning` ou `critical` produit une
-  alerte, y compris au premier passage. L’email identifie l’hôte, la métrique et
-  ses labels, par exemple la copie `DB1\EX2` ou le pair réseau.
+- Les métriques poussées : les ressources `warning` ou `critical` produisent une
+  alerte. Les pings entre pairs sont confirmés sur plusieurs observations comme
+  décrit ci-dessous ; les alertes DB et disque restent immédiates au passage du
+  moniteur. L’email identifie l’hôte et la ressource concernée.
 - Les collecteurs attendus : une remontée absente ou trop ancienne produit une
   alerte distincte. Le dernier contact reste conservé après la purge des métriques.
 - Les contrôles actifs `exchange`, `exchange4`, `exchange6` : OWA est suivi par
@@ -46,6 +47,8 @@ de configuration (identifiant de canal et FQDN à adapter) :
   "enabled": true,
   "channel_id": 123,
   "monitor_owa": false,
+  "peer_failure_confirmations": 3,
+  "peer_recovery_confirmations": 2,
   "metric_hosts": ["ex1.example.test", "ex2.example.test", "ex3.example.test", "ex4.example.test", "ex5.example.test"],
   "metric_names": ["exchange_peer_collector_health", "exchange_peer_reachable"],
   "collectors": [{
@@ -63,6 +66,39 @@ Un échec ICMP indique une absence de réponse au ping, qui peut aussi provenir
 d’un filtrage. Ce premier lot ne valide pas la santé des copies de bases ni les
 protocoles de réplication.
 
+### Tolérance aux pertes ICMP isolées
+
+Les collectes restent à une minute. Par défaut, une liaison
+`exchange_peer_reachable` doit présenter **trois observations successives en
+échec** avant un email, puis **deux observations réussies** avant le mail de
+rétablissement. Une mesure saine interrompt une série d'échecs et inversement.
+Une perte isolée suivie de succès ne produit ni alerte ni faux rétablissement.
+Avec une collecte et une évaluation chaque minute, une coupure persistante est
+habituellement signalée en environ deux à trois minutes.
+
+`peer_failure_confirmations` et `peer_recovery_confirmations` acceptent de 1 à 10.
+Une valeur absente ou zéro choisit respectivement 3 et 2 ; `1` restaure la
+notification dès la première mesure pour la transition concernée.
+
+Le compteur est propre à chaque liaison et conservé dans l'état du moniteur.
+Relire le même horodatage ou redémarrer Vigil n'ajoute pas une confirmation.
+Un résultat absent/périmé, ou un intervalle entre observations dépassant le délai
+de fraîcheur du collecteur, réinitialise le candidat. Le stockage consulté garde
+la dernière mesure : les confirmations portent sur les observations reçues par
+le moniteur, pas sur des collectes intermédiaires qu'il n'aurait pas vues.
+
+Le bilan complet `exchange_peer_collector_health` ne peut pas contourner cette
+confirmation : lorsque les métriques de pairs sont sélectionnées, un bilan en
+échec exige au moins une liaison confirmée du même lot. Des pertes isolées
+alternant entre plusieurs pairs ne suffisent pas. Si seul le bilan est
+sélectionné, ses observations sont confirmées directement.
+
+Une véritable erreur de collecte et son rétablissement restent immédiats ; une
+collecte absente conserve son délai de silence. Les autres métriques, notamment
+DB et disques, et les contrôles OWA ne reçoivent pas cette temporisation. Les
+transitions déjà confirmées en attente de SMTP sont toujours conservées et
+envoyées dans l'ordre, même si l'état change pendant l'indisponibilité SMTP.
+
 La fiche **Groups → groupe du cluster** affiche les hôtes affectés au groupe,
 leur état de collecte et la matrice des directions source → destination.
 Les mesures absentes sont signalées « No data » ; celles de plus de 180 secondes
@@ -72,6 +108,8 @@ sans fermer les formulaires d'édition. Si la page ne peut plus être actualisé
 elle affiche « Unavailable » au lieu de conserver des indicateurs verts.
 Ce seuil d'affichage est actuellement fixe à 180 secondes ; garder le seuil
 d'alerte du lot peer aligné sur cette valeur.
+La matrice affiche toujours la dernière mesure brute : un ping peut donc être
+rouge avant qu'un email soit justifié par les confirmations requises.
 
 ### Création du canal dédié
 
