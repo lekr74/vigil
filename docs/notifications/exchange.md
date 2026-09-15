@@ -63,6 +63,16 @@ Un échec ICMP indique une absence de réponse au ping, qui peut aussi provenir
 d’un filtrage. Ce premier lot ne valide pas la santé des copies de bases ni les
 protocoles de réplication.
 
+La fiche **Groups → groupe du cluster** affiche les hôtes affectés au groupe,
+leur état de collecte et la matrice des directions source → destination.
+Les mesures absentes sont signalées « No data » ; celles de plus de 180 secondes
+sont « Stale » et ne comptent pas comme répondant actuellement. Les diagonales
+ne représentent aucun test. Les données sont actualisées toutes les 30 secondes,
+sans fermer les formulaires d'édition. Si la page ne peut plus être actualisée,
+elle affiche « Unavailable » au lieu de conserver des indicateurs verts.
+Ce seuil d'affichage est actuellement fixe à 180 secondes ; garder le seuil
+d'alerte du lot peer aligné sur cette valeur.
+
 ### Création du canal dédié
 
 Créer un canal avec l’API administrateur `POST /api/v1/channels` :

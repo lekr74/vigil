@@ -2633,6 +2633,20 @@ footer.app-footer {
   background: currentColor;
   flex-shrink: 0;
 }
+.group-host-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; }
+.group-host-card { padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-1); min-width: 0; }
+.group-host-card > a { display: block; overflow-wrap: anywhere; margin-bottom: 12px; }
+.group-collector-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+.group-refresh-status { font-size: 12px; text-align: right; margin-left: 12px; }
+.group-matrix-note { font-size: 12px; line-height: 1.6; margin: 8px 0 16px; max-width: 900px; }
+.group-peer-matrix { width: 100%; min-width: 700px; }
+.group-peer-matrix th, .group-peer-matrix td { text-align: center; }
+.group-peer-matrix th:first-child { text-align: left; }
+.group-peer-matrix th { overflow-wrap: anywhere; max-width: 180px; }
+.group-peer-matrix td { min-width: 100px; }
+.group-peer-time { display: block; margin-top: 6px; color: var(--text-3); font-size: 10px; font-family: var(--font-mono); white-space: nowrap; }
+.group-matrix-caption { padding: 12px 16px; text-align: left; font-size: 12px; color: var(--text-2); }
+.group-monitoring-error { padding: 12px 16px; border: 1px solid var(--down); border-radius: 6px; color: var(--down); }
 .pill-up { color: var(--up); background: var(--up-bg); border-color: var(--up-bg); }
 .pill-down { color: var(--down); background: var(--down-bg); border-color: var(--down-bg); animation: pulse-down 1.5s ease-in-out infinite; }
 .pill-degraded { color: var(--degraded); background: var(--degraded-bg); border-color: var(--degraded-bg); }

@@ -924,10 +924,21 @@ func (s *Server) webGroupDetail(w http.ResponseWriter, r *http.Request) {
 	}
 
 	services, _ := s.dataStore().ListServiceDefinitions("", &id)
+	observedAt := time.Now().UTC()
+	groupHosts, peerMatrix, monitoringErr := loadGroupMonitoring(s.dataStore(), *group, observedAt)
+	monitoringError := ""
+	if monitoringErr != nil {
+		slog.Error("web: failed to load group monitoring", "group_id", id, "error", monitoringErr)
+		monitoringError = "Group hosts and monitoring data could not be loaded."
+	}
 
 	data := map[string]any{
-		"Group":    group,
-		"Services": services,
+		"Group":                     group,
+		"Services":                  services,
+		"GroupHosts":                groupHosts,
+		"PeerMatrix":                peerMatrix,
+		"GroupMonitoringError":      monitoringError,
+		"GroupMonitoringObservedAt": observedAt,
 	}
 
 	renderTemplate(w, "group_detail.html", s.newPageData(r, group.Name, data))

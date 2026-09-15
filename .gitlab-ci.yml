@@ -207,6 +207,16 @@ test-exchange-deploy:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
 
+# Refresh failures must not keep successful peer badges looking current.
+test-group-monitoring-ui:
+  stage: test
+  image: node:22-alpine
+  script:
+    - node --test internal/api/group_monitoring_js_test.cjs
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
 # Explicit opt-in, after Vigil is deployed. No host key discovery is performed.
 # EXCHANGE_SCRIPTS_REF must be a full SHA reachable from project 30 main.
 # EXCHANGE_SSH_KNOWN_HOSTS is a protected GitLab file variable containing
