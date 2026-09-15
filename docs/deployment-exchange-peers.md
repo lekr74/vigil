@@ -9,11 +9,16 @@ Ce déploiement concerne uniquement `ex1.monmailpro.lu` à `ex5.monmailpro.lu` e
 | `DEPLOY_EXCHANGE_PEERS` | `true` pour faire apparaître le job manuel sur la branche par défaut. |
 | `EXCHANGE_SCRIPTS_REF` | SHA complet de 40 caractères du projet 30, choisi explicitement. Aucun défaut `main` ou SHA court. |
 | `EXCHANGE_SSH_USER` | `administrator`. |
-| `EXCHANGE_SSH_KNOWN_HOSTS` | Variable protégée de type **fichier**, avec les clés des cinq hôtes vérifiées indépendamment. Le contenu littéral est aussi accepté. |
+| `EXCHANGE_SSH_KNOWN_HOSTS` | Variable protégée de type **fichier**, avec les clés des cinq hôtes vérifiées indépendamment, plus celle de `vigil.support123.fr` pour le relais. Le contenu littéral est aussi accepté. |
+| `EXCHANGE_SSH_VIA_VIGIL` | `true` pour passer par le serveur Vigil. Absente ou `false` conserve la connexion directe. |
+| `EXCHANGE_SSH_TARGETS` | En mode via Vigil : objet JSON contenant exactement les cinq FQDN Exchange comme clés et leur IPv4 privée respective comme valeur. |
+| `DEPLOY_HOST`, `DEPLOY_USER` | Variables protégées existantes : IPv4 privée du serveur Vigil et utilisateur SSH du relais. |
 | `SSH_PRIVATE_KEY` | Clé protégée existante autorisée sur les cinq hôtes ; fichier ou contenu. |
 | `CI_JOB_TOKEN`, `CI_API_V4_URL` | Variables natives du job. Le projet 30 doit autoriser le projet Vigil 29 dans sa liste d'accès par job token. |
 
 Le helper utilise uniquement la bibliothèque standard Python et le client OpenSSH. L'image de déploiement existante dispose de Python via Ansible. La connexion SSH utilise IPv4, une clé explicite et `StrictHostKeyChecking=yes`. Aucun `ssh-keyscan` n'est exécuté par ce job.
+
+Lorsque `EXCHANGE_SSH_VIA_VIGIL=true`, un `ProxyCommand` SSH rejoint le relais par son IPv4 privée, puis ouvre uniquement un flux TCP vers l'IPv4 Exchange choisie dans `EXCHANGE_SSH_TARGETS`, sur le port 22. Les deux connexions vérifient les clés connues : alias `vigil.support123.fr` pour le relais et FQDN Exchange pour la cible. La clé reste sur le runner, sans transfert d'agent. Les adresses doivent appartenir aux plages privées RFC 1918 ; les valeurs publiques, loopback, link-local, IPv6 et les clés JSON supplémentaires ou manquantes sont rejetées. L'adresse masquée du relais n'est jamais imprimée.
 
 ## Préparation sans modification distante
 

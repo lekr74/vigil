@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import subprocess
+import shlex
 import tarfile
 import tempfile
 import unittest
@@ -103,6 +104,87 @@ class TransportTests(unittest.TestCase):
                 deploy.remote(deploy.HOSTS[0], "administrator", "/key", "/known", "code", {})
             self.assertNotIn("private-value", str(caught.exception))
 
+    def test_vigil_proxy_pins_both_hosts_and_quotes_every_argument(self):
+        targets = {host: "172.16.10." + str(index + 10) for index, host in enumerate(deploy.HOSTS)}
+        env = {"EXCHANGE_SSH_VIA_VIGIL": "true", "DEPLOY_HOST": "172.16.10.200", "DEPLOY_USER": "root",
+               "EXCHANGE_SSH_TARGETS": json.dumps(targets)}
+        route = deploy.ssh_route(env)
+        key, known = "/tmp/key ' $(touch never);", "/tmp/known hosts ' file"
+        command = deploy.ssh_command(deploy.HOSTS[1], "administrator", key, known, route)
+        proxy_text = next(arg[len("ProxyCommand="):] for arg in command if arg.startswith("ProxyCommand="))
+        proxy = shlex.split(proxy_text)
+        self.assertEqual(proxy[-4:], ["HostKeyAlias=vigil.support123.fr", "-W", targets[deploy.HOSTS[1]] + ":22", "root@172.16.10.200"])
+        for argv in (command, proxy):
+            self.assertIn("-4", argv)
+            self.assertIn("-a", argv)
+            self.assertIn("StrictHostKeyChecking=yes", argv)
+            self.assertIn("UserKnownHostsFile=" + known, argv)
+            self.assertIn("IdentitiesOnly=yes", argv)
+            self.assertIn(key, argv)
+        self.assertIn("HostKeyAlias=" + deploy.HOSTS[1], command)
+        self.assertEqual(command[-2], "administrator@" + deploy.HOSTS[1])
+        self.assertIsNone(deploy.ssh_route({}))
+        self.assertFalse(any(arg.startswith("ProxyCommand=") for arg in deploy.ssh_command(deploy.HOSTS[0], "administrator", key, known)))
+
+    def test_vigil_route_rejects_bad_maps_addresses_and_injection(self):
+        targets = {host: "10.0.0." + str(index + 1) for index, host in enumerate(deploy.HOSTS)}
+        base = {"EXCHANGE_SSH_VIA_VIGIL": "true", "DEPLOY_HOST": "10.0.0.100", "DEPLOY_USER": "root",
+                "EXCHANGE_SSH_TARGETS": json.dumps(targets)}
+        overrides = [
+            {"DEPLOY_USER": "root; echo SECRET"}, {"DEPLOY_USER": "-oProxyCommand=SECRET"},
+            {"DEPLOY_HOST": "10.0.0.1; echo SECRET"}, {"DEPLOY_HOST": "127.0.0.1"},
+            {"DEPLOY_HOST": "169.254.1.1"}, {"DEPLOY_HOST": "8.8.8.8"},
+            {"EXCHANGE_SSH_VIA_VIGIL": "yes"}, {"EXCHANGE_SSH_TARGETS": "not-json SECRET"},
+            {"EXCHANGE_SSH_TARGETS": json.dumps({})}, {"EXCHANGE_SSH_TARGETS": "[]"},
+            {"EXCHANGE_SSH_TARGETS": json.dumps(dict(targets, extra="10.0.0.20"))},
+        ]
+        for bad in ("127.0.0.1", "169.254.1.1", "8.8.8.8", "::1", "192.0.2.10", "10.0.0.1;SECRET", {}, 123):
+            overrides.append({"EXCHANGE_SSH_TARGETS": json.dumps(dict(targets, **{deploy.HOSTS[0]: bad}))})
+        duplicate = '{"ex1.monmailpro.lu":"10.0.0.1","ex1.monmailpro.lu":"10.0.0.2"}'
+        overrides.append({"EXCHANGE_SSH_TARGETS": duplicate})
+        for override in overrides:
+            with self.subTest(override=override), self.assertRaises(deploy.DeployError) as caught:
+                deploy.ssh_route(dict(base, **override))
+            self.assertNotIn("SECRET", str(caught.exception))
+
+    def test_ssh_failure_categories_do_not_expose_hostile_stderr(self):
+        cases = {
+            "dns": b"ssh: Could not resolve hostname SECRET-HOST: Name or service not known",
+            "timeout": b"ssh: connect to host SECRET-HOST port 22: Connection timed out",
+            "connection-refused": b"ssh: connect to host SECRET-HOST port 22: Connection refused",
+            "network-unreachable": b"ssh: connect to host SECRET-HOST port 22: No route to host",
+            "host-key-missing": b"No ED25519 host key is known for SECRET-HOST and you have requested strict checking.",
+            "host-key-mismatch": b"WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! SECRET-HOST",
+            "host-key-verification": b"Host key verification failed. SECRET-HOST",
+            "authentication-refused": b"SECRET-USER@SECRET-HOST: Permission denied (publickey,password).",
+            "key-invalid-format": b'Load key "/SECRET-KEY": invalid format. Permission denied (publickey).',
+            "key-missing": b"Warning: Identity file /SECRET-KEY not accessible: No such file or directory.",
+            "bad-option": b"command-line: Bad configuration option: SECRET-OPTION",
+            "powershell-remote-error": b"Exchange remote operation failed SECRET-TOKEN",
+            "powershell-unavailable": b"powershell.exe is not recognized as an internal or external command SECRET-TOKEN",
+            "unclassified": b"SECRET-TOKEN\xff\x00\x1b[31m arbitrary hostile stderr",
+        }
+        for expected, diagnostic in cases.items():
+            with self.subTest(category=expected):
+                hostile = diagnostic + b"\n-----BEGIN PRIVATE KEY-----SECRET-KEY\nhttps://SECRET-TOKEN@SECRET-HOST\n"
+                self.assertEqual(deploy.ssh_failure_category(hostile), expected)
+                with patch.object(deploy.subprocess, "run", return_value=subprocess.CompletedProcess([], 255, b"SECRET-STDOUT", hostile)):
+                    with self.assertRaises(deploy.DeployError) as caught:
+                        deploy.remote(deploy.HOSTS[0], "administrator", "/key", "/known", "code", {})
+                self.assertEqual(str(caught.exception), "Exchange SSH operation failed [" + expected + "]")
+                self.assertNotIn("SECRET", str(caught.exception))
+        self.assertEqual(deploy.ssh_failure_category(b'Load key "/SECRET": error in libcrypto'), "key-invalid-format")
+
+    def test_ssh_process_exceptions_are_static(self):
+        cases = ((subprocess.TimeoutExpired("SECRET-COMMAND", 55, stderr=b"SECRET"), "timeout"),
+                 (FileNotFoundError("SECRET-PATH"), "ssh-client-missing"),
+                 (OSError("SECRET-PATH"), "local-process-error"))
+        for exception, category in cases:
+            with self.subTest(category=category), patch.object(deploy.subprocess, "run", side_effect=exception):
+                with self.assertRaises(deploy.DeployError) as caught:
+                    deploy.remote(deploy.HOSTS[0], "administrator", "/key", "/known", "code", {})
+                self.assertEqual(str(caught.exception), "Exchange SSH operation failed [" + category + "]")
+
     def test_protected_material_can_be_file_or_text(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "source"
@@ -126,7 +208,7 @@ class TransportTests(unittest.TestCase):
                "CI_JOB_TOKEN": "token", "EXCHANGE_SSH_USER": "administrator",
                "SSH_PRIVATE_KEY": "unused", "EXCHANGE_SSH_KNOWN_HOSTS": "unused"}
         files = {name: name.encode() for name in deploy.FILES}
-        def ready(host, user, key, known, code, data):
+        def ready(host, user, key, known, code, data, route=None):
             self.assertEqual(code, deploy.PREFLIGHT)
             return {"Status": "ready", "Hostname": host}
         with patch.object(deploy.GitLab, "files", return_value=files), \
@@ -144,14 +226,14 @@ class TransportTests(unittest.TestCase):
                "CI_DEFAULT_BRANCH": "main", "CI_COMMIT_BRANCH": "main", "DEPLOY_EXCHANGE_PEERS": "true"}
         files = {name: name.encode() for name in deploy.FILES}
         codes = []
-        def result(host, user, key, known, code, data):
+        def result(host, user, key, known, code, data, route=None):
             codes.append(code)
             if code == deploy.PREFLIGHT:
                 return {"Status": "ready", "Hostname": host}
             if code == deploy.APPLY:
                 return {"Status": "installed", "TaskName": "Vigil-ExchangePeers", "Hostname": host,
                         "PeerCount": 4, "IntervalSeconds": 60,
-                        "ScriptPath": "C:\\ProgramData\\Vigil\\collectors\\" + SHA + "\\Test-ExchangePeers.ps1",
+                        "ScriptPath": json.loads(r'{"ScriptPath":"C:\\ProgramData\\Vigil\\collectors\\aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\Test-ExchangePeers.ps1"}')["ScriptPath"],
                         "DeploymentStartedAt": "2026-09-15T10:00:00+00:00"}
             return {"Status": "present", "TaskState": "Ready", "LastTaskResult": 0,
                     "LastRunTime": "2026-09-15T10:01:00+00:00"}
