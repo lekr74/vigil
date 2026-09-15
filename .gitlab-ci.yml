@@ -12,7 +12,36 @@ test:
   stage: test
   image: golang:1.25
   script:
-    - go test ./... -count=1
+    - go vet ./...
+    - go test -race ./... -count=1
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+# A disposable service/database per job. Store tests truncate their fixtures;
+# keep both suites sequential, never connect them to a deployed database.
+test-postgres:
+  stage: test
+  image: golang:1.25
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+  variables:
+    POSTGRES_USER: vigil
+    POSTGRES_PASSWORD: ci-disposable-only
+    POSTGRES_DB: vigil_exchange_test
+    VIGIL_RUN_POSTGRES_INTEGRATION: "1"
+    VIGIL_POSTGRES_HOST: postgres
+    VIGIL_POSTGRES_PORT: "5432"
+    VIGIL_POSTGRES_DB: vigil_exchange_test
+    VIGIL_POSTGRES_USER: vigil
+    VIGIL_POSTGRES_PASSWORD: ci-disposable-only
+    VIGIL_POSTGRES_SSLMODE: disable
+    VIGIL_EXCHANGE_TEST_POSTGRES_HOST: postgres
+    VIGIL_EXCHANGE_TEST_POSTGRES_PORT: "5432"
+  script:
+    - go test -race ./internal/store -count=1
+    - go test -race ./internal/notifications -count=1
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH

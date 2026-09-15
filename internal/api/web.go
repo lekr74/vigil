@@ -634,6 +634,7 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 		Rows   []*MailboxRow
 	}
 	mailboxMap := make(map[string]*MailboxRow)
+	mailboxSeverity := map[string]int{"ok": 0, "warning": 1, "critical": 2}
 	var mailboxUpdatedAt time.Time
 
 	// Exchange Health — structured data for stat cards
@@ -699,10 +700,16 @@ func (s *Server) webHostDetail(w http.ResponseWriter, r *http.Request) {
 			}
 			if m.MetricName == "mailbox_size_bytes" {
 				row.Size = m.MetricValue
-				row.Status = m.Status
-				row.Message = m.Message
 			} else {
 				row.Percent = m.MetricValue
+			}
+			// Size and quota usage can report different severities. Show the
+			// worst status and its explanation, regardless of metric order.
+			if row.Status == "" || mailboxSeverity[m.Status] > mailboxSeverity[row.Status] {
+				row.Status = m.Status
+				row.Message = m.Message
+			} else if m.Status == row.Status && row.Message == "" {
+				row.Message = m.Message
 			}
 			if m.UpdatedAt.After(mailboxUpdatedAt) {
 				mailboxUpdatedAt = m.UpdatedAt

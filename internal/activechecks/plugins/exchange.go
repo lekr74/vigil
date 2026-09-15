@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"strings"
 	"time"
 
@@ -97,6 +98,7 @@ func (p *ExchangePlugin) Execute(ctx context.Context, target string, rawConfig j
 			ServerName:         target,
 		},
 	}
+	defer transport.CloseIdleConnections()
 	if p.ipVersion != "" {
 		network := "tcp" + p.ipVersion
 		transport.DialContext = func(ctx context.Context, _, addr string) (net.Conn, error) {
@@ -107,6 +109,17 @@ func (p *ExchangePlugin) Execute(ctx context.Context, target string, rawConfig j
 		Jar:       jar,
 		Transport: transport,
 		Timeout:   time.Duration(cfg.TimeoutSeconds) * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			// A 307/308 redirect can replay the credential POST. Keep every
+			// request on the original HTTPS origin, including auth and logoff.
+			if req.URL.Scheme != "https" || !strings.EqualFold(req.URL.Host, via[0].URL.Host) {
+				return fmt.Errorf("OWA redirect outside target origin is not allowed")
+			}
+			if len(via) >= 10 {
+				return fmt.Errorf("stopped after 10 OWA redirects")
+			}
+			return nil
+		},
 	}
 
 	owaURL := fmt.Sprintf("https://%s/owa/", target)
@@ -114,9 +127,9 @@ func (p *ExchangePlugin) Execute(ctx context.Context, target string, rawConfig j
 	// Ensure OWA session is closed after the check to prevent MAPI session leaks.
 	// Exchange opens a MAPI session on login; without explicit logoff, sessions
 	// accumulate and eventually hit TooManyObjectsOpenedException.
-	authenticated := false
+	authAttempted := false
 	defer func() {
-		if authenticated {
+		if authAttempted {
 			logoffOWA(client, target)
 		}
 	}()
@@ -142,6 +155,9 @@ func (p *ExchangePlugin) Execute(ctx context.Context, target string, rawConfig j
 
 	// Step 2: If login form detected, authenticate
 	if needsOWAAuthentication(statusCode, path, bodyLower) {
+		// The server may create a session before a redirect or response fails.
+		// Always attempt cleanup once authentication starts, including on error.
+		authAttempted = true
 		if err := authenticateOWA(ctx, client, target, cfg.Username, cfg.Password); err != nil {
 			result.Status = activechecks.StatusDown
 			result.Message = err.Error()
@@ -149,7 +165,6 @@ func (p *ExchangePlugin) Execute(ctx context.Context, target string, rawConfig j
 			result.Details["Body"] = truncate(body, 1<<20)
 			return result, nil
 		}
-		authenticated = true
 
 		// Re-fetch OWA after authentication
 		statusCode, body, path, err = fetchOWA(ctx, client, owaURL)
@@ -262,8 +277,14 @@ func authenticateOWA(ctx context.Context, client *http.Client, host, username, p
 
 	// POST credentials
 	authURL := fmt.Sprintf("https://%s/owa/auth.owa", host)
-	formData := fmt.Sprintf("destination=https://%s/owa/&flags=4&forcedownlevel=0&username=%s&password=%s&isUtf8=1",
-		host, username, password)
+	formData := url.Values{
+		"destination":    {fmt.Sprintf("https://%s/owa/", host)},
+		"flags":          {"4"},
+		"forcedownlevel": {"0"},
+		"username":       {username},
+		"password":       {password},
+		"isUtf8":         {"1"},
+	}.Encode()
 
 	req, err = http.NewRequestWithContext(ctx, "POST", authURL, strings.NewReader(formData))
 	if err != nil {
@@ -276,16 +297,33 @@ func authenticateOWA(ctx context.Context, client *http.Client, host, username, p
 	if err != nil {
 		return fmt.Errorf("authentication failed: %v", err)
 	}
-	io.Copy(io.Discard, resp.Body)
-	resp.Body.Close()
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("authentication returned status %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return fmt.Errorf("failed to read authentication response: %v", err)
+	}
+	path := ""
+	if resp.Request != nil && resp.Request.URL != nil {
+		path = resp.Request.URL.Path
+	}
+	if needsOWAAuthentication(resp.StatusCode, path, strings.ToLower(string(body))) {
+		return fmt.Errorf("authentication failed - login page returned after submitting credentials")
+	}
 
 	return nil
 }
 
 // logoffOWA explicitly ends the OWA/MAPI session to free server-side resources.
 func logoffOWA(client *http.Client, host string) {
+	// Cleanup must survive a cancelled check, but must not hold a worker for
+	// another full check timeout if Exchange is unavailable.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
 	logoffURL := fmt.Sprintf("https://%s/owa/logoff.owa", host)
-	req, err := http.NewRequest("GET", logoffURL, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", logoffURL, nil)
 	if err != nil {
 		return
 	}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/asrinfopro/vigil/internal/store"
 	"github.com/prometheus/client_golang/prometheus"
@@ -53,6 +54,11 @@ type Metrics struct {
 	// Host metrics (pushed by sentinels/scripts)
 	HostMetricValue  *prometheus.GaugeVec
 	HostMetricStatus *prometheus.GaugeVec
+
+	// Resource-aware metrics use the persisted row ID, keeping private labels out of /metrics.
+	HostMetricResourceValue     *prometheus.GaugeVec
+	HostMetricResourceStatus    *prometheus.GaugeVec
+	HostMetricResourceUpdatedAt *prometheus.GaugeVec
 }
 
 func New(st store.Store) *Metrics {
@@ -167,6 +173,18 @@ func New(st store.Store) *Metrics {
 			Name: "vigil_host_metric_status",
 			Help: "Host metric status (1=active for given status)",
 		}, []string{"hostname", "metric", "status"}),
+		HostMetricResourceValue: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "vigil_host_metric_resource",
+			Help: "Host metric value per persisted resource",
+		}, []string{"hostname", "metric", "unit", "resource_id"}),
+		HostMetricResourceStatus: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "vigil_host_metric_resource_status",
+			Help: "Host metric resource status (1=active for given status)",
+		}, []string{"hostname", "metric", "resource_id", "status"}),
+		HostMetricResourceUpdatedAt: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "vigil_host_metric_resource_updated_timestamp",
+			Help: "Unix timestamp of the last received update for a host metric resource",
+		}, []string{"hostname", "metric", "resource_id"}),
 	}
 
 	reg.MustRegister(
@@ -194,6 +212,9 @@ func New(st store.Store) *Metrics {
 		m.ActiveCheckLastRun,
 		m.HostMetricValue,
 		m.HostMetricStatus,
+		m.HostMetricResourceValue,
+		m.HostMetricResourceStatus,
+		m.HostMetricResourceUpdatedAt,
 	)
 
 	return m
@@ -366,6 +387,9 @@ func (m *Metrics) refreshPerHostServiceStatus() {
 func (m *Metrics) refreshHostMetrics() {
 	m.HostMetricValue.Reset()
 	m.HostMetricStatus.Reset()
+	m.HostMetricResourceValue.Reset()
+	m.HostMetricResourceStatus.Reset()
+	m.HostMetricResourceUpdatedAt.Reset()
 
 	hosts, err := m.store.ListHosts("", "", "")
 	if err != nil {
@@ -382,6 +406,10 @@ func (m *Metrics) refreshHostMetrics() {
 		for _, metric := range metrics {
 			m.HostMetricValue.WithLabelValues(host.Hostname, metric.MetricName, metric.Unit).Set(metric.MetricValue)
 			m.HostMetricStatus.WithLabelValues(host.Hostname, metric.MetricName, metric.Status).Set(1)
+			resourceID := strconv.FormatInt(metric.ID, 10)
+			m.HostMetricResourceValue.WithLabelValues(host.Hostname, metric.MetricName, metric.Unit, resourceID).Set(metric.MetricValue)
+			m.HostMetricResourceStatus.WithLabelValues(host.Hostname, metric.MetricName, resourceID, metric.Status).Set(1)
+			m.HostMetricResourceUpdatedAt.WithLabelValues(host.Hostname, metric.MetricName, resourceID).Set(float64(metric.UpdatedAt.Unix()))
 		}
 	}
 }
