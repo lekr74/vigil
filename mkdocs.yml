@@ -71,9 +71,11 @@ nav:
       - Grafana Dashboard: monitoring/grafana.md
   - Notifications:
       - Overview: notifications/overview.md
+      - Exchange multisites: notifications/exchange.md
   - Sentinels:
       - Overview: sentinels/overview.md
   - Deployment: deployment.md
+  - Exchange peer deployment: deployment-exchange-peers.md
   - Architecture:
       - Overview: architecture/overview.md
   - API Reference:

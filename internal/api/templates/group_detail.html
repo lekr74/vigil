@@ -26,6 +26,49 @@
     </div>
 </section>
 
+<div id="group-monitoring" data-group-monitoring>
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Servers in this group</h2>
+        <span class="muted group-refresh-status" data-group-refresh-status aria-live="polite">View refreshed {{.GroupMonitoringObservedAt.UTC.Format "15:04:05"}} UTC · every 30 seconds</span>
+    </header>
+    {{if .GroupMonitoringError}}<p class="group-monitoring-error" role="alert">{{.GroupMonitoringError}}</p>{{end}}
+    {{if .GroupHosts}}
+    <div class="group-host-grid">
+        {{range .GroupHosts}}
+        <article class="group-host-card">
+            <a class="strong" href="/hosts/{{.Host.ID}}">{{.Host.Hostname}}</a>
+            <div class="group-collector-state"><span class="muted">Peer checks</span> {{template "group-peer-state" .Collector}}</div>
+        </article>
+        {{end}}
+    </div>
+    {{else if not .GroupMonitoringError}}
+    <div class="empty-state"><p class="empty-hint">No servers assigned to this group.</p></div>
+    {{end}}
+</section>
+
+{{with .PeerMatrix}}
+<section class="section">
+    <header class="section-h"><h2 class="section-h-title">Connectivity between servers</h2><span class="pill pill-neutral" data-live-peer-summary>{{.Healthy}} / {{.Expected}} responding</span></header>
+    <p class="muted group-matrix-note">Each row probes the servers in the columns. A reply confirms ICMP reachability only; it does not confirm database replication health. Results older than {{.FreshnessSeconds}} seconds are marked stale.</p>
+    <div class="card tbl-wrap">
+        <table class="tbl group-peer-matrix">
+            <caption class="group-matrix-caption">Source → destination · one ping per peer</caption>
+            <thead><tr><th scope="col">From ↓ / To →</th>{{range .Columns}}<th scope="col"><a href="/hosts/{{.ID}}">{{.Hostname}}</a></th>{{end}}</tr></thead>
+            <tbody>
+                {{range .Rows}}
+                <tr><th scope="row"><a href="/hosts/{{.Host.ID}}">{{.Host.Hostname}}</a></th>
+                    {{range .Cells}}<td>{{template "group-peer-state" .}}{{if not .UpdatedAt.IsZero}}<time class="group-peer-time" datetime="{{.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{.UpdatedAt.UTC.Format "15:04:05"}} UTC</time>{{end}}</td>{{end}}
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    <p class="muted group-matrix-note">No data means no measurement has been received for that direction. Stale means the last measurement is too old to establish the current state.</p>
+</section>
+{{end}}
+</div>
+
 <section class="section">
     <header class="section-h">
         <h2 class="section-h-title">Services in this group</h2>
@@ -88,4 +131,9 @@
     </form>
 </dialog>
 
+{{end}}
+
+{{define "group-peer-state"}}
+{{if eq .Status "self"}}<span class="muted" aria-label="Same server">—</span>
+{{else}}<span data-live-peer-status class="pill {{if eq .Status "ok"}}pill-up{{else if eq .Status "critical"}}pill-down{{else if eq .Status "warning"}}pill-degraded{{else}}pill-neutral{{end}}" title="{{.Message}}{{if not .UpdatedAt.IsZero}} · {{.UpdatedAt.UTC.Format "2006-01-02 15:04:05"}} UTC{{end}}">{{.Label}}</span>{{end}}
 {{end}}

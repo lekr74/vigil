@@ -12,7 +12,36 @@ test:
   stage: test
   image: golang:1.25
   script:
-    - go test ./... -count=1
+    - go vet ./...
+    - go test -race ./... -count=1
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+# A disposable service/database per job. Store tests truncate their fixtures;
+# keep both suites sequential, never connect them to a deployed database.
+test-postgres:
+  stage: test
+  image: golang:1.25
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+  variables:
+    POSTGRES_USER: vigil
+    POSTGRES_PASSWORD: ci-disposable-only
+    POSTGRES_DB: vigil_exchange_test
+    VIGIL_RUN_POSTGRES_INTEGRATION: "1"
+    VIGIL_POSTGRES_HOST: postgres
+    VIGIL_POSTGRES_PORT: "5432"
+    VIGIL_POSTGRES_DB: vigil_exchange_test
+    VIGIL_POSTGRES_USER: vigil
+    VIGIL_POSTGRES_PASSWORD: ci-disposable-only
+    VIGIL_POSTGRES_SSLMODE: disable
+    VIGIL_EXCHANGE_TEST_POSTGRES_HOST: postgres
+    VIGIL_EXCHANGE_TEST_POSTGRES_PORT: "5432"
+  script:
+    - go test -race ./internal/store -count=1
+    - go test -race ./internal/notifications -count=1
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
@@ -148,3 +177,61 @@ pages:
       - public
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# Transport tests use mocks; the optional source check reads GitLab only.
+test-exchange-deploy:
+  stage: test
+  image: python:3.13-alpine
+  script:
+    - python3 -m unittest discover -s deploy -p 'test_deploy_exchange_peers.py' -v
+    - |
+      python3 - <<'PYCODE'
+      import os, sys
+      sys.path.insert(0, "deploy")
+      from deploy_exchange_peers import GitLab, validate_ref, DeployError
+      ref = os.environ.get("EXCHANGE_SCRIPTS_REF")
+      if ref:
+          try:
+              ref = validate_ref(ref)
+              api = GitLab(os.environ["CI_API_V4_URL"], os.environ["CI_JOB_TOKEN"])
+              api.commit(ref)
+              files = api.files(ref)
+              print(f"Job-token source check passed: project 30, {ref}, {len(files)} scripts")
+          except DeployError as exc:
+              print(str(exc), file=sys.stderr)
+              sys.exit(1)
+      else:
+          print("No scripts SHA supplied; source check skipped")
+      PYCODE
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+# Refresh failures must not keep successful peer badges looking current.
+test-group-monitoring-ui:
+  stage: test
+  image: node:22-alpine
+  script:
+    - node --test internal/api/group_monitoring_js_test.cjs
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+# Explicit opt-in, after Vigil is deployed. No host key discovery is performed.
+# EXCHANGE_SCRIPTS_REF must be a full SHA reachable from project 30 main.
+# EXCHANGE_SSH_KNOWN_HOSTS is a protected GitLab file variable containing
+# independently verified host keys; SSH_PRIVATE_KEY is the existing protected key.
+deploy-exchange-peers:
+  stage: deploy
+  image: $CI_DEPLOY_IMAGE
+  resource_group: exchange-peer-collectors
+  timeout: 20m
+  script:
+    - python3 deploy/deploy_exchange_peers.py --apply
+  needs:
+    - deploy
+    - test-exchange-deploy
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $DEPLOY_EXCHANGE_PEERS == "true"'
+      when: manual
+      allow_failure: false

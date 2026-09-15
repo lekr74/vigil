@@ -141,6 +141,11 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	// Exchange monitoring has a dedicated channel and persisted alert state.
+	// It remains inactive until exchange_monitor_config is explicitly enabled.
+	exchangeMonitor := notifications.NewExchangeMonitor(st, cfg.EncryptionKey)
+	go exchangeMonitor.Start(ctx)
+
 	// Start housekeeping pruner
 	pruner := housekeeping.NewPruner(st, cfg.Housekeeping.AuditRetentionDays, cfg.Housekeeping.PruneInterval)
 	go pruner.Start(ctx)
