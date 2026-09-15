@@ -2647,6 +2647,8 @@ footer.app-footer {
 .group-database-matrix { width: 100%; min-width: 980px; }
 .group-database-matrix th { overflow-wrap: anywhere; min-width: 120px; max-width: 175px; text-align: center; }
 .group-database-matrix th:first-child { min-width: 75px; text-align: left; }
+.group-peer-matrix tbody th[scope="row"],
+.group-database-matrix tbody th[scope="row"] { padding-inline: 12px; }
 .group-database-cell { text-align: center; min-width: 140px; vertical-align: top; }
 .group-database-cell .pill { white-space: normal; justify-content: center; }
 .group-database-summary { min-width: 180px; vertical-align: top; }
