@@ -86,7 +86,14 @@ func (f *exchangeFixture) result(check store.ActiveCheck, source *int64, status 
 	_, err := f.db.Exec("UPDATE active_check_results SET timestamp = ? WHERE id = ?", f.now, r.ID)
 	f.must(err)
 }
-func (f *exchangeFixture) last() string { return f.sender.messages[len(f.sender.messages)-1] }
+func (f *exchangeFixture) last() string {
+	message := f.sender.messages[len(f.sender.messages)-1]
+	if strings.HasPrefix(message, "Sujet : ") {
+		_, body, _ := strings.Cut(message, "\n\n")
+		return body
+	}
+	return message
+}
 
 func TestExchangeMonitorPeerOnlyRollout(t *testing.T) {
 	f := newExchangeFixture(t)
@@ -110,7 +117,7 @@ func TestExchangeMonitorFirstFailureRecoveryAndRestart(t *testing.T) {
 	f := newExchangeFixture(t)
 	f.metric("database_mounted", "critical", map[string]string{"database": "DB01"})
 	f.scan()
-	if len(f.sender.messages) != 1 || !strings.Contains(f.last(), "CRITICAL") || !strings.Contains(f.last(), "DB01") {
+	if len(f.sender.messages) != 1 || !strings.Contains(f.last(), "ALERTE") || !strings.Contains(f.last(), "DB01") {
 		t.Fatalf("missing initial critical: %v", f.sender.messages)
 	}
 	f.scan()
@@ -236,7 +243,7 @@ func TestExchangeMonitorResourceIDsDoNotCollide(t *testing.T) {
 	f.metric("mailbox_usage_percent", "warning", map[string]string{"user": "a@example.test"})
 	f.metric("mailbox_usage_percent", "warning", map[string]string{"user": "b@example.test"})
 	f.scan()
-	if strings.Count(f.last(), "[WARNING]") != 2 || len(f.sender.messages) != 1 {
+	if strings.Count(f.last(), "[ATTENTION]") != 2 || len(f.sender.messages) != 1 {
 		t.Fatalf("resources not aggregated independently: %s", f.last())
 	}
 	f.now = f.now.Add(time.Second)
@@ -362,7 +369,7 @@ func TestExchangeMonitorMetricFreshnessFollowsCollectorSchedule(t *testing.T) {
 	_, err = f.db.Exec("UPDATE host_metrics SET updated_at = ? WHERE metric_name = 'mailbox_usage_percent'", f.now.Add(-7*time.Hour))
 	f.must(err)
 	f.scan()
-	if len(f.sender.messages) != 1 || !strings.Contains(f.last(), "[CRITICAL]") || !strings.Contains(f.last(), "[WARNING]") || strings.Contains(f.last(), "COLLECTE ANCIENNE") {
+	if len(f.sender.messages) != 1 || !strings.Contains(f.last(), "[ALERTE]") || !strings.Contains(f.last(), "[ATTENTION]") || strings.Contains(f.last(), "COLLECTE ANCIENNE") {
 		t.Fatalf("collector-specific resource freshness ignored: %s", f.last())
 	}
 }
@@ -376,7 +383,7 @@ func TestExchangeMonitorExplicitUrgentCollectorAndResourceFreshness(t *testing.T
 	f.metric("exchange_dag_network_health", "ok", nil)
 	f.metric("exchange_dag_peer_replication_tcp", "critical", map[string]string{"peer": "exchange2.test"})
 	f.scan()
-	if len(f.sender.messages) != 1 || !strings.Contains(f.last(), "CRITICAL") {
+	if len(f.sender.messages) != 1 || !strings.Contains(f.last(), "ALERTE") {
 		t.Fatal("missing first TCP failure")
 	}
 	f.now = f.now.Add(181 * time.Second)
@@ -455,10 +462,10 @@ func TestExchangeMonitorSMTPOutagePreservesIncidentAndRecovery(t *testing.T) {
 	f.restart()
 	f.sender.fail = false
 	f.scan()
-	if !strings.Contains(f.last(), "[CRITICAL]") || !strings.Contains(f.last(), "[RÉTABLI]") {
+	if !strings.Contains(f.last(), "[ALERTE]") || !strings.Contains(f.last(), "[RÉTABLI]") {
 		t.Fatalf("lost historical incident/recovery: %s", f.last())
 	}
-	if strings.Index(f.last(), "[CRITICAL]") > strings.Index(f.last(), "[RÉTABLI]") {
+	if strings.Index(f.last(), "[ALERTE]") > strings.Index(f.last(), "[RÉTABLI]") {
 		t.Fatal("reordered resource transitions")
 	}
 	count := len(f.sender.messages)
@@ -480,7 +487,7 @@ func TestExchangeMonitorSMTPOutagePreservesDisappearedResource(t *testing.T) {
 	f.restart()
 	f.sender.fail = false
 	f.scan()
-	if !strings.Contains(f.last(), "[CRITICAL]") || strings.Contains(f.last(), "RÉTABLI") {
+	if !strings.Contains(f.last(), "[ALERTE]") || strings.Contains(f.last(), "RÉTABLI") {
 		t.Fatalf("lost evidence or invented recovery after disappearance: %s", f.last())
 	}
 }

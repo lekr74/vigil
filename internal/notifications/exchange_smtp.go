@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // exchangeSender implements the SMTP subset used by the Exchange monitor.
@@ -133,11 +134,12 @@ func exchangeSMTPMessage(cfg *exchangeSMTPConfig, message string) ([]byte, error
 	for i, recipient := range cfg.to {
 		recipients[i] = recipient.String()
 	}
+	subject, message := exchangeSMTPSubject(message, cfg.subject)
 	var body strings.Builder
 	fmt.Fprintf(&body, "Date: %s\r\n", time.Now().Format(time.RFC1123Z))
 	fmt.Fprintf(&body, "Message-ID: <%s@vigil.local>\r\n", hex.EncodeToString(id[:]))
 	fmt.Fprintf(&body, "From: %s\r\nTo: %s\r\n", cfg.from.String(), strings.Join(recipients, ", "))
-	fmt.Fprintf(&body, "Subject: %s\r\n", mime.QEncoding.Encode("UTF-8", cfg.subject))
+	fmt.Fprintf(&body, "Subject: %s\r\n", exchangeSMTPSubjectHeader(subject))
 	body.WriteString("MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")
 	encoded := base64.StdEncoding.EncodeToString([]byte(message))
 	for len(encoded) > 76 {
@@ -146,6 +148,42 @@ func exchangeSMTPMessage(cfg *exchangeSMTPConfig, message string) ([]byte, error
 	}
 	body.WriteString(encoded + "\r\n")
 	return []byte(body.String()), nil
+}
+
+// The Exchange formatter can supply a per-notification subject explicitly.
+// Unprefixed messages retain their configured subject and complete body.
+func exchangeSMTPSubject(message, fallback string) (string, string) {
+	first, rest, _ := strings.Cut(message, "\n")
+	const prefix = "Sujet : "
+	if !strings.HasPrefix(first, prefix) {
+		return fallback, message
+	}
+	subject := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || unicode.IsSpace(r) {
+			return ' '
+		}
+		return r
+	}, strings.TrimPrefix(first, prefix))
+	subject = strings.Join(strings.Fields(subject), " ")
+	if subject == "" {
+		return fallback, message
+	}
+	if runes := []rune(subject); len(runes) > 160 {
+		subject = string(runes[:159]) + "…"
+	}
+	rest = strings.TrimPrefix(rest, "\r\n")
+	rest = strings.TrimPrefix(rest, "\n")
+	return subject, rest
+}
+
+func exchangeSMTPSubjectHeader(subject string) string {
+	encoded := mime.QEncoding.Encode("UTF-8", subject)
+	// QEncoding separates long Unicode subjects into encoded words. Fold only
+	// at those boundaries, preserving the decoded subject without long headers.
+	if strings.HasPrefix(encoded, "=?UTF-8?") {
+		return strings.ReplaceAll(encoded, "?= =?", "?=\r\n\t=?")
+	}
+	return encoded
 }
 
 func sendExchangeSMTP(rawURL, message string) error {

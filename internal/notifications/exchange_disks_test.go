@@ -30,7 +30,7 @@ func TestExchangeDiskAlertRecoveryAndCollectorSilence(t *testing.T) {
 	f.now = f.now.Add(time.Minute)
 	put(19.99, "critical")
 	f.scan()
-	if len(f.sender.messages) != 1 || !strings.Contains(f.last(), "CRITICAL") || !strings.Contains(f.last(), "volume-guid") || !strings.Contains(f.last(), "ExchangeData") {
+	if len(f.sender.messages) != 1 || !strings.Contains(f.last(), "ALERTE") || !strings.Contains(f.last(), "volume-guid") || !strings.Contains(f.last(), "ExchangeData") {
 		t.Fatalf("disk identity and diagnostic missing: %v", f.sender.messages)
 	}
 	f.restart()
@@ -46,7 +46,7 @@ func TestExchangeDiskAlertRecoveryAndCollectorSilence(t *testing.T) {
 	}
 	f.now = f.now.Add(181 * time.Second)
 	f.scan()
-	if len(f.sender.messages) != 3 || !strings.Contains(f.last(), "COLLECTE ANCIENNE") || !strings.Contains(f.last(), "collecte disks") {
+	if len(f.sender.messages) != 3 || !strings.Contains(f.last(), "COLLECTE ANCIENNE") || !strings.Contains(f.last(), "collecte espace disque") {
 		t.Fatalf("missing disk collector silence: %v", f.sender.messages)
 	}
 }

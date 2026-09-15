@@ -149,14 +149,16 @@ type exchangeObservation struct {
 	MetricName string                 `json:"metric_name,omitempty"`
 	Pending    []exchangePendingEvent `json:"pending,omitempty"`
 	Overflow   int                    `json:"overflow,omitempty"`
+	Context    *exchangeEventContext  `json:"context,omitempty"`
 }
 
 type exchangePendingEvent struct {
-	Status     string    `json:"status"`
-	Label      string    `json:"label"`
-	Detail     string    `json:"detail,omitempty"`
-	LastSeen   time.Time `json:"last_seen"`
-	ObservedAt time.Time `json:"observed_at"`
+	Status     string                `json:"status"`
+	Label      string                `json:"label"`
+	Detail     string                `json:"detail,omitempty"`
+	LastSeen   time.Time             `json:"last_seen"`
+	ObservedAt time.Time             `json:"observed_at"`
+	Context    *exchangeEventContext `json:"context,omitempty"`
 }
 
 // ExchangeMonitor persists observations separately from successfully delivered
@@ -310,6 +312,7 @@ func (m *ExchangeMonitor) scan() error {
 			}
 			// Migrate the initial monitor's host-wide collector scope in place.
 			state[key].Scope = key
+			state[key].Context = &exchangeEventContext{Host: host.Hostname, Collector: collector.Name}
 		}
 		for _, metric := range metrics {
 			for _, collector := range collectors {
@@ -346,6 +349,9 @@ func (m *ExchangeMonitor) scan() error {
 			}
 			observe(key, scope, label, status, detail, metric.UpdatedAt)
 			state[key].MetricName = metric.MetricName
+			if !metric.UpdatedAt.Before(state[key].LastSeen) {
+				state[key].Context = &exchangeEventContext{Host: host.Hostname, Metric: metric.MetricName, Labels: metric.Labels, Value: metric.MetricValue, Unit: metric.Unit, Message: exchangeMetricMessage(metric.Message)}
+			}
 		}
 	}
 	var checks []store.ActiveCheck
@@ -418,7 +424,7 @@ func (m *ExchangeMonitor) scan() error {
 		// Pending events are historical evidence. Retain and deliver them even
 		// if a metric disappears or recovers while SMTP is unavailable.
 		if (!isMetric || activeMetrics[key]) && entry.Status != previous && !(entry.Status == "ok" && previous == "") {
-			event := exchangePendingEvent{Status: entry.Status, Label: entry.Label, Detail: entry.Detail, LastSeen: entry.LastSeen, ObservedAt: now}
+			event := exchangePendingEvent{Status: entry.Status, Label: entry.Label, Detail: entry.Detail, LastSeen: entry.LastSeen, ObservedAt: now, Context: entry.Context}
 			if len(entry.Pending) < exchangeMaxPendingPerResource {
 				entry.Pending = append(entry.Pending, event)
 			} else {
@@ -441,33 +447,8 @@ func (m *ExchangeMonitor) scan() error {
 		return nil
 	}
 	sort.Strings(changed)
-	var message strings.Builder
-	fmt.Fprintf(&message, "Vigil — changements Exchange (%s)\n", now.Format(time.RFC3339))
-	for _, key := range changed {
-		e := state[key]
-		if e.Overflow > 0 {
-			fmt.Fprintf(&message, "\n%s : %d transitions intermédiaires condensées pendant l'indisponibilité SMTP (limite %d par ressource).\n", e.Label, e.Overflow, exchangeMaxPendingPerResource)
-		}
-		for _, event := range e.Pending {
-			status := strings.ToUpper(event.Status)
-			if event.Status == "ok" {
-				status = "RÉTABLI"
-			}
-			if event.Status == "stale" {
-				status = "COLLECTE ANCIENNE"
-			}
-			fmt.Fprintf(&message, "\n[%s] %s\nObservé le : %s\n", status, event.Label, event.ObservedAt.UTC().Format(time.RFC3339))
-			if event.Detail != "" {
-				fmt.Fprintf(&message, "%s\n", event.Detail)
-			}
-			if event.LastSeen.IsZero() {
-				message.WriteString("Aucun résultat reçu.\n")
-			} else {
-				fmt.Fprintf(&message, "Dernier résultat : %s\n", event.LastSeen.UTC().Format(time.RFC3339))
-			}
-		}
-	}
-	for _, err := range m.sender.Send([]string{url}, message.String()) {
+	message := formatExchangeNotification(state, changed, now)
+	for _, err := range m.sender.Send([]string{url}, message) {
 		if err != nil {
 			return fmt.Errorf("exchange notification delivery failed: %w", err)
 		}
