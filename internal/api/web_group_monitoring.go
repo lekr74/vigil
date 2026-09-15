@@ -20,8 +20,9 @@ type PeerMetricState struct {
 }
 
 type GroupHostMonitoring struct {
-	Host      db.Host
-	Collector PeerMetricState
+	Host              db.Host
+	Collector         PeerMetricState
+	DatabaseCollector PeerMetricState
 }
 
 type GroupPeerRow struct {
@@ -45,9 +46,14 @@ type groupMonitoringStore interface {
 }
 
 func loadGroupMonitoring(st groupMonitoringStore, group db.ServiceGroup, now time.Time) ([]GroupHostMonitoring, *GroupPeerMatrix, error) {
+	hosts, peers, _, err := loadGroupMonitoringWithDatabases(st, group, now)
+	return hosts, peers, err
+}
+
+func loadGroupMonitoringWithDatabases(st groupMonitoringStore, group db.ServiceGroup, now time.Time) ([]GroupHostMonitoring, *GroupPeerMatrix, *GroupDatabaseMatrix, error) {
 	hosts, err := st.ListHosts("", "", group.Name)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	// Use the store's group filter and retain the ID boundary explicitly: never
 	// infer membership from hostname, tags, services or a similar group name.
@@ -69,9 +75,11 @@ func loadGroupMonitoring(st groupMonitoringStore, group db.ServiceGroup, now tim
 		ObservedAt: now.UTC(), Expected: len(members) * (len(members) - 1),
 	}
 	groupHosts := make([]GroupHostMonitoring, 0, len(members))
+	databaseSnapshots := make(map[int64]databaseHostSnapshot, len(members))
 	for _, host := range members {
 		row := GroupPeerRow{Host: host, Collector: missingPeerMetric(), Cells: make([]PeerMetricState, 0, len(members))}
 		metrics, metricErr := st.GetHostMetrics(host.ID)
+		databaseSnapshots[host.ID] = indexDatabaseMetrics(metrics, metricErr, now)
 		if metricErr != nil {
 			slog.Error("web: failed to load group host monitoring", "host_id", host.ID, "error", metricErr)
 			row.Collector = unavailablePeerMetric()
@@ -117,13 +125,13 @@ func loadGroupMonitoring(st groupMonitoringStore, group db.ServiceGroup, now tim
 			}
 			row.Cells = append(row.Cells, cell)
 		}
-		groupHosts = append(groupHosts, GroupHostMonitoring{Host: host, Collector: row.Collector})
+		groupHosts = append(groupHosts, GroupHostMonitoring{Host: host, Collector: row.Collector, DatabaseCollector: databaseSnapshots[host.ID].Collector})
 		matrix.Rows = append(matrix.Rows, row)
 	}
 	if len(members) < 2 {
 		matrix = nil
 	}
-	return groupHosts, matrix, nil
+	return groupHosts, matrix, buildGroupDatabaseMatrix(members, databaseSnapshots, now), nil
 }
 
 func normalizePeerHostname(hostname string) string {

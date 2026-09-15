@@ -2644,6 +2644,16 @@ footer.app-footer {
 .group-peer-matrix th:first-child { text-align: left; }
 .group-peer-matrix th { overflow-wrap: anywhere; max-width: 180px; }
 .group-peer-matrix td { min-width: 100px; }
+.group-database-matrix { width: 100%; min-width: 980px; }
+.group-database-matrix th { overflow-wrap: anywhere; min-width: 120px; max-width: 175px; text-align: center; }
+.group-database-matrix th:first-child { min-width: 75px; text-align: left; }
+.group-database-cell { text-align: center; min-width: 140px; vertical-align: top; }
+.group-database-cell .pill { white-space: normal; justify-content: center; }
+.group-database-summary { min-width: 180px; vertical-align: top; }
+.group-database-queues { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 8px; color: var(--text-3); font-size: 11px; font-family: var(--font-mono); }
+.group-database-queues strong { color: var(--text-2); font-weight: 500; }
+.group-database-detail { display: block; margin-top: 8px; color: var(--text-3); font-size: 11px; overflow-wrap: anywhere; }
+.group-host-card .group-collector-state + .group-collector-state { margin-top: 8px; }
 .group-peer-time { display: block; margin-top: 6px; color: var(--text-3); font-size: 10px; font-family: var(--font-mono); white-space: nowrap; }
 .group-matrix-caption { padding: 12px 16px; text-align: left; font-size: 12px; color: var(--text-2); }
 .group-monitoring-error { padding: 12px 16px; border: 1px solid var(--down); border-radius: 6px; color: var(--down); }
