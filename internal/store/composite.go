@@ -70,6 +70,16 @@ func (s *CompositeStore) GetLastActiveCheckResultPerSource(checkID int64) ([]Act
 	return s.activeCheckHistory.GetLastActiveCheckResultPerSource(checkID)
 }
 
+func (s *CompositeStore) CountChecksRunSince(since time.Time) (int, error) {
+	backend, ok := s.activeCheckHistory.(interface {
+		CountChecksRunSince(time.Time) (int, error)
+	})
+	if !ok {
+		return 0, fmt.Errorf("store: active check history backend does not support recent check counts")
+	}
+	return backend.CountChecksRunSince(since)
+}
+
 func (s *CompositeStore) PurgeOldActiveCheckResults(days, batchSize int) (int64, error) {
 	return s.activeCheckHistory.PurgeOldActiveCheckResults(days, batchSize)
 }

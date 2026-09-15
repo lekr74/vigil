@@ -103,6 +103,11 @@ func TestCompositeStoreInfluxActiveChecksIntegration(t *testing.T) {
 	if len(perSource) != 2 {
 		t.Fatalf("unexpected per-source results: %+v", perSource)
 	}
+	for _, result := range perSource {
+		if result.Status != "up" {
+			t.Fatalf("per-source status was lost: %+v", result)
+		}
+	}
 
 	history, err := st.GetActiveCheckHistory(check.ID, serverDownAt.Add(-time.Minute))
 	if err != nil {
@@ -128,6 +133,42 @@ func TestCompositeStoreInfluxActiveChecksIntegration(t *testing.T) {
 	if availability[0].UptimePct != 66.67 {
 		t.Fatalf("unexpected availability pct: %.2f", availability[0].UptimePct)
 	}
+
+	// Repeat a DOWN with latency followed by a DOWN without latency. Selecting
+	// each field's last value independently must not resurrect the older latency,
+	// even when the two results have the same status/tag series.
+	serverFailedAt := serverUpAt.Add(15 * time.Second)
+	latestFailedAt := serverFailedAt.Add(15 * time.Second)
+	for _, result := range []ActiveCheckResult{
+		{CheckID: check.ID, Status: "down", LatencyMs: &latency, Timestamp: serverFailedAt},
+		{CheckID: check.ID, Status: "down", Timestamp: latestFailedAt},
+		{CheckID: check.ID, SentinelID: &sentinelID, Status: "up", Timestamp: latestFailedAt.Add(time.Second)},
+	} {
+		if err := st.InsertActiveCheckResult(&result); err != nil {
+			t.Fatal(err)
+		}
+	}
+	perSource, err = st.GetLastActiveCheckResultPerSource(check.ID)
+	if err != nil || len(perSource) != 2 {
+		t.Fatalf("latest per source: %+v, %v", perSource, err)
+	}
+	for _, result := range perSource {
+		if result.SentinelID == nil {
+			if result.Status != "down" || result.LatencyMs != nil || !result.Timestamp.Equal(latestFailedAt) {
+				t.Fatalf("failure mixed with older fields: %+v", result)
+			}
+		} else if *result.SentinelID != sentinelID || result.Status != "up" || result.LatencyMs != nil || !result.Timestamp.Equal(latestFailedAt.Add(time.Second)) {
+			t.Fatalf("independent sentinel result corrupted: %+v", result)
+		}
+	}
+	count, err := st.CountChecksRunSince(serverUpAt)
+	if err != nil || count != 1 {
+		t.Fatalf("count must deduplicate executions, statuses and sources: %d, %v", count, err)
+	}
+	count, err = st.CountChecksRunSince(time.Now().UTC().Add(-time.Second))
+	if err != nil || count != 0 {
+		t.Fatalf("empty window count: %d, %v", count, err)
+	}
 }
 
 func openInfluxCompositeIntegrationStore(t *testing.T) *CompositeStore {
@@ -145,7 +186,12 @@ func openInfluxCompositeIntegrationStore(t *testing.T) *CompositeStore {
 		t.Skip("set VIGIL_INFLUX_URL, VIGIL_INFLUX_TOKEN, VIGIL_INFLUX_ORG, and VIGIL_INFLUX_BUCKET to run InfluxDB integration tests")
 	}
 
-	relational := OpenSQLiteMemoryForTest(t)
+	var relational OpenedStore
+	if os.Getenv("VIGIL_RUN_POSTGRES_INTEGRATION") == "1" {
+		relational = openPostgresIntegrationStore(t)
+	} else {
+		relational = OpenSQLiteMemoryForTest(t)
+	}
 	influxStore, err := OpenInfluxActiveChecks(InfluxActiveCheckOptions{
 		URL:       url,
 		Token:     token,

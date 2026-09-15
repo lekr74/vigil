@@ -32,18 +32,19 @@ func (s *Server) GetDashboardSummary(w http.ResponseWriter, r *http.Request) {
 // entries. Refreshed every few seconds client-side.
 func (s *Server) GetDashboardLive(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
+	w.Header().Set("Cache-Control", "no-store")
 
-	perMin, err := s.dataStore().CountChecksRunSince(now.Add(-time.Minute))
-	if err != nil {
-		slog.Error("failed to count checks/min", "error", err)
+	perMin, countErr := s.dataStore().CountChecksRunSince(now.Add(-time.Minute))
+	if countErr != nil {
+		slog.Error("failed to count checks/min", "error", countErr)
 		// Don't 500 — keep returning logs even if the count fails.
 	}
 
 	// Pull the last ~30 minutes of audit log; the client trims to what's new.
 	sinceStr := now.Add(-30 * time.Minute).UTC().Format(time.RFC3339)
-	logs, err := s.dataStore().ListAuditLog("", "", sinceStr, "")
-	if err != nil {
-		slog.Error("failed to list audit log for dashboard", "error", err)
+	logs, logsErr := s.dataStore().ListAuditLog("", "", sinceStr, "")
+	if logsErr != nil {
+		slog.Error("failed to list audit log for dashboard", "error", logsErr)
 		logs = nil
 	}
 	if logs == nil {
@@ -54,9 +55,11 @@ func (s *Server) GetDashboardLive(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"checks_per_min": perMin,
-		"logs":           logs,
-		"ts":             now.UTC().Format(time.RFC3339),
+		"checks_per_min":   perMin,
+		"checks_available": countErr == nil,
+		"logs_available":   logsErr == nil,
+		"logs":             logs,
+		"ts":               now.UTC().Format(time.RFC3339),
 	})
 }
 
