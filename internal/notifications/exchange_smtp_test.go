@@ -158,6 +158,74 @@ func TestExchangeSMTPSuccess(t *testing.T) {
 	}
 }
 
+func TestExchangeSMTPExplicitSubject(t *testing.T) {
+	host, transcript, _ := fakeExchangeSMTP(t, "plain")
+	subject := "[Vigil] Exchange — EX5 → EX4 : connexion rétablie"
+	message := "Sujet : " + subject + "\n\nEX5 peut de nouveau joindre EX4.\n"
+	if err := sendExchangeSMTP(exchangeTestSMTPURL(host, "None"), message); err != nil {
+		t.Fatal(err)
+	}
+	captured := <-transcript
+	parsed, err := mail.ReadMessage(strings.NewReader(string(captured.message)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	actual, err := new(mime.WordDecoder).DecodeHeader(parsed.Header.Get("Subject"))
+	if err != nil || actual != subject {
+		t.Fatalf("explicit subject must override URL subject: %q, %v", actual, err)
+	}
+	body, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, parsed.Body))
+	if err != nil || string(body) != "EX5 peut de nouveau joindre EX4.\n" {
+		t.Fatalf("unexpected message body: %q, %v", body, err)
+	}
+}
+
+func TestExchangeSMTPSubjectCompatibilityAndSafety(t *testing.T) {
+	for _, test := range []struct {
+		name, message, subject, body string
+	}{
+		{"legacy", "Vigil — changements Exchange\nDétail", "configured subject", "Vigil — changements Exchange\nDétail"},
+		{"nested prefix", "Détail\nSujet : keep in body", "configured subject", "Détail\nSujet : keep in body"},
+		{"blank prefix", "Sujet : \r\n\nDétail", "configured subject", "Sujet : \r\n\nDétail"},
+		{"CRLF", "Sujet : Rétabli\r\n\r\nDétail\r\n", "Rétabli", "Détail\r\n"},
+		{"controls", "Sujet : EX5\x00\t\u202e→ EX4\rBcc: ignored\n\nDétail", "EX5 → EX4 Bcc: ignored", "Détail"},
+		{"header injection", "Sujet : Exchange\nBcc: body@example.test\n\nDétail", "Exchange", "Bcc: body@example.test\n\nDétail"},
+		{"long Unicode", "Sujet : " + strings.Repeat("é🔥", 100) + "\n\nDétail", strings.Repeat("é🔥", 79) + "é…", "Détail"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cfg, err := parseExchangeSMTPURL(exchangeTestSMTPURL("localhost:25", "None"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg.subject = "configured subject"
+			payload, err := exchangeSMTPMessage(cfg, test.message)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parsed, err := mail.ReadMessage(strings.NewReader(string(payload)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			subject, err := new(mime.WordDecoder).DecodeHeader(parsed.Header.Get("Subject"))
+			if err != nil || subject != test.subject {
+				t.Fatalf("subject = %q, want %q, error %v", subject, test.subject, err)
+			}
+			if parsed.Header.Get("Bcc") != "" || len(parsed.Header["Subject"]) != 1 {
+				t.Fatal("message content injected an SMTP header")
+			}
+			body, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, parsed.Body))
+			if err != nil || string(body) != test.body {
+				t.Fatalf("body = %q, want %q, error %v", body, test.body, err)
+			}
+			for _, line := range strings.Split(strings.SplitN(string(payload), "\r\n\r\n", 2)[0], "\r\n") {
+				if len(line) > 998 {
+					t.Fatal("SMTP header exceeds the maximum line length")
+				}
+			}
+		})
+	}
+}
+
 func TestExchangeSMTPRejectRecipient(t *testing.T) {
 	host, transcript, _ := fakeExchangeSMTP(t, "rejectRecipient")
 	err := sendExchangeSMTP(exchangeTestSMTPURL(host, "None"), "test")

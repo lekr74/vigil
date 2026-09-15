@@ -97,7 +97,7 @@ func TestExchangeMonitorPostgresPersistence(t *testing.T) {
 	if err := monitor.scan(); err != nil {
 		t.Fatal(err)
 	}
-	if len(sender.messages) != 2 || !strings.Contains(sender.messages[1], "CRITICAL") {
+	if len(sender.messages) != 2 || !strings.Contains(sender.messages[1], "ALERTE") {
 		t.Fatal("missing retried critical alert")
 	}
 	if err := monitor.scan(); err != nil {
