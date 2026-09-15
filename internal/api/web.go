@@ -237,6 +237,8 @@ func init() {
 		)
 	}
 
+	tmplMap["dashboard-sections"] = template.Must(template.New("").Funcs(funcMap).ParseFS(templatesFS, "templates/dashboard_sections.html"))
+
 	// Standalone pages (no layout)
 	tmplMap["login.html"] = template.Must(
 		template.New("").Funcs(funcMap).ParseFS(templatesFS, "templates/login.html"),
@@ -263,6 +265,7 @@ func renderTemplate(w http.ResponseWriter, name string, data any) {
 // RegisterAdminWebRoutes registers web routes that require admin role.
 // The / and /status routes are registered separately in router.go (accessible to all authenticated users).
 func RegisterAdminWebRoutes(r chi.Router, s *Server) {
+	r.Get("/dashboard/sections/{section}", s.webDashboardSection)
 	r.Get("/hosts", s.webHosts)
 	r.Get("/hosts/{id}", s.webHostDetail)
 	r.Get("/groups", s.webGroups)
@@ -335,105 +338,6 @@ func (s *Server) webLogin(w http.ResponseWriter, r *http.Request) {
 		slog.Error("web: login template error", "error", err)
 		http.Error(w, "Internal Server Error", 500)
 	}
-}
-
-func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
-	summary, err := s.dataStore().GetDashboardSummary()
-	if err != nil {
-		slog.Error("web: failed to get dashboard", "error", err)
-		http.Error(w, "Internal Server Error", 500)
-		return
-	}
-
-	gaps, _ := s.dataStore().GetGaps()
-	failingActive, _ := s.dataStore().GetFailingActiveChecks()
-
-	// Incidents
-	openIncidents, _ := s.dataStore().GetOpenIncidents()
-	recentIncidents, _ := s.dataStore().ListIncidents(time.Now().Add(-7*24*time.Hour), "")
-
-	// Availability (24h)
-	availability24h, _ := s.dataStore().GetServiceAvailability(time.Now().Add(-24 * time.Hour))
-
-	// Compute average uptime
-	avgUptime := 0.0
-	if len(availability24h) > 0 {
-		total := 0.0
-		for _, a := range availability24h {
-			total += a.UptimePct
-		}
-		avgUptime = math.Round(total/float64(len(availability24h))*10) / 10
-	}
-
-	// Active checks with 24h sparkline history
-	type CheckWithHistory struct {
-		Check   db.ActiveCheck
-		Host    string
-		Last    *db.ActiveCheckResult
-		History []db.ActiveCheckHistoryPoint
-	}
-	allChecks, _ := s.dataStore().ListActiveChecks()
-	hosts, _ := s.dataStore().ListHosts("", "", "")
-	hostMap := make(map[int64]string)
-	for _, h := range hosts {
-		name := h.DisplayName
-		if name == "" {
-			name = h.Hostname
-		}
-		hostMap[h.ID] = name
-	}
-
-	var checksWithHistory []CheckWithHistory
-	since24h := time.Now().Add(-24 * time.Hour)
-	for _, ac := range allChecks {
-		if !ac.Enabled {
-			continue
-		}
-		last, _ := s.dataStore().GetLastActiveCheckResult(ac.ID)
-		history, _ := s.dataStore().GetActiveCheckHistory(ac.ID, since24h)
-		checksWithHistory = append(checksWithHistory, CheckWithHistory{
-			Check:   ac,
-			Host:    hostMap[ac.HostID],
-			Last:    last,
-			History: history,
-		})
-	}
-
-	// Metric alerts (warning/critical)
-	metricAlerts, _ := s.dataStore().ListMetricAlerts()
-
-	// Client filter values for dropdown
-	clientValues, _ := s.dataStore().ListTagValues("client")
-
-	// Sentinels (for the dashboard strip + online count KPI).
-	sentinels, _ := s.dataStore().ListSentinels()
-	sentinelsOnline := 0
-	for _, sent := range sentinels {
-		if sent.LastSeen != nil && time.Since(*sent.LastSeen) < 3*time.Minute {
-			sentinelsOnline++
-		}
-	}
-
-	enabledChecks := len(checksWithHistory)
-
-	data := map[string]any{
-		"Summary":           summary,
-		"Gaps":              gaps,
-		"FailingActive":     failingActive,
-		"OpenIncidents":     openIncidents,
-		"RecentIncidents":   recentIncidents,
-		"Availability":      availability24h,
-		"AvgUptime":         avgUptime,
-		"ChecksWithHistory": checksWithHistory,
-		"HostMap":           hostMap,
-		"MetricAlerts":      metricAlerts,
-		"ClientValues":      clientValues,
-		"Sentinels":         sentinels,
-		"SentinelsOnline":   sentinelsOnline,
-		"EnabledChecks":     enabledChecks,
-	}
-
-	renderTemplate(w, "dashboard.html", s.newPageData(r, "Dashboard", data))
 }
 
 func (s *Server) webHosts(w http.ResponseWriter, r *http.Request) {

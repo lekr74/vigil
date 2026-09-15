@@ -1,0 +1,271 @@
+{{define "dashboard-overview"}}
+<div data-dashboard-fragment="overview">
+    <div class="kpi-row">
+        <div class="kpi">
+            <div class="kpi-label">Hosts</div>
+            <div class="kpi-value">{{.Summary.TotalHosts}}</div>
+            <div class="kpi-sub">{{.Summary.TotalServices}} services tracked</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-label">Service groups</div>
+            <div class="kpi-value">{{.Summary.TotalGroups}}</div>
+        </div>
+        <div class="kpi {{if gt .Summary.TotalGaps 0}}kpi-warn{{end}}">
+            <div class="kpi-label">Gaps</div>
+            <div class="kpi-value">{{.Summary.TotalGaps}}</div>
+            <div class="kpi-sub">expected services missing</div>
+        </div>
+    </div>
+{{if .Summary.Groups}}
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Service Groups</h2>
+        <a href="/groups" class="section-h-link">View all →</a>
+    </header>
+    <div class="group-grid">
+        {{range .Summary.Groups}}
+        <a class="group-card" href="/groups/{{.ID}}">
+            <div class="group-card-h">
+                <div class="grp-icon-lg">{{if .Icon}}{{.Icon}}{{else}}{{icon "vi-groups"}}{{end}}</div>
+                <div class="group-card-meta">
+                    <div class="group-name">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</div>
+                    <div class="group-sub">{{.HostCount}} host{{if ne .HostCount 1}}s{{end}} · {{.ServiceCount}} service{{if ne .ServiceCount 1}}s{{end}}</div>
+                </div>
+                {{if gt .GapCount 0}}
+                <span class="pill pill-degraded">{{.GapCount}} gap{{if ne .GapCount 1}}s{{end}}</span>
+                {{else}}
+                <span class="pill pill-neutral">no gaps</span>
+                {{end}}
+            </div>
+
+        </a>
+        {{end}}
+    </div>
+</section>
+{{end}}
+
+{{if not .Summary.Groups}}<p class="muted">No service groups configured.</p>{{end}}</div>
+{{end}}
+{{define "dashboard-sentinels"}}
+<div data-dashboard-fragment="sentinels"><div class="dashboard-section-summary">Sentinels online: <strong>{{.SentinelsOnline}} / {{.SentinelsEnabled}}</strong> enabled · last seen within 3 minutes</div>{{if .Sentinels}}
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Sentinels</h2>
+        <a href="/sentinels" class="section-h-link">View all →</a>
+    </header>
+    <div class="sentinel-strip">
+        {{range .Sentinels}}
+        <div class="sentinel-card{{if not .Enabled}} sentinel-card-disabled{{end}}">
+            <div class="sentinel-card-h">
+                <span class="dot {{if .Online}}dot-up{{else if .Enabled}}dot-down{{else}}dot-neutral{{end}}"></span>
+                <span class="sentinel-card-name">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</span>
+                {{if .Location}}<span class="region-tag">{{.Location}}</span>{{end}}
+            </div>
+            <div class="sentinel-card-meta">
+                {{if not .Enabled}}disabled{{else if .LastSeen}}
+                {{if .Online}}online{{else}}stale · {{.LastSeen.Format "15:04"}}{{end}}
+                {{else}}
+                never connected
+                {{end}}
+            </div>
+        </div>
+        {{end}}
+    </div>
+</section>
+{{end}}
+
+{{if not .Sentinels}}<p class="muted">No sentinels configured.</p>{{end}}</div>
+{{end}}
+{{define "dashboard-incidents"}}
+<div data-dashboard-fragment="incidents"><div class="dashboard-section-summary">Open incidents: <strong>{{len .OpenIncidents}}</strong></div>{{if .OpenIncidents}}
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Open Incidents</h2>
+    </header>
+    <div class="card">
+        <div class="card-b">
+            {{range .OpenIncidents}}
+            <div class="incident incident-large">
+                <div class="incident-rail incident-critical"></div>
+                <div>
+                    <div class="incident-head">
+                        <span class="incident-id">#{{.ID}}</span>
+                        <span class="incident-title">{{.Title}}</span>
+                        <span class="incident-host">started {{.StartedAt.Format "Jan 02 15:04"}}</span>
+                    </div>
+                    {{if .Message}}<div class="incident-msg">{{.Message}}</div>
+{{end}}
+                    <div class="incident-meta"><span>duration</span><span>{{incidentDuration .}}</span></div>
+                </div>
+            </div>
+            {{end}}
+        </div>
+    </div>
+</section>
+{{end}}
+
+<!-- ==================== Recent Incidents (7d) ==================== -->
+{{if .RecentIncidents}}
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Recent Incidents · 7 days</h2>
+    </header>
+    <div class="card">
+        <div class="tbl-wrap">
+            <table class="tbl">
+                <thead>
+                    <tr><th>Status</th><th>Title</th><th>Started</th><th>Duration</th></tr>
+                </thead>
+                <tbody>
+                    {{range .RecentIncidents}}
+                    <tr>
+                        <td>
+                            {{if eq .Status "open"}}<span class="pill pill-down">open</span>
+                            {{else}}<span class="pill pill-up">resolved</span>{{end}}
+                        </td>
+                        <td class="strong">{{.Title}}</td>
+                        <td class="mono">{{.StartedAt.Format "Jan 02 15:04"}}</td>
+                        <td class="mono">{{incidentDuration .}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{{end}}
+
+{{if not .OpenIncidents}}<p class="muted">No open incidents reported.</p>{{end}}{{if not .RecentIncidents}}<p class="muted">No incidents reported in the last 7 days.</p>{{end}}</div>
+{{end}}
+{{define "dashboard-alerts"}}
+<div data-dashboard-fragment="alerts">{{if .MetricAlerts}}
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Metric Alerts · {{len .MetricAlerts}}</h2>
+    </header>
+    <div class="card">
+        <div class="tbl-wrap">
+            <table class="tbl">
+                <thead>
+                    <tr><th>Host</th><th>Metric</th><th>Labels</th><th>Status</th><th>Message</th><th>Updated</th></tr>
+                </thead>
+                <tbody>
+                    {{range .MetricAlerts}}
+                    <tr>
+                        <td class="strong">{{.Hostname}}</td>
+                        <td class="mono">{{.MetricName}}</td>
+                        <td>{{range $k, $v := .Labels}}<span class="tag">{{$k}}={{$v}}</span>{{end}}</td>
+                        <td>
+                            {{if eq .Status "warning"}}<span class="pill pill-degraded">warning</span>
+                            {{else if eq .Status "critical"}}<span class="pill pill-down">critical</span>
+                            {{else}}<span class="pill pill-neutral">{{.Status}}</span>{{end}}
+                        </td>
+                        <td>{{.Message}}</td>
+                        <td class="mono muted">{{.UpdatedAt.Format "15:04:05"}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{{end}}
+
+{{if not .MetricAlerts}}<p class="muted">No metric warnings or critical states reported.</p>{{end}}</div>
+{{end}}
+{{define "dashboard-gaps"}}
+<div data-dashboard-fragment="gaps">{{with .Gaps}}
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Active Gaps</h2>
+    </header>
+    <div class="card">
+        <div class="tbl-wrap">
+            <table class="tbl">
+                <thead>
+                    <tr><th>Host</th><th>Service</th><th>Group</th></tr>
+                </thead>
+                <tbody>
+                    {{range .}}
+                    <tr class="row-link clickable" data-action="navigate" data-href="/hosts/{{.HostID}}">
+                        <td class="strong">{{.Hostname}}</td>
+                        <td>{{.ServiceName}}</td>
+                        <td class="muted">{{.GroupName}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{{end}}
+
+{{if not .Gaps}}<p class="muted">No missing expected services reported.</p>{{end}}</div>
+{{end}}
+{{define "dashboard-availability"}}
+<div data-dashboard-fragment="availability">
+<p class="muted">Missing observations are not included.</p>{{if .Availability}}<div class="dashboard-section-summary">Successful observations · 24h: <strong>{{.AvgUptime}}%</strong></div>
+{{end}}{{if .Availability}}
+<section class="section">
+    <header class="section-h">
+        <h2 class="section-h-title">Successful observations · 24h</h2>
+    </header>
+    <div class="card">
+        <div class="tbl-wrap">
+            <table class="tbl">
+                <thead>
+                    <tr><th>Service</th><th>Group</th><th>Success rate</th><th>Bar</th></tr>
+                </thead>
+                <tbody>
+                    {{range .Availability}}
+                    <tr>
+                        <td class="strong">{{.ServiceName}}</td>
+                        <td class="muted">{{if .GroupName}}{{.GroupName}}{{else}}—{{end}}</td>
+                        <td class="mono">
+                            <span class="{{if ge .UptimePct 99.5}}text-up{{else if ge .UptimePct 95.0}}text-degraded{{else}}text-down{{end}}">
+                                {{.UptimePct}}%
+                            </span>
+                        </td>
+                        <td>
+                            <div class="cov">
+                                <div class="cov-fill {{if lt .UptimePct 95.0}}cov-down{{else if lt .UptimePct 99.5}}cov-degraded{{else}}cov-up{{end}}" style="width:{{.UptimePct}}%"></div>
+                            </div>
+                        </td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{{end}}
+
+{{if not .Availability}}<p class="muted">No availability observations in the last 24 hours.</p>{{end}}</div>
+{{end}}{{define "dashboard-checks"}}
+<div data-dashboard-fragment="checks">
+    <header class="section-h">
+        <h2 class="section-h-title">Active checks</h2>
+        <a class="section-h-link" href="/active-checks">View all {{.Enabled}} checks →</a>
+    </header>
+    <p class="muted">Preview {{len .Checks}} / {{.Enabled}} enabled checks. Checks with open incidents take priority. This preview does not establish the state of checks outside the list. Open a check for its history.</p>
+    {{if .Checks}}
+    <div class="card tbl-wrap">
+        <table class="tbl">
+            <thead><tr><th>Host</th><th>Plugin</th><th>Target</th><th>Observed sources</th><th>Status</th><th>Latest observation</th></tr></thead>
+            <tbody>
+                {{range .Checks}}
+                <tr>
+                    <td class="strong"><a href="/active-checks/{{.Check.ID}}">{{.Host}}</a></td>
+                    <td><span class="plugin-tag">{{.Check.PluginType}}</span></td>
+                    <td><span class="mono ellipsis">{{.Check.Target}}</span></td>
+                    <td>{{.Sources}}</td>
+                    <td><span title="{{.Message}}" class="pill {{if eq .Status "up"}}pill-up{{else if eq .Status "down"}}pill-down{{else if eq .Status "degraded"}}pill-degraded{{else}}pill-neutral{{end}}">{{.Label}}</span></td>
+                    <td class="mono">{{if .Last}}{{.Last.Timestamp.UTC.Format "15:04:05"}} UTC{{else}}—{{end}}</td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    {{else}}<p class="muted">No enabled active checks configured.</p>{{end}}
+</div>
+{{end}}

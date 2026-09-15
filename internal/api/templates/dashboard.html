@@ -1,74 +1,25 @@
 {{template "layout" .}}
 {{define "content"}}
-
-{{with .Data}}
-{{$d := .}}
-
-{{if $d.ClientValues}}
-<form method="get" action="/" class="dashboard-filter">
-    <label class="dashboard-filter-label">Client</label>
-    <select name="client" onchange="this.form.submit()" class="select-sm">
-        <option value="">All clients</option>
-        {{range $d.ClientValues}}<option value="{{.}}">{{.}}</option>{{end}}
-    </select>
-</form>
-{{end}}
-
-<!-- ==================== KPI cards ==================== -->
-{{with .Summary}}
-<div class="kpi-row kpi-row-6">
-
-    <div class="kpi {{if and (gt $d.AvgUptime 0.0) (lt $d.AvgUptime 99.0)}}kpi-warn{{else if gt $d.AvgUptime 0.0}}kpi-good{{end}}">
-        <div class="kpi-label">Uptime · 24h</div>
-        <div class="kpi-value">{{if gt $d.AvgUptime 0.0}}{{$d.AvgUptime}}<span class="kpi-unit">%</span>{{else}}—{{end}}</div>
-        <div class="kpi-sub">avg across services</div>
+<p class="muted dashboard-intro">Sections load independently. Missing or unavailable data does not confirm a healthy state.</p>
+<section class="section dashboard-section" data-dashboard-section="overview" aria-label="Infrastructure overview" aria-busy="true">
+    <div data-dashboard-content>
+        <h2 class="section-h-title">Infrastructure overview</h2>
+        <p class="dashboard-loading" role="status">Loading infrastructure overview…</p>
     </div>
-
-    <div class="kpi {{if gt (len $d.OpenIncidents) 0}}kpi-bad{{end}}">
-        <div class="kpi-label">Open incidents</div>
-        <div class="kpi-value">{{len $d.OpenIncidents}}</div>
-        <div class="kpi-sub">{{if gt (len $d.OpenIncidents) 0}}needs attention{{else}}all clear{{end}}</div>
-    </div>
-
-    <div class="kpi">
-        <div class="kpi-label">Active checks</div>
-        <div class="kpi-value">{{$d.EnabledChecks}}</div>
-        <div class="kpi-sub">{{if gt .FailingActive 0}}<span class="text-down">{{.FailingActive}} failing</span>{{else}}all passing{{end}}</div>
-    </div>
-
-    <div class="kpi {{if and (gt .TotalSentinels 0) (lt $d.SentinelsOnline .TotalSentinels)}}kpi-warn{{else if gt $d.SentinelsOnline 0}}kpi-good{{end}}">
-        <div class="kpi-label">Sentinels online</div>
-        <div class="kpi-value">{{$d.SentinelsOnline}}<span class="kpi-unit">/ {{.TotalSentinels}}</span></div>
-        <div class="kpi-sub">last seen &lt; 3 min</div>
-    </div>
-
-    <div class="kpi">
-        <div class="kpi-label">Hosts</div>
-        <div class="kpi-value">{{.TotalHosts}}</div>
-        <div class="kpi-sub">{{.TotalServices}} services tracked</div>
-    </div>
-
-    <div class="kpi {{if gt .TotalGaps 0}}kpi-warn{{end}}">
-        <div class="kpi-label">Gaps</div>
-        <div class="kpi-value">{{.TotalGaps}}</div>
-        <div class="kpi-sub">expected services missing</div>
-    </div>
-
-</div>
-{{end}}
-
-<!-- ==================== Live operations ==================== -->
+    <p class="dashboard-load-status muted" data-dashboard-status role="status" aria-live="polite"></p>
+    <button class="btn-ghost-sm" type="button" data-dashboard-retry hidden>Retry infrastructure overview</button>
+</section>
 <section class="section live-section">
     <header class="section-h">
         <h2 class="section-h-title">Live operations</h2>
-        <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+        <span class="pill pill-neutral" id="dashboard-live-state">Connecting</span>
     </header>
     <div class="live-grid">
         <div class="card live-counter-card">
-            <div class="ops-metric-label">Active checks · last minute</div>
+            <div class="ops-metric-label">Checks with recent results</div>
             <div class="ops-metric-value">
                 <span class="live-num" id="live-checks-per-min">—</span>
-                <span class="ops-metric-unit">/ min</span>
+                <span class="ops-metric-unit">checks</span>
             </div>
             <div class="ops-metric-meta" id="live-checks-meta">awaiting first poll…</div>
         </div>
@@ -84,297 +35,78 @@
     </div>
 </section>
 
-<!-- ==================== Service Groups grid ==================== -->
-{{if .Summary.Groups}}
-<section class="section">
-    <header class="section-h">
-        <h2 class="section-h-title">Service Groups</h2>
-        <a href="/groups" class="section-h-link">View all →</a>
-    </header>
-    <div class="group-grid">
-        {{range .Summary.Groups}}
-        <a class="group-card" href="/groups/{{.ID}}">
-            <div class="group-card-h">
-                <div class="grp-icon-lg">{{if .Icon}}{{.Icon}}{{else}}{{icon "vi-groups"}}{{end}}</div>
-                <div class="group-card-meta">
-                    <div class="group-name">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</div>
-                    <div class="group-sub">{{.HostCount}} host{{if ne .HostCount 1}}s{{end}} · {{.ServiceCount}} service{{if ne .ServiceCount 1}}s{{end}}</div>
-                </div>
-                {{if gt .GapCount 0}}
-                <span class="pill pill-degraded">{{.GapCount}} gap{{if ne .GapCount 1}}s{{end}}</span>
-                {{else}}
-                <span class="pill pill-up">healthy</span>
-                {{end}}
-            </div>
-            <div class="group-cov">
-                <div class="cov" title="Coverage">
-                    {{if gt .HostCount 0}}
-                    <div class="cov-fill {{if gt .GapCount 0}}cov-degraded{{else}}cov-up{{end}}"
-                         style="width:{{pct (sub .HostCount .GapCount) .HostCount}}%"></div>
-                    {{end}}
-                </div>
-                <div class="group-cov-meta">
-                    {{if gt .HostCount 0}}{{pct (sub .HostCount .GapCount) .HostCount}}%{{else}}—{{end}}
-                </div>
-            </div>
-        </a>
-        {{end}}
-    </div>
-</section>
-{{end}}
 
-<!-- ==================== Sentinels strip ==================== -->
-{{if .Sentinels}}
-<section class="section">
-    <header class="section-h">
+<section class="section dashboard-section" data-dashboard-section="incidents" aria-label="Incidents" aria-busy="true">
+    <div data-dashboard-content>
+        <h2 class="section-h-title">Incidents</h2>
+        <p class="dashboard-loading" role="status">Loading incidents…</p>
+    </div>
+    <p class="dashboard-load-status muted" data-dashboard-status role="status" aria-live="polite"></p>
+    <button class="btn-ghost-sm" type="button" data-dashboard-retry hidden>Retry incidents</button>
+</section>
+<section class="section dashboard-section" data-dashboard-section="sentinels" aria-label="Sentinels" aria-busy="true">
+    <div data-dashboard-content>
         <h2 class="section-h-title">Sentinels</h2>
-        <a href="/sentinels" class="section-h-link">View all →</a>
-    </header>
-    <div class="sentinel-strip">
-        {{range .Sentinels}}
-        <div class="sentinel-card{{if not .Enabled}} sentinel-card-disabled{{end}}">
-            <div class="sentinel-card-h">
-                <span class="dot {{if sentinelOnline .LastSeen}}dot-up{{else if .Enabled}}dot-down{{else}}dot-neutral{{end}}"></span>
-                <span class="sentinel-card-name">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Name}}{{end}}</span>
-                {{if .Location}}<span class="region-tag">{{.Location}}</span>{{end}}
-            </div>
-            <div class="sentinel-card-meta">
-                {{if .LastSeen}}
-                {{if sentinelOnline .LastSeen}}online{{else}}stale · {{.LastSeen.Format "15:04"}}{{end}}
-                {{else}}
-                never connected
-                {{end}}
-            </div>
-        </div>
-        {{end}}
+        <p class="dashboard-loading" role="status">Loading sentinels…</p>
     </div>
+    <p class="dashboard-load-status muted" data-dashboard-status role="status" aria-live="polite"></p>
+    <button class="btn-ghost-sm" type="button" data-dashboard-retry hidden>Retry sentinels</button>
 </section>
-{{end}}
-
-<!-- ==================== Active Checks preview ==================== -->
-{{if .ChecksWithHistory}}
-<section class="section">
-    <header class="section-h">
-        <h2 class="section-h-title">Active Checks</h2>
-        <a href="/active-checks" class="section-h-link">View all →</a>
-    </header>
-    <div class="card">
-        <div class="tbl-wrap">
-            <table class="tbl">
-                <thead>
-                    <tr>
-                        <th>Host</th>
-                        <th>Plugin</th>
-                        <th>Target</th>
-                        <th>Status</th>
-                        <th>Latency</th>
-                        <th>24h trend</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {{range .ChecksWithHistory}}
-                    <tr class="row-link clickable" data-action="navigate" data-href="/active-checks/{{.Check.ID}}">
-                        <td class="strong">{{.Host}}</td>
-                        <td><span class="plugin-tag">{{.Check.PluginType}}</span></td>
-                        <td><span class="mono ellipsis">{{.Check.Target}}</span></td>
-                        <td>
-                            {{if .Last}}
-                                {{if eq .Last.Status "up"}}<span class="pill pill-up">UP</span>
-                                {{else if eq .Last.Status "down"}}<span class="pill pill-down">DOWN</span>
-                                {{else if eq .Last.Status "degraded"}}<span class="pill pill-degraded">DEGRADED</span>
-                                {{else}}<span class="pill pill-neutral">{{.Last.Status}}</span>{{end}}
-                            {{else}}<span class="pill pill-neutral">pending</span>{{end}}
-                        </td>
-                        <td class="mono">
-                            {{if and .Last .Last.LatencyMs}}{{deref_int .Last.LatencyMs}}<span class="muted"> ms</span>{{else}}<span class="muted">—</span>{{end}}
-                        </td>
-                        <td>{{sparkline .History 120 24}}</td>
-                    </tr>
-                    {{end}}
-                </tbody>
-            </table>
-        </div>
+<section class="section dashboard-section" data-dashboard-section="checks" aria-label="Active checks" aria-busy="true">
+    <div data-dashboard-content>
+        <h2 class="section-h-title">Active checks</h2>
+        <p class="dashboard-loading" role="status">Loading active checks…</p>
     </div>
+    <p class="dashboard-load-status muted" data-dashboard-status role="status" aria-live="polite"></p>
+    <button class="btn-ghost-sm" type="button" data-dashboard-retry hidden>Retry active checks</button>
 </section>
-{{end}}
-
-<!-- ==================== Open Incidents (legacy block — full redesign deferred, see docs/TODO-redesign.md) ==================== -->
-{{if .OpenIncidents}}
-<section class="section">
-    <header class="section-h">
-        <h2 class="section-h-title">Open Incidents</h2>
-    </header>
-    <div class="card">
-        <div class="card-b">
-            {{range .OpenIncidents}}
-            <div class="incident incident-large">
-                <div class="incident-rail incident-critical"></div>
-                <div>
-                    <div class="incident-head">
-                        <span class="incident-id">#{{.ID}}</span>
-                        <span class="incident-title">{{.Title}}</span>
-                        <span class="incident-host">started {{.StartedAt.Format "Jan 02 15:04"}}</span>
-                    </div>
-                    {{if .Message}}<div class="incident-msg">{{.Message}}</div>{{end}}
-                    <div class="incident-meta"><span>duration</span><span>{{incidentDuration .}}</span></div>
-                </div>
-            </div>
-            {{end}}
-        </div>
+<section class="section dashboard-section" data-dashboard-section="alerts" aria-label="Metric alerts" aria-busy="true">
+    <div data-dashboard-content>
+        <h2 class="section-h-title">Metric alerts</h2>
+        <p class="dashboard-loading" role="status">Loading metric alerts…</p>
     </div>
+    <p class="dashboard-load-status muted" data-dashboard-status role="status" aria-live="polite"></p>
+    <button class="btn-ghost-sm" type="button" data-dashboard-retry hidden>Retry metric alerts</button>
 </section>
-{{end}}
-
-<!-- ==================== Recent Incidents (7d) ==================== -->
-{{if .RecentIncidents}}
-<section class="section">
-    <header class="section-h">
-        <h2 class="section-h-title">Recent Incidents · 7 days</h2>
-    </header>
-    <div class="card">
-        <div class="tbl-wrap">
-            <table class="tbl">
-                <thead>
-                    <tr><th>Status</th><th>Title</th><th>Started</th><th>Duration</th></tr>
-                </thead>
-                <tbody>
-                    {{range .RecentIncidents}}
-                    <tr>
-                        <td>
-                            {{if eq .Status "open"}}<span class="pill pill-down">open</span>
-                            {{else}}<span class="pill pill-up">resolved</span>{{end}}
-                        </td>
-                        <td class="strong">{{.Title}}</td>
-                        <td class="mono">{{.StartedAt.Format "Jan 02 15:04"}}</td>
-                        <td class="mono">{{incidentDuration .}}</td>
-                    </tr>
-                    {{end}}
-                </tbody>
-            </table>
-        </div>
+<section class="section dashboard-section" data-dashboard-section="gaps" aria-label="Expected services" aria-busy="true">
+    <div data-dashboard-content>
+        <h2 class="section-h-title">Expected services</h2>
+        <p class="dashboard-loading" role="status">Loading expected services…</p>
     </div>
+    <p class="dashboard-load-status muted" data-dashboard-status role="status" aria-live="polite"></p>
+    <button class="btn-ghost-sm" type="button" data-dashboard-retry hidden>Retry expected services</button>
 </section>
-{{end}}
-
-<!-- ==================== Metric Alerts ==================== -->
-{{if .MetricAlerts}}
-<section class="section">
-    <header class="section-h">
-        <h2 class="section-h-title">Metric Alerts · {{len .MetricAlerts}}</h2>
-    </header>
-    <div class="card">
-        <div class="tbl-wrap">
-            <table class="tbl">
-                <thead>
-                    <tr><th>Host</th><th>Metric</th><th>Labels</th><th>Status</th><th>Message</th><th>Updated</th></tr>
-                </thead>
-                <tbody>
-                    {{range .MetricAlerts}}
-                    <tr>
-                        <td class="strong">{{.Hostname}}</td>
-                        <td class="mono">{{.MetricName}}</td>
-                        <td>{{range $k, $v := .Labels}}<span class="tag">{{$k}}={{$v}}</span>{{end}}</td>
-                        <td>
-                            {{if eq .Status "warning"}}<span class="pill pill-degraded">warning</span>
-                            {{else if eq .Status "critical"}}<span class="pill pill-down">critical</span>
-                            {{else}}<span class="pill pill-neutral">{{.Status}}</span>{{end}}
-                        </td>
-                        <td>{{.Message}}</td>
-                        <td class="mono muted">{{.UpdatedAt.Format "15:04:05"}}</td>
-                    </tr>
-                    {{end}}
-                </tbody>
-            </table>
-        </div>
+<section class="section dashboard-section" data-dashboard-section="availability" aria-label="Successful observations · 24h" aria-busy="true">
+    <div data-dashboard-content>
+        <h2 class="section-h-title">Successful observations · 24h</h2>
+        <p class="dashboard-loading" role="status">Loading successful observations · 24h…</p>
     </div>
+    <p class="dashboard-load-status muted" data-dashboard-status role="status" aria-live="polite"></p>
+    <button class="btn-ghost-sm" type="button" data-dashboard-retry hidden>Retry successful observations · 24h</button>
 </section>
-{{end}}
-
-<!-- ==================== Active Gaps ==================== -->
-{{with .Gaps}}
-<section class="section">
-    <header class="section-h">
-        <h2 class="section-h-title">Active Gaps</h2>
-    </header>
-    <div class="card">
-        <div class="tbl-wrap">
-            <table class="tbl">
-                <thead>
-                    <tr><th>Host</th><th>Service</th><th>Group</th></tr>
-                </thead>
-                <tbody>
-                    {{range .}}
-                    <tr class="row-link clickable" data-action="navigate" data-href="/hosts/{{.HostID}}">
-                        <td class="strong">{{.Hostname}}</td>
-                        <td>{{.ServiceName}}</td>
-                        <td class="muted">{{.GroupName}}</td>
-                    </tr>
-                    {{end}}
-                </tbody>
-            </table>
-        </div>
-    </div>
-</section>
-{{end}}
-
-<!-- ==================== Availability (24h) ==================== -->
-{{if .Availability}}
-<section class="section">
-    <header class="section-h">
-        <h2 class="section-h-title">Service Availability · 24h</h2>
-    </header>
-    <div class="card">
-        <div class="tbl-wrap">
-            <table class="tbl">
-                <thead>
-                    <tr><th>Service</th><th>Group</th><th>Uptime</th><th>Bar</th></tr>
-                </thead>
-                <tbody>
-                    {{range .Availability}}
-                    <tr>
-                        <td class="strong">{{.ServiceName}}</td>
-                        <td class="muted">{{if .GroupName}}{{.GroupName}}{{else}}—{{end}}</td>
-                        <td class="mono">
-                            <span class="{{if ge .UptimePct 99.5}}text-up{{else if ge .UptimePct 95.0}}text-degraded{{else}}text-down{{end}}">
-                                {{.UptimePct}}%
-                            </span>
-                        </td>
-                        <td>
-                            <div class="cov">
-                                <div class="cov-fill {{if lt .UptimePct 95.0}}cov-down{{else if lt .UptimePct 99.5}}cov-degraded{{else}}cov-up{{end}}" style="width:{{.UptimePct}}%"></div>
-                            </div>
-                        </td>
-                    </tr>
-                    {{end}}
-                </tbody>
-            </table>
-        </div>
-    </div>
-</section>
-{{end}}
-
-<!-- ==================== Grafana Panels ==================== -->
 {{if $.Config.Grafana.BaseURL}}
 <section class="section">
     <header class="section-h">
         <h2 class="section-h-title">Performance Graphs</h2>
     </header>
     <div class="grafana-panel grafana-panel-wide">
-        <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/{{$.Config.Grafana.DashboardUID}}/{{$.Config.Grafana.DashboardUID}}?orgId={{$.Config.Grafana.OrgID}}&amp;panelId=1&amp;theme=dark&amp;from=now-6h&amp;to=now"
+        <iframe loading="lazy" src="{{$.Config.Grafana.BaseURL}}/d-solo/{{$.Config.Grafana.DashboardUID}}/{{$.Config.Grafana.DashboardUID}}?orgId={{$.Config.Grafana.OrgID}}&amp;panelId=1&amp;theme=dark&amp;from=now-6h&amp;to=now"
             frameborder="0"></iframe>
     </div>
     <div class="grafana-panels">
         <div class="grafana-panel">
-            <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/{{$.Config.Grafana.DashboardUID}}/{{$.Config.Grafana.DashboardUID}}?orgId={{$.Config.Grafana.OrgID}}&amp;panelId=2&amp;theme=dark"
+            <iframe loading="lazy" src="{{$.Config.Grafana.BaseURL}}/d-solo/{{$.Config.Grafana.DashboardUID}}/{{$.Config.Grafana.DashboardUID}}?orgId={{$.Config.Grafana.OrgID}}&amp;panelId=2&amp;theme=dark"
                 frameborder="0"></iframe>
         </div>
         <div class="grafana-panel">
-            <iframe src="{{$.Config.Grafana.BaseURL}}/d-solo/{{$.Config.Grafana.DashboardUID}}/{{$.Config.Grafana.DashboardUID}}?orgId={{$.Config.Grafana.OrgID}}&amp;panelId=3&amp;theme=dark"
+            <iframe loading="lazy" src="{{$.Config.Grafana.BaseURL}}/d-solo/{{$.Config.Grafana.DashboardUID}}/{{$.Config.Grafana.DashboardUID}}?orgId={{$.Config.Grafana.OrgID}}&amp;panelId=3&amp;theme=dark"
                 frameborder="0"></iframe>
         </div>
     </div>
 </section>
 {{end}}
 
-{{end}}
+<noscript><p role="alert">JavaScript is required to load this dashboard. Use the navigation to open hosts, groups, sentinels and active checks directly.</p></noscript>
+<script src="/static/dashboard.js?v={{.Version}}" defer></script>
+<script src="/static/dashboard-live.js?v={{.Version}}" defer></script>
 {{end}}

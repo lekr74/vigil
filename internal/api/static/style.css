@@ -3498,3 +3498,17 @@ footer.app-footer {
   text-transform: none;
   letter-spacing: 0.02em;
 }
+
+/* Dashboard fragments retain layout while independent data requests complete. */
+.dashboard-intro { margin-bottom: 20px; }
+.dashboard-section { min-height: 92px; }
+.dashboard-section[aria-busy="true"] { min-height: 130px; }
+.dashboard-loading, .dashboard-error { padding: 20px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-1); color: var(--text-3); }
+.dashboard-error { color: var(--color-down); }
+.dashboard-section-summary { margin-bottom: 14px; color: var(--text-2); }
+.dashboard-section-summary strong { color: var(--text); }
+.dashboard-section [data-dashboard-retry] { margin-top: 8px; }
+.dashboard-section [data-dashboard-retry][hidden] { display: none; }
+.dashboard-load-status { font-size: 12px; margin: 12px 0 0; }
+.dashboard-load-status:empty { display: none; }
+.live-section .live-counter-card, .live-section .live-logs-card { padding: 20px 22px; }

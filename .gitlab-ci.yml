@@ -8,6 +8,15 @@ variables:
   CI_DOCS_IMAGE: $CI_REGISTRY_IMAGE/ci-docs:latest
 
 # ── Tests ──────────────────────────────────────────────
+test-browser-scripts:
+  stage: test
+  image: node:22-alpine
+  script:
+    - node --test internal/api/*_js_test.cjs
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
 test:
   stage: test
   image: golang:1.25

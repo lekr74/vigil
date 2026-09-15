@@ -271,6 +271,30 @@ func (s *InfluxActiveCheckStore) GetLastActiveCheckResultPerSource(checkID int64
 	return s.queryActiveCheckResults(s.latestPerSourceFlux(checkID))
 }
 
+// CountChecksRunSince counts distinct checks with a result in the window, not
+// executions or sources. Both successful and failed results count as activity.
+func (s *InfluxActiveCheckStore) CountChecksRunSince(since time.Time) (int, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
+	defer cancel()
+	result, err := s.query.Query(ctx, s.countChecksRunSinceFlux(since))
+	if err != nil {
+		return 0, fmt.Errorf("store: query recent active check count from influxdb: %w", err)
+	}
+	defer result.Close()
+	count := 0
+	for result.Next() {
+		n, ok := influxInt(result.Record().Value())
+		if !ok || n < 0 {
+			return 0, fmt.Errorf("store: invalid recent active check count from influxdb")
+		}
+		count += n
+	}
+	if err := result.Err(); err != nil {
+		return 0, fmt.Errorf("store: parse recent active check count from influxdb: %w", err)
+	}
+	return count, nil
+}
+
 func (s *InfluxActiveCheckStore) PurgeOldActiveCheckResults(days, batchSize int) (int64, error) {
 	return 0, nil
 }
@@ -404,13 +428,34 @@ func (s *InfluxActiveCheckStore) listResultsFlux(checkID int64, limit int) strin
 }
 
 func (s *InfluxActiveCheckStore) latestPerSourceFlux(checkID int64) string {
+	// Select the last value in each native field/tag series before pivoting, so
+	// Influx can use its selector pushdown instead of materializing all history.
+	// Keep status and physical point time in the pivot identity. Optional fields
+	// can have an older last value: discard those orphan rows using the mandatory
+	// result fields, then select one complete point per source across statuses.
 	return s.baseLatestResultsFlux(checkID) + `
-  |> group(columns: ["sentinel_id", "_field"])
   |> last()
   |> group()
-  |> pivot(rowKey: ["check_id", "host_id", "sentinel_id", "_time"], columnKey: ["_field"], valueColumn: "_value")
-  |> sort(columns: ["sentinel_id", "timestamp_unix_nano", "result_id"])
+  |> pivot(rowKey: ["check_id", "host_id", "sentinel_id", "status", "_time"], columnKey: ["_field"], valueColumn: "_value")
+  |> filter(fn: (r) => exists r.result_id and exists r.timestamp_unix_nano)
+  |> group(columns: ["sentinel_id"])
+  |> sort(columns: ["timestamp_unix_nano", "result_id"], desc: true)
+  |> limit(n: 1)
+  |> group()
+  |> sort(columns: ["sentinel_id"])
 `
+}
+
+func (s *InfluxActiveCheckStore) countChecksRunSinceFlux(since time.Time) string {
+	return fmt.Sprintf(`
+from(bucket: %s)
+  |> range(start: %s)
+  |> filter(fn: (r) => r._measurement == %s and r._field == "up_value")
+  |> last()
+  |> group()
+  |> distinct(column: "check_id")
+  |> count()
+`, influxFluxString(s.bucket), influxFluxTime(since), influxFluxString(influxActiveCheckResultsMeasurement))
 }
 
 func (s *InfluxActiveCheckStore) historyFlux(checkID int64, since time.Time, limit int) string {
