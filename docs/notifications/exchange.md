@@ -8,8 +8,9 @@ n’est pas activée explicitement.
 ## Ce qui est surveillé
 
 - Les métriques poussées : les ressources `warning` ou `critical` produisent une
-  alerte. Les pings entre pairs sont confirmés sur plusieurs observations comme
-  décrit ci-dessous ; les alertes DB et disque restent immédiates au passage du
+  alerte. Les pings entre pairs et les erreurs de collecte sont confirmés sur plusieurs
+  observations comme décrit ci-dessous ; les pannes DB avérées et les seuils
+  disque restent immédiats au passage du
   moniteur. L’email identifie l’hôte et la ressource concernée.
 - Les collecteurs attendus : une remontée absente ou trop ancienne produit une
   alerte distincte. Le dernier contact reste conservé après la purge des métriques.
@@ -49,6 +50,8 @@ de configuration (identifiant de canal et FQDN à adapter) :
   "monitor_owa": false,
   "peer_failure_confirmations": 3,
   "peer_recovery_confirmations": 2,
+  "collector_failure_confirmations": 3,
+  "collector_recovery_confirmations": 2,
   "metric_hosts": ["ex1.example.test", "ex2.example.test", "ex3.example.test", "ex4.example.test", "ex5.example.test"],
   "metric_names": ["exchange_peer_collector_health", "exchange_peer_reachable"],
   "collectors": [{
@@ -93,11 +96,37 @@ confirmation : lorsque les métriques de pairs sont sélectionnées, un bilan en
 alternant entre plusieurs pairs ne suffisent pas. Si seul le bilan est
 sélectionné, ses observations sont confirmées directement.
 
-Une véritable erreur de collecte et son rétablissement restent immédiats ; une
-collecte absente conserve son délai de silence. Les autres métriques, notamment
-DB et disques, et les contrôles OWA ne reçoivent pas cette temporisation. Les
-transitions déjà confirmées en attente de SMTP sont toujours conservées et
+Les erreurs de collecte suivent la confirmation distincte décrite ci-dessous.
+Les transitions déjà confirmées en attente de SMTP sont toujours conservées et
 envoyées dans l'ordre, même si l'état change pendant l'indisponibilité SMTP.
+
+### Tolérance aux erreurs de collecte isolées
+
+Les marqueurs `*_collector_health` exigent par défaut **trois observations en
+échec**, puis **deux observations saines** pour notifier le rétablissement.
+`collector_failure_confirmations` et `collector_recovery_confirmations` acceptent
+1 à 10 ; une valeur absente ou zéro choisit respectivement 3 et 2. La valeur 1
+rétablit une notification dès la première observation pour la transition concernée.
+Les compteurs sont indépendants par hôte et métrique, persistent après redémarrage
+et obéissent aux mêmes règles de fraîcheur et d'horodatage que les pings.
+Le mail précise le nombre d'observations ayant confirmé la transition.
+
+Un bilan de pings complet, même avec une liaison injoignable, représente une
+collecte réussie : ses pertes restent soumises aux confirmations des liaisons,
+sans alimenter une série d'erreurs de collecte.
+
+Un état DB inconnu (`exchange_db_copy_state = 0`) ou un inventaire DB/disque en
+erreur suit également cette confirmation lorsqu'un marqueur de collecte en erreur
+est présent pour le même hôte et le même horodatage. Cela évite qu'un instantané
+incomplet déclenche indirectement une alerte dès le premier échec. Un état Exchange
+avéré (Failed, Suspended, etc.), une file de réplication excessive ou un disque sous
+son seuil reste signalé sans cette temporisation. Les contrôles OWA et l'agrégat
+historique `exchange_health` ne changent pas.
+
+Une collecte qui cesse complètement de remonter conserve son délai de silence
+(180 secondes dans la configuration du cluster) : aucune nouvelle mesure n'est
+attendue pour confirmer cette absence. L'affichage continue de montrer le dernier
+résultat brut ; cette confirmation concerne les notifications.
 
 La fiche **Groups → groupe du cluster** affiche les hôtes affectés au groupe,
 leur état de collecte et la matrice des directions source → destination.

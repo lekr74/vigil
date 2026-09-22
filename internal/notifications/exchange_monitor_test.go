@@ -47,7 +47,7 @@ func newExchangeFixture(t *testing.T) *exchangeFixture {
 	f.must(f.st.CreateHost(&f.host))
 	channel := store.NotificationChannel{Name: "Exchange only", Type: "smtp", URL: "smtp://relay.test:26/?from=vigil@example.test&to=operator@example.test", Enabled: true, Username: "admin"}
 	f.must(f.st.CreateNotificationChannel(&channel))
-	cfg, err := json.Marshal(ExchangeMonitorConfig{Enabled: true, ChannelID: channel.ID, MetricHosts: []string{f.host.Hostname}, PeerFailureConfirmations: 1, PeerRecoveryConfirmations: 1})
+	cfg, err := json.Marshal(ExchangeMonitorConfig{Enabled: true, ChannelID: channel.ID, MetricHosts: []string{f.host.Hostname}, PeerFailureConfirmations: 1, PeerRecoveryConfirmations: 1, CollectorFailureConfirmations: 1, CollectorRecoveryConfirmations: 1})
 	f.must(err)
 	f.must(f.st.SetSetting(exchangeMonitorConfigKey, string(cfg)))
 	f.restart()
