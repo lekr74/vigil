@@ -121,3 +121,19 @@ func TestExchangeEmailCoalescedPeerHistorySurvivesRestart(t *testing.T) {
 		t.Fatal("duplicate after restart")
 	}
 }
+
+func TestExchangeEmailCollectorConfirmation(t *testing.T) {
+	for _, metric := range []string{"exchange_db_collector_health", "exchange_disk_collector_health", "exchange_peer_collector_health", "exchange_db_copy_state"} {
+		for _, tc := range []struct {
+			status string
+			count  int
+			want   string
+		}{{"critical", 3, "3 mesures successives en échec."}, {"ok", 2, "2 mesures successives réussies."}} {
+			e := exchangePendingEvent{Status: tc.status, Context: &exchangeEventContext{Host: "ex1.example", Metric: metric, ConfirmationCount: tc.count}}
+			_, lines := eventPresentation(e)
+			if !strings.Contains(strings.Join(lines, "\n"), tc.want) {
+				t.Fatalf("%s %s: missing confirmation: %v", metric, tc.status, lines)
+			}
+		}
+	}
+}

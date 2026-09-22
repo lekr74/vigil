@@ -36,6 +36,9 @@ type ExchangeMonitorConfig struct {
 	// These settings affect peer reachability only, not DB/disk or collection errors.
 	PeerFailureConfirmations  int `json:"peer_failure_confirmations,omitempty"`
 	PeerRecoveryConfirmations int `json:"peer_recovery_confirmations,omitempty"`
+	// Collection errors use their own confirmation policy; silence keeps its timeout.
+	CollectorFailureConfirmations  int `json:"collector_failure_confirmations,omitempty"`
+	CollectorRecoveryConfirmations int `json:"collector_recovery_confirmations,omitempty"`
 }
 
 // ExchangeCollectorConfig ties a heartbeat metric and related resource metrics
@@ -96,6 +99,9 @@ func (c ExchangeMonitorConfig) effectiveCollectors() []ExchangeCollectorConfig {
 // Validate accepts an empty metric host list for deployments monitoring only
 // active OWA checks. Zero stale_after_seconds selects the 15-minute default.
 func (c ExchangeMonitorConfig) Validate() error {
+	if c.CollectorFailureConfirmations < 0 || c.CollectorFailureConfirmations > 10 || c.CollectorRecoveryConfirmations < 0 || c.CollectorRecoveryConfirmations > 10 {
+		return fmt.Errorf("collector confirmations must be zero (default) or between 1 and 10")
+	}
 	if c.PeerFailureConfirmations < 0 || c.PeerFailureConfirmations > 10 || c.PeerRecoveryConfirmations < 0 || c.PeerRecoveryConfirmations > 10 {
 		return fmt.Errorf("peer confirmations must be zero (default) or between 1 and 10")
 	}
@@ -147,18 +153,20 @@ func (c ExchangeMonitorConfig) Validate() error {
 }
 
 type exchangeObservation struct {
-	Scope                  string                 `json:"scope"`
-	Label                  string                 `json:"label"`
-	Status                 string                 `json:"status"`
-	Detail                 string                 `json:"detail,omitempty"`
-	LastSeen               time.Time              `json:"last_seen"`
-	Notified               string                 `json:"notified,omitempty"`
-	MetricName             string                 `json:"metric_name,omitempty"`
-	Pending                []exchangePendingEvent `json:"pending,omitempty"`
-	Overflow               int                    `json:"overflow,omitempty"`
-	Context                *exchangeEventContext  `json:"context,omitempty"`
-	PeerCandidate          *exchangePeerCandidate `json:"peer_candidate,omitempty"`
-	PeerCollectorErrorOpen bool                   `json:"peer_collector_error_open,omitempty"`
+	Scope                     string                 `json:"scope"`
+	Label                     string                 `json:"label"`
+	Status                    string                 `json:"status"`
+	Detail                    string                 `json:"detail,omitempty"`
+	LastSeen                  time.Time              `json:"last_seen"`
+	Notified                  string                 `json:"notified,omitempty"`
+	MetricName                string                 `json:"metric_name,omitempty"`
+	Pending                   []exchangePendingEvent `json:"pending,omitempty"`
+	Overflow                  int                    `json:"overflow,omitempty"`
+	Context                   *exchangeEventContext  `json:"context,omitempty"`
+	PeerCandidate             *exchangePeerCandidate `json:"peer_candidate,omitempty"`
+	PeerCollectorErrorOpen    bool                   `json:"peer_collector_error_open,omitempty"`
+	CollectorCandidate        *exchangePeerCandidate `json:"collector_candidate,omitempty"`
+	DerivedCollectorErrorOpen bool                   `json:"derived_collector_error_open,omitempty"`
 }
 
 type exchangePendingEvent struct {
@@ -413,6 +421,7 @@ func (m *ExchangeMonitor) scan() error {
 		}
 	}
 	peerReady := confirmExchangePeers(state, activeMetrics, metricFreshness, staleAfter, cfg, now)
+	collectorReady := confirmExchangeCollectors(state, activeMetrics, metricFreshness, staleAfter, cfg, now)
 	var changed []string
 	for key, entry := range state {
 		if entry == nil {
@@ -439,7 +448,8 @@ func (m *ExchangeMonitor) scan() error {
 		// Pending events are historical evidence. Retain and deliver them even
 		// if a metric disappears or recovers while SMTP is unavailable.
 		confirmed, filtered := peerReady[key]
-		if (!filtered || confirmed) && (!isMetric || activeMetrics[key]) && entry.Status != previous && !(entry.Status == "ok" && previous == "") {
+		collectorConfirmed, collectorFiltered := collectorReady[key]
+		if (!filtered || confirmed) && (!collectorFiltered || collectorConfirmed) && (!isMetric || activeMetrics[key]) && entry.Status != previous && !(entry.Status == "ok" && previous == "") {
 			event := exchangePendingEvent{Status: entry.Status, Label: entry.Label, Detail: entry.Detail, LastSeen: entry.LastSeen, ObservedAt: now, Context: entry.Context}
 			if entry.MetricName == "exchange_peer_collector_health" && entry.Status == "ok" {
 				entry.PeerCollectorErrorOpen = false

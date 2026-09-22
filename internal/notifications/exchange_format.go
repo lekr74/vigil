@@ -120,6 +120,13 @@ func eventPresentation(e exchangePendingEvent) (string, []string) {
 		}
 		return title, lines
 	}
+	if c.ConfirmationCount > 1 {
+		outcome := "en échec"
+		if e.Status == "ok" {
+			outcome = "réussies"
+		}
+		lines = append(lines, fmt.Sprintf("Confirmation : %d mesures successives %s.", c.ConfirmationCount, outcome))
+	}
 	switch c.Metric {
 	case "exchange_peer_reachable":
 		peer := exchangeMetricMessage(c.Labels["peer"])
@@ -128,13 +135,6 @@ func eventPresentation(e exchangePendingEvent) (string, []string) {
 			title = h + " → " + briefHost(peer) + " : le ping répond à nouveau"
 		}
 		lines = append(lines, "Destination : "+peer)
-		if c.ConfirmationCount > 1 {
-			outcome := "en échec"
-			if e.Status == "ok" {
-				outcome = "réussies"
-			}
-			lines = append(lines, fmt.Sprintf("Confirmation : %d mesures successives %s.", c.ConfirmationCount, outcome))
-		}
 		if m := peerAddress.FindStringSubmatch(c.Message); m != nil {
 			lines = append(lines, "Adresse testée : "+m[1])
 		}
