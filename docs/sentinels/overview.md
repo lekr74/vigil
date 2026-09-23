@@ -214,3 +214,17 @@ Variables per host:
 | `sentinel_arch` | Architecture: `amd64` or `arm64` |
 | `ansible_host` | SSH-reachable IP |
 | `ansible_user` | SSH user |
+
+## CI deployment through Vigil
+
+For sentinels on networks reachable through the Vigil host, configure protected
+GitLab variables `SENTINEL_SSH_VIA_VIGIL=true` and
+`SENTINEL_SSH_KNOWN_HOSTS` containing verified SSH host keys for the sentinel
+addresses and `DEPLOY_HOST`. The deployment uses `DEPLOY_USER@DEPLOY_HOST` as
+an SSH jump host, with the existing `SSH_PRIVATE_KEY`. Host key verification is
+strict on both connections; an unknown or changed key stops deployment.
+
+`SENTINEL_DATA` still selects the names, hosts, SSH users, architectures and
+optional deployment tokens. An empty token is only suitable for an installed
+sentinel: its existing configuration and service options are retained while its
+binary is upgraded. A new installation requires a token.
