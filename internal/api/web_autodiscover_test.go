@@ -75,12 +75,22 @@ func TestAutodiscoverMatrixIncludesExpectedSourcesAndGroupBoundary(t *testing.T)
 func TestAutodiscoverCellFreshnessAndValidatedSuccess(t *testing.T) {
 	now := time.Now()
 	c := db.ActiveCheck{CheckInterval: 60}
+	failedCondition := false
 	for _, tc := range []struct {
 		name   string
 		result db.ActiveCheckResult
 		want   string
 	}{
 		{"healthy", healthyAutodiscoverResult(now, nil), "ok"},
+		{"Influx compact success", db.ActiveCheckResult{Timestamp: now, Status: "up"}, "ok"},
+		{"Influx compact failure", db.ActiveCheckResult{Timestamp: now, Status: "down"}, "critical"},
+		{"Influx compact degraded", db.ActiveCheckResult{Timestamp: now, Status: "degraded"}, "warning"},
+		{"Influx compact unknown", db.ActiveCheckResult{Timestamp: now, Status: "unknown"}, "unknown"},
+		{"Influx compact stale", db.ActiveCheckResult{Timestamp: now.Add(-181 * time.Second), Status: "up"}, "stale"},
+		{"Influx compact future", db.ActiveCheckResult{Timestamp: now.Add(time.Second), Status: "up"}, "unknown"},
+		{"Influx compact missing timestamp", db.ActiveCheckResult{Status: "up"}, "missing"},
+		{"failed condition", db.ActiveCheckResult{Timestamp: now, Status: "up", ConditionsMet: &failedCondition}, "critical"},
+		{"malformed details", db.ActiveCheckResult{Timestamp: now, Status: "up", Details: json.RawMessage(`{`)}, "unknown"},
 		{"stale", healthyAutodiscoverResult(now.Add(-181*time.Second), nil), "stale"},
 		{"future", healthyAutodiscoverResult(now.Add(time.Second), nil), "unknown"},
 		{"generic success", db.ActiveCheckResult{Timestamp: now, Status: "up", Details: json.RawMessage(`{"Status":200}`)}, "unknown"},
@@ -99,6 +109,41 @@ func TestAutodiscoverCellFreshnessAndValidatedSuccess(t *testing.T) {
 		t.Fatal("configured longer interval ignored")
 	}
 }
+
+func TestAutodiscoverMatrixCompactProductionResults(t *testing.T) {
+	// Influx's active_check_latest measurement contains status, timestamp and
+	// latency, but no Details or ConditionsMet (unlike SQLite test fixtures).
+	now := time.Now()
+	latency := 42
+	f := &autodiscoverFixture{
+		sentinels: []db.Sentinel{{ID: 1, Name: "Oracle", Enabled: true}, {ID: 2, Name: "Fenrir", Enabled: true}},
+		results:   make(map[int64][]db.ActiveCheckResult),
+	}
+	var hosts []db.Host
+	for id := int64(1); id <= 5; id++ {
+		hosts = append(hosts, db.Host{ID: id, Hostname: fmt.Sprintf("ex%d", id)})
+		f.checks = append(f.checks, db.ActiveCheck{ID: id, HostID: id, PluginType: "autodiscover4", Enabled: true, CheckInterval: 60})
+		for source := int64(0); source <= 2; source++ {
+			r := db.ActiveCheckResult{CheckID: id, Timestamp: now.Add(-time.Minute), Status: "up", LatencyMs: &latency}
+			if source != 0 {
+				sourceID := source
+				r.SentinelID = &sourceID
+			}
+			f.results[id] = append(f.results[id], r)
+		}
+	}
+	view, err := loadAutodiscoverMonitoring(context.Background(), f, hosts, now)
+	if err != nil || view.Healthy != 15 || view.Expected != 15 {
+		t.Fatalf("compact production results: view=%+v err=%v", view, err)
+	}
+	for _, row := range view.Rows {
+		for _, cell := range row.Cells {
+			if cell.Status != "ok" || cell.LatencyText != "42 ms" {
+				t.Fatalf("unexpected compact result cell: %+v", cell)
+			}
+		}
+	}
+}
 func TestGroupAutodiscoverVisibleWithoutServices(t *testing.T) {
 	ts, s := setupTestServer(t)
 	g := &db.ServiceGroup{Name: "mail-cluster"}
@@ -114,6 +159,7 @@ func TestGroupAutodiscoverVisibleWithoutServices(t *testing.T) {
 		t.Fatal(e)
 	}
 	r := healthyAutodiscoverResult(time.Now(), nil)
+	r.Details = nil // Match the production latest-per-source projection.
 	r.CheckID = c.ID
 	if e := s.Store.InsertActiveCheckResult(&r); e != nil {
 		t.Fatal(e)

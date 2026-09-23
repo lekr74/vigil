@@ -196,13 +196,18 @@ func autodiscoverCell(c db.ActiveCheck, r db.ActiveCheckResult, now time.Time) A
 		Status            int
 		Stage             string
 	}
-	_ = json.Unmarshal(r.Details, &detail)
+	detailErr := json.Unmarshal(r.Details, &detail)
+	// The Influx latest-per-source projection intentionally omits Details.
+	// Autodiscover emits "up" only after authenticating and validating the XML,
+	// so that status is authoritative for these compact results. When details
+	// are supplied, still reject malformed or contradictory success evidence.
+	validated := len(r.Details) == 0 || (detailErr == nil && detail.AutodiscoverValid && detail.Status == 200)
 	switch {
 	case r.Status == "down" || (r.ConditionsMet != nil && !*r.ConditionsMet):
 		cell.Status, cell.Label = "critical", "Échec"
 	case r.Status == "degraded":
 		cell.Status, cell.Label = "warning", "Dégradé"
-	case r.Status == "up" && detail.AutodiscoverValid && detail.Status == 200:
+	case r.Status == "up" && validated:
 		cell.Status, cell.Label = "ok", "OK"
 		cell.Message = "Authentification et réponse Autodiscover validées."
 	default:
