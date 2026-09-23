@@ -1,0 +1,24 @@
+{{define "autodiscover-table"}}
+{{if .Rows}}
+<p class="muted group-matrix-note">Authentification HTTPS et configuration Exchange, sans ouverture de session OWA. Chaque colonne est un point de surveillance. Un résultat trop ancien ou absent ne confirme pas le bon fonctionnement.</p>
+<div class="dashboard-section-summary" data-live-monitoring-summary>{{.Healthy}} / {{.Expected}} vérifications réussies</div>
+<div class="card tbl-wrap">
+<table class="tbl group-peer-matrix">
+    <thead><tr><th scope="col">Serveur Exchange</th>{{range .Sources}}<th scope="col">{{.Name}}</th>{{end}}<th scope="col">Détails</th></tr></thead>
+    <tbody>
+    {{range .Rows}}
+    <tr>
+        <th scope="row"><a href="/hosts/{{.Host.ID}}">{{.Host.Hostname}}</a><br><span class="muted">{{.PluginLabel}}</span></th>
+        {{range .Cells}}<td>
+            <span data-live-monitoring-status class="pill {{if eq .Status "ok"}}pill-up{{else if eq .Status "critical"}}pill-down{{else if eq .Status "warning"}}pill-degraded{{else}}pill-neutral{{end}}" title="{{.Message}}">{{.Label}}</span>
+            {{if .LatencyText}}<span class="group-database-detail" data-live-monitoring-detail>{{.LatencyText}}</span>{{end}}
+            {{if not .UpdatedAt.IsZero}}<time class="group-peer-time" datetime="{{.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z"}}">{{.UpdatedAt.UTC.Format "15:04:05"}} UTC</time>{{end}}
+        </td>{{end}}
+        <td><a href="/active-checks/{{.CheckID}}">Voir le contrôle →</a>{{with .Host.GroupID}}<br><a href="/groups/{{.}}#autodiscover">Voir le groupe →</a>{{end}}</td>
+    </tr>
+    {{end}}
+    </tbody>
+</table>
+</div>
+{{else}}<p class="muted">Aucun contrôle Autodiscover configuré.</p>{{end}}
+{{end}}

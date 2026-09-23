@@ -232,12 +232,13 @@ func init() {
 		tmplMap[page] = template.Must(
 			template.New("").Funcs(funcMap).ParseFS(templatesFS,
 				"templates/layout.html",
+				"templates/autodiscover_monitoring.html",
 				"templates/"+page,
 			),
 		)
 	}
 
-	tmplMap["dashboard-sections"] = template.Must(template.New("").Funcs(funcMap).ParseFS(templatesFS, "templates/dashboard_sections.html"))
+	tmplMap["dashboard-sections"] = template.Must(template.New("").Funcs(funcMap).ParseFS(templatesFS, "templates/dashboard_sections.html", "templates/autodiscover_monitoring.html"))
 
 	// Standalone pages (no layout)
 	tmplMap["login.html"] = template.Must(
@@ -836,7 +837,24 @@ func (s *Server) webGroupDetail(w http.ResponseWriter, r *http.Request) {
 		monitoringError = "Group hosts and monitoring data could not be loaded."
 	}
 
+	var autodiscover *AutodiscoverMonitoring
+	autodiscoverError := ""
+	if monitoringErr == nil {
+		members := make([]db.Host, 0, len(groupHosts))
+		for _, h := range groupHosts {
+			members = append(members, h.Host)
+		}
+		autodiscover, err = loadAutodiscoverMonitoring(r.Context(), s.dataStore(), members, observedAt)
+		if err != nil {
+			autodiscoverError = "Les résultats Autodiscover ne peuvent pas être chargés."
+			slog.Error("web: group autodiscover unavailable", "group_id", id, "error", err)
+		}
+	} else {
+		autodiscoverError = "Les membres du groupe ne peuvent pas être chargés."
+	}
 	data := map[string]any{
+		"Autodiscover":              autodiscover,
+		"AutodiscoverError":         autodiscoverError,
 		"Group":                     group,
 		"Services":                  services,
 		"GroupHosts":                groupHosts,

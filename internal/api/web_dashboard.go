@@ -18,7 +18,7 @@ const dashboardCheckPreviewLimit = 20
 
 // This limit is shared across dashboard requests, including retries and viewers.
 var dashboardCheckSlots = make(chan struct{}, 4)
-var dashboardHeavySections = map[string]chan struct{}{"checks": make(chan struct{}, 1), "availability": make(chan struct{}, 1)}
+var dashboardHeavySections = map[string]chan struct{}{"checks": make(chan struct{}, 1), "availability": make(chan struct{}, 1), "autodiscover": make(chan struct{}, 1)}
 
 func (s *Server) webDashboard(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -43,6 +43,14 @@ func (s *Server) webDashboardSection(w http.ResponseWriter, r *http.Request) {
 	switch section {
 	case "overview":
 		data, err = s.dashboardOverview()
+	case "autodiscover":
+		var hosts []db.Host
+		hosts, err = st.ListHosts("", "", "")
+		if err == nil {
+			var monitoring *AutodiscoverMonitoring
+			monitoring, err = loadAutodiscoverMonitoring(r.Context(), st, hosts, time.Now())
+			data = map[string]any{"Monitoring": monitoring}
+		}
 	case "sentinels":
 		var sentinels []db.Sentinel
 		sentinels, err = st.ListSentinels()

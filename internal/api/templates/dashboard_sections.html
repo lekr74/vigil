@@ -46,6 +46,15 @@
 
 {{if not .Summary.Groups}}<p class="muted">No service groups configured.</p>{{end}}</div>
 {{end}}
+{{define "dashboard-autodiscover"}}
+<div data-dashboard-fragment="autodiscover">
+    <header class="section-h">
+        <h2 class="section-h-title">Exchange Autodiscover</h2>
+        <a href="/active-checks?plugin_type=autodiscover4" class="section-h-link">View checks →</a>
+    </header>
+    {{template "autodiscover-table" .Monitoring}}
+</div>
+{{end}}
 {{define "dashboard-sentinels"}}
 <div data-dashboard-fragment="sentinels"><div class="dashboard-section-summary">Sentinels online: <strong>{{.SentinelsOnline}} / {{.SentinelsEnabled}}</strong> enabled · last seen within 3 minutes</div>{{if .Sentinels}}
 <section class="section">
