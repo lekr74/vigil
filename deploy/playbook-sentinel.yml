@@ -85,6 +85,8 @@
       notify: Restart vigil-sentinel
 
     - name: Install vigil-sentinel systemd service
+      # A tokenless upgrade retains local service flags as well as credentials.
+      when: vigil_token | length > 0
       copy:
         src: vigil-sentinel.service
         dest: /etc/systemd/system/vigil-sentinel.service

@@ -125,47 +125,19 @@ build-sentinels:
 deploy-sentinels:
   stage: deploy
   image: $CI_DEPLOY_IMAGE
-  before_script:
-    - mkdir -p ~/.ssh
-    - echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
-    - chmod 600 ~/.ssh/id_ed25519
   script:
     - |
-      if [ -z "$SENTINEL_DATA" ]; then
-        echo "ERROR: SENTINEL_DATA variable not set. Trigger via Vigil UI or set SENTINEL_DATA JSON."
-        exit 1
-      fi
-    - |
-      # Add sentinel hosts to known_hosts
-      echo "$SENTINEL_DATA" | python3 -c "
-      import json, sys
-      for s in json.load(sys.stdin):
-          print(s['host'])
-      " | while read host; do
-        ssh-keyscan -H "$host" >> ~/.ssh/known_hosts 2>/dev/null
-      done
-    - umask 0077
-    - |
-      # Generate Ansible inventory from SENTINEL_DATA
-      python3 -c "
-      import json, os, yaml
-      data = json.loads(os.environ['SENTINEL_DATA'])
-      inv = {'all': {'children': {'sentinels': {'hosts': {}}}}}
-      for s in data:
-          inv['all']['children']['sentinels']['hosts'][s['name']] = {
-              'ansible_host': s['host'],
-              'ansible_user': s['user'],
-              'ansible_ssh_private_key_file': '~/.ssh/id_ed25519',
-              'sentinel_arch': s['arch'],
-              'sentinel_token': s['token'],
-          }
-      yaml.dump(inv, open('/tmp/sentinel-inventory.yml', 'w'), default_flow_style=False)
-      "
-    - export VIGIL_URL="${VIGIL_URL:-https://vigil.support123.fr}"
-    - ansible-playbook -i /tmp/sentinel-inventory.yml deploy/playbook-sentinel.yml
-    - shred -u /tmp/sentinel-inventory.yml || rm -f /tmp/sentinel-inventory.yml
+      umask 0077
+      trap 'rm -rf .sentinel-deploy' EXIT
+      export ANSIBLE_HOST_KEY_CHECKING=True
+      python3 deploy/prepare_sentinel_deploy.py --output-dir .sentinel-deploy
+      export VIGIL_URL="${VIGIL_URL:-https://vigil.support123.fr}"
+      ansible-playbook -i .sentinel-deploy/inventory.json deploy/playbook-sentinel.yml
+  after_script:
+    - rm -rf .sentinel-deploy
   needs:
     - build-sentinels
+    - test-sentinel-deploy
   rules:
     - if: $DEPLOY_SENTINELS == "true"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
@@ -334,3 +306,14 @@ deploy-exchange-disks:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $DEPLOY_EXCHANGE_DISKS == "true"'
       when: manual
       allow_failure: false
+
+# Pinned SSH jump/direct inventory generation; tests never connect to hosts.
+test-sentinel-deploy:
+  stage: test
+  image: python:3.13-alpine
+  script:
+    - python3 -m unittest discover -s deploy -p 'test_prepare_sentinel_deploy.py' -v
+  rules:
+    - if: $DEPLOY_SENTINELS == "true"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
