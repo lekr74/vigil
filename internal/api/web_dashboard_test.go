@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -83,10 +84,13 @@ func TestDashboardShellDoesNotAccessStore(t *testing.T) {
 	if response.StatusCode != 200 {
 		t.Fatalf("status %d", response.StatusCode)
 	}
-	for _, want := range []string{`data-dashboard-section="checks"`, `data-dashboard-section="availability"`, `id="live-checks-per-min"`, `id="live-logs"`, `/static/dashboard.js`, "Loading infrastructure overview"} {
+	for _, want := range []string{`data-dashboard-section="autodiscover"`, `data-dashboard-section="checks"`, `data-dashboard-section="availability"`, `id="live-checks-per-min"`, `id="live-logs"`, `/static/dashboard.js`, "Loading infrastructure overview"} {
 		if !strings.Contains(string(body), want) {
 			t.Fatalf("shell missing %s", want)
 		}
+	}
+	if strings.Index(string(body), `data-dashboard-section="autodiscover"`) > strings.Index(string(body), `data-dashboard-section="checks"`) {
+		t.Fatal("Autodiscover must be visible before the generic checks preview")
 	}
 	for _, bad := range []string{"all clear", "all passing", "0 failing", "0%"} {
 		if strings.Contains(string(body), bad) {
@@ -144,7 +148,7 @@ func TestDashboardSectionsPreserveAdminBoundary(t *testing.T) {
 	srv := &Server{Config: &config.Config{}, Store: &dashboardTestStore{}}
 	router := chi.NewRouter()
 	registerProtectedRoutes(router, srv)
-	for _, path := range []string{"/", "/dashboard/sections/checks"} {
+	for _, path := range []string{"/", "/dashboard/sections/checks", "/dashboard/sections/autodiscover"} {
 		request := httptest.NewRequest("GET", path, nil).WithContext(context.WithValue(context.Background(), auth.RoleKey, auth.RoleViewer))
 		response := httptest.NewRecorder()
 		router.ServeHTTP(response, request)
@@ -266,5 +270,93 @@ func TestDashboardCancellationWaitsForStartedReadsAndStopsLaunching(t *testing.T
 	}
 	if len(st.loaded) != 4 {
 		t.Fatalf("launched %d reads after cancellation", len(st.loaded))
+	}
+}
+
+type dashboardAutodiscoverTestStore struct {
+	*dashboardTestStore
+	hosts   []db.Host
+	hostErr error
+}
+
+func (st *dashboardAutodiscoverTestStore) ListHosts(string, string, string) ([]db.Host, error) {
+	return st.hosts, st.hostErr
+}
+func (*dashboardAutodiscoverTestStore) ListSentinelExclusions(int64) ([]int64, error) {
+	return nil, nil
+}
+
+func TestDashboardAutodiscoverIsIndependentOfChecksPreview(t *testing.T) {
+	ts, srv := setupTestServer(t)
+	st := &dashboardAutodiscoverTestStore{dashboardTestStore: &dashboardTestStore{Store: srv.Store}}
+	for id := int64(1); id <= dashboardCheckPreviewLimit; id++ {
+		st.checks = append(st.checks, db.ActiveCheck{ID: id, HostID: 1, PluginType: "http", Enabled: true})
+	}
+	for id := int64(101); id <= 105; id++ {
+		host := db.Host{ID: id, Hostname: fmt.Sprintf("ex%d.monmailpro.lu", id-100)}
+		st.hosts = append(st.hosts, host)
+		st.checks = append(st.checks, db.ActiveCheck{ID: id, HostID: id, Target: host.Hostname, PluginType: "autodiscover4", Enabled: true, CheckInterval: 60, Config: []byte(`{"password":"private-check-password"}`)})
+	}
+	srv.Store = st
+	response, err := http.Get(ts.URL + "/dashboard/sections/autodiscover")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, _ := io.ReadAll(response.Body)
+	if response.StatusCode != http.StatusOK || response.Header.Get("X-Vigil-Dashboard-Section") != "autodiscover" || response.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("Autodiscover fragment unavailable: status %d", response.StatusCode)
+	}
+	for _, want := range []string{`data-dashboard-fragment="autodiscover"`, "Exchange Autodiscover", "/active-checks?plugin_type=autodiscover4", "ex1.monmailpro.lu", "ex5.monmailpro.lu"} {
+		if !strings.Contains(string(body), want) {
+			t.Fatalf("Autodiscover fragment missing %q: %s", want, body)
+		}
+	}
+	if strings.Contains(string(body), "private-check-password") {
+		t.Fatal("Autodiscover fragment exposed check credentials")
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if len(st.loaded) != 5 {
+		t.Fatalf("loaded %d results; need only the five Autodiscover checks", len(st.loaded))
+	}
+	for _, id := range st.loaded {
+		if id < 101 || id > 105 {
+			t.Fatalf("loaded unrelated preview check %d", id)
+		}
+	}
+}
+
+func TestDashboardAutodiscoverFailureAndBusyGate(t *testing.T) {
+	ts, srv := setupTestServer(t)
+	st := &dashboardAutodiscoverTestStore{dashboardTestStore: &dashboardTestStore{Store: srv.Store}, hostErr: errors.New("private host query failure")}
+	srv.Store = st
+	response, err := http.Get(ts.URL + "/dashboard/sections/autodiscover")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	if response.StatusCode != http.StatusServiceUnavailable || strings.Contains(string(body), "private") {
+		t.Fatalf("database failure was exposed or presented as healthy: %d %s", response.StatusCode, body)
+	}
+	gate := dashboardHeavySections["autodiscover"]
+	gate <- struct{}{}
+	defer func() { <-gate }()
+	response, err = http.Get(ts.URL + "/dashboard/sections/autodiscover")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("busy Autodiscover must not start another expensive read: %d", response.StatusCode)
+	}
+	response, err = http.Get(ts.URL + "/dashboard/sections/sentinels")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("busy Autodiscover must not block other sections: %d", response.StatusCode)
 	}
 }

@@ -48,6 +48,11 @@
     {{end}}
 </section>
 
+<section class="section" id="autodiscover">
+    <header class="section-h"><h2 class="section-h-title">Exchange Autodiscover</h2><a class="section-h-link" href="/active-checks?plugin_type=autodiscover4">Tous les contrôles Autodiscover →</a></header>
+    {{if .AutodiscoverError}}<p class="group-monitoring-error" role="alert">{{.AutodiscoverError}}</p>{{else}}{{with .Autodiscover}}{{template "autodiscover-table" .}}{{end}}{{end}}
+</section>
+
 {{with .DatabaseMatrix}}
 <section class="section">
     <header class="section-h"><h2 class="section-h-title">Database copies (DBx)</h2><span class="pill pill-neutral" data-live-peer-summary data-live-monitoring-summary>{{.Healthy}} / {{.Total}} databases healthy</span></header>
