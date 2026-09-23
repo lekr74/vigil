@@ -665,6 +665,8 @@ function pluginDisplayName(type) {
             return 'DNS';
         case 'exchange':
             return `Exchange${suffix}`;
+        case 'autodiscover':
+            return `Exchange Autodiscover${suffix}`;
         case 'socks5':
             return 'SOCKS5 Proxy';
         default:
@@ -709,6 +711,9 @@ function inferPluginMetaFromDefaults(defaultConfig) {
             placeholder: 'hostname or IP',
             conditionHint: 'PacketLoss == 0 && Latency < 50',
         };
+    }
+    if (has('email') && has('auth_method')) {
+        return {placeholder: 'mail.example.com', conditionHint: 'AutodiscoverValid == true'};
     }
     if (has('username') && has('password')) {
         return {
@@ -822,6 +827,74 @@ async function applyPluginMetaToForm(select) {
     if (configArea && meta) configArea.value = meta.defaultConfig || '{}';
     const condArea = form.querySelector('[name="conditions"]');
     if (condArea && meta) condArea.placeholder = meta.conditionHint || '';
+    configureAutodiscoverFields(form, select.value);
+    if (pluginBaseType(select.value) === 'autodiscover' && meta) {
+        const timeout = form.querySelector('[name="timeout"]');
+        if (timeout) timeout.value = JSON.parse(meta.defaultConfig).timeout_seconds || 30;
+    }
+}
+
+// Keep the API JSON contract while presenting credentials as normal masked fields.
+function autodiscoverFieldSpec() {
+    return [
+        {name: 'username', label: 'Identifiant Exchange', type: 'text', required: true},
+        {name: 'password', label: 'Mot de passe', type: 'password', required: true},
+        {name: 'email', label: 'Adresse SMTP pour Autodiscover', type: 'email', required: true},
+        {name: 'auth_method', label: 'Authentification', type: 'select'},
+        {name: 'timeout_seconds', label: 'Délai de la requête (secondes)', type: 'number', min: 1, max: 120},
+        {name: 'insecure_skip_verify', label: 'Ignorer la vérification du certificat TLS', type: 'checkbox'},
+    ];
+}
+
+function configureAutodiscoverFields(form, pluginType) {
+    const area = form.querySelector('[name="config"]');
+    if (!area) return;
+    const rawGroup = area.closest('.form-group');
+    const old = form.querySelector('[data-autodiscover-fields]');
+    if (old) old.remove();
+    if (rawGroup) rawGroup.hidden = false;
+    if (pluginBaseType(pluginType) !== 'autodiscover') return;
+    let config;
+    try { config = JSON.parse(area.value || '{}'); } catch { return; }
+    if (!config || typeof config !== 'object' || Array.isArray(config)) return;
+    const panel = document.createElement('fieldset');
+    panel.dataset.autodiscoverFields = '';
+    const description = document.createElement('p');
+    description.textContent = 'Vérifie la réponse XML Autodiscover pour cette adresse SMTP via HTTPS, sans suivre les redirections. Le certificat TLS est vérifié par défaut. Authentification Basic ; NTLM n’est pas encore disponible.';
+    panel.appendChild(description);
+    for (const field of autodiscoverFieldSpec()) {
+        const label = document.createElement('label');
+        label.textContent = field.label;
+        const input = document.createElement(field.type === 'select' ? 'select' : 'input');
+        input.name = 'autodiscover_' + field.name;
+        if (field.type === 'select') {
+            const option = document.createElement('option');
+            option.value = 'basic'; option.textContent = 'Basic (HTTPS)'; input.appendChild(option);
+            // Preserve unsupported existing values for explicit correction, never silently change auth.
+            if (config.auth_method && config.auth_method !== 'basic') {
+                const unsupported = document.createElement('option');
+                unsupported.value = config.auth_method; unsupported.textContent = 'Méthode non prise en charge';
+                input.appendChild(unsupported);
+            }
+        } else { input.type = field.type; }
+        input.required = !!field.required;
+        if (field.min) input.min = field.min;
+        if (field.max) input.max = field.max;
+        if (field.type === 'password') input.autocomplete = 'new-password';
+        if (field.type === 'checkbox') input.checked = config[field.name] === true;
+        else input.value = config[field.name] ?? (field.name === 'timeout_seconds' ? 30 : field.name === 'auth_method' ? 'basic' : '');
+        input.addEventListener('input', () => {
+            config[field.name] = field.type === 'checkbox' ? input.checked : field.type === 'number' ? Number(input.value) : input.value;
+            area.value = JSON.stringify(config);
+            if (field.name === 'timeout_seconds') {
+                const timeout = form.querySelector('[name="timeout"]');
+                if (timeout) timeout.value = input.value;
+            }
+        });
+        label.appendChild(input); panel.appendChild(label);
+    }
+    if (rawGroup) { rawGroup.hidden = true; rawGroup.after(panel); }
+    else { area.after(panel); }
 }
 
 async function onPluginTypeChange(select) {
@@ -838,6 +911,10 @@ async function openAddCheckDialog() {
 }
 
 void initializePluginSelects();
+for (const form of document.querySelectorAll('form[data-plugin-type]')) {
+    configureAutodiscoverFields(form, form.dataset.pluginType);
+}
+
 
 async function createActiveCheckFromHost(form) {
     const btn = form.querySelector('[type="submit"]');
@@ -902,6 +979,10 @@ async function updateActiveCheck(id, form) {
     const btn = form.querySelector('[type="submit"]');
     setLoading(btn, true);
     const body = {
+        host_id: Number(form.dataset.hostId),
+        plugin_type: form.dataset.pluginType,
+        notify_down_threshold: Number(form.dataset.notifyDownThreshold) || 3,
+        notify_up_threshold: Number(form.dataset.notifyUpThreshold) || (pluginBaseType(form.dataset.pluginType) === 'autodiscover' ? 2 : 1),
         target: form.target.value.trim(),
         check_interval: parseInt(form.check_interval.value) || 300,
         timeout: parseInt(form.timeout.value) || 10,

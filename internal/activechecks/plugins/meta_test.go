@@ -24,6 +24,9 @@ func TestPluginMeta(t *testing.T) {
 		{"exchange", func() activechecks.PluginMeta { return NewExchangePlugin().Meta() }, activechecks.PluginMeta{DisplayName: "Exchange", Placeholder: "mail.example.com", ConditionHint: "Status == 200 && ResponseTime < 1000"}},
 		{"exchange4", func() activechecks.PluginMeta { return NewExchange4Plugin().Meta() }, activechecks.PluginMeta{DisplayName: "Exchange (IPv4)", Placeholder: "mail.example.com", ConditionHint: "Status == 200 && ResponseTime < 1000"}},
 		{"exchange6", func() activechecks.PluginMeta { return NewExchange6Plugin().Meta() }, activechecks.PluginMeta{DisplayName: "Exchange (IPv6)", Placeholder: "mail.example.com", ConditionHint: "Status == 200 && ResponseTime < 1000"}},
+		{"autodiscover", func() activechecks.PluginMeta { return NewAutodiscoverPlugin().Meta() }, activechecks.PluginMeta{DisplayName: "Exchange Autodiscover", Placeholder: "mail.example.com", ConditionHint: "AutodiscoverValid == true"}},
+		{"autodiscover4", func() activechecks.PluginMeta { return NewAutodiscover4Plugin().Meta() }, activechecks.PluginMeta{DisplayName: "Exchange Autodiscover (IPv4)", Placeholder: "mail.example.com", ConditionHint: "AutodiscoverValid == true"}},
+		{"autodiscover6", func() activechecks.PluginMeta { return NewAutodiscover6Plugin().Meta() }, activechecks.PluginMeta{DisplayName: "Exchange Autodiscover (IPv6)", Placeholder: "mail.example.com", ConditionHint: "AutodiscoverValid == true"}},
 		{"socks5", func() activechecks.PluginMeta { return NewSOCKS5Plugin().Meta() }, activechecks.PluginMeta{DisplayName: "SOCKS5 Proxy", Placeholder: "154.41.95.130:30052", ConditionHint: "Connected == true && ResponseTime < 5000"}},
 	}
 

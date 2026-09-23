@@ -22,13 +22,15 @@ type exchangeEventContext struct {
 	Message           string            `json:"message,omitempty"`
 	Collector         string            `json:"collector,omitempty"`
 	ConfirmationCount int               `json:"confirmation_count,omitempty"`
+	CheckStage        string            `json:"check_stage,omitempty"`
+	HTTPStatus        int               `json:"http_status,omitempty"`
 }
 
 var legacyMetricLabel = regexp.MustCompile(`^(.+) / ([a-zA-Z0-9_]+) #[0-9]+ (\{.*\})$`)
 var legacyValue = regexp.MustCompile(`^Valeur : ([^ ]+)(?: +(.*))?$`)
 var peerSummary = regexp.MustCompile(`^([0-9]+) configured peers checked; ([0-9]+) failed; ICMP reachability only$`)
 var peerAddress = regexp.MustCompile(`\bto ([0-9a-fA-F:.]+);`)
-var legacyOWALabel = regexp.MustCompile(`^OWA (.+) / (exchange[46]?) #[0-9]+(?: / (.*))?$`)
+var legacyOWALabel = regexp.MustCompile(`^(OWA|Autodiscover) (.+) / (exchange[46]?|autodiscover[46]?) #[0-9]+(?: / (.*))?$`)
 var diskThreshold = regexp.MustCompile(`alert below ([0-9.]+)%`)
 
 func eventContext(e exchangePendingEvent) exchangeEventContext {
@@ -94,16 +96,56 @@ func eventPresentation(e exchangePendingEvent) (string, []string) {
 	h := briefHost(c.Host)
 	var lines []string
 	if m := legacyOWALabel.FindStringSubmatch(e.Label); m != nil {
-		family := map[string]string{"exchange4": "IPv4", "exchange6": "IPv6", "exchange": "IP"}[m[2]]
-		title := "OWA " + exchangeMetricMessage(m[1]) + " (" + family + ") : connexion en échec"
+		family := "IP"
+		if strings.HasSuffix(m[3], "4") {
+			family = "IPv4"
+		}
+		if strings.HasSuffix(m[3], "6") {
+			family = "IPv6"
+		}
+		name := m[1] + " " + exchangeMetricMessage(m[2])
+		result := "connexion en échec"
+		if m[1] == "Autodiscover" {
+			result = "configuration de messagerie indisponible"
+		}
 		if e.Status == "ok" {
-			title = "OWA " + exchangeMetricMessage(m[1]) + " (" + family + ") : connexion rétablie"
+			result = "connexion rétablie"
+			if m[1] == "Autodiscover" {
+				result = "configuration de messagerie reçue à nouveau"
+			}
 		}
+		title := name + " (" + family + ") : " + result
 		if e.Status == "stale" {
-			title = "OWA " + exchangeMetricMessage(m[1]) + " : résultats trop anciens"
+			title = name + " : résultats trop anciens"
 		}
-		if m[3] != "" && m[3] != "collecte" {
-			lines = append(lines, "Depuis : "+exchangeMetricMessage(m[3]))
+		if m[1] == "Autodiscover" && e.Status != "stale" {
+			if e.Status != "ok" {
+				diagnostic := ""
+				switch c.CheckStage {
+				case "transport":
+					diagnostic = "Accès HTTPS impossible"
+				case "authentication":
+					diagnostic = "Authentification refusée"
+				case "autodiscover":
+					diagnostic = "Réponse Autodiscover invalide"
+				}
+				if diagnostic != "" {
+					if c.HTTPStatus >= 100 && c.HTTPStatus <= 599 {
+						diagnostic += fmt.Sprintf(" (HTTP %d)", c.HTTPStatus)
+					}
+					lines = append(lines, "Diagnostic : "+diagnostic)
+				}
+			}
+			if c.ConfirmationCount > 1 {
+				result := "en échec"
+				if e.Status == "ok" {
+					result = "réussies"
+				}
+				lines = append(lines, fmt.Sprintf("Confirmation : %d observations distinctes %s.", c.ConfirmationCount, result))
+			}
+		}
+		if m[4] != "" && m[4] != "collecte" {
+			lines = append(lines, "Depuis : "+exchangeMetricMessage(m[4]))
 		}
 		return title, lines
 	}

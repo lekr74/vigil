@@ -29,6 +29,8 @@ type ExchangeMonitorConfig struct {
 	StaleAfterSeconds int      `json:"stale_after_seconds"`
 	// Nil preserves OWA monitoring; false allows a dedicated peer-only rollout.
 	MonitorOWA *bool `json:"monitor_owa,omitempty"`
+	// Autodiscover is independent from the legacy OWA switch; nil enables it.
+	MonitorAutodiscover *bool `json:"monitor_autodiscover,omitempty"`
 	// Nil uses the built-in schedules, filtered by MetricNames. An explicit
 	// empty array disables collector monitoring while retaining metric alerts.
 	Collectors []ExchangeCollectorConfig `json:"collectors"`
@@ -163,6 +165,7 @@ type exchangeObservation struct {
 	Pending                   []exchangePendingEvent `json:"pending,omitempty"`
 	Overflow                  int                    `json:"overflow,omitempty"`
 	Context                   *exchangeEventContext  `json:"context,omitempty"`
+	CheckCandidate            *exchangePeerCandidate `json:"check_candidate,omitempty"`
 	PeerCandidate             *exchangePeerCandidate `json:"peer_candidate,omitempty"`
 	PeerCollectorErrorOpen    bool                   `json:"peer_collector_error_open,omitempty"`
 	CollectorCandidate        *exchangePeerCandidate `json:"collector_candidate,omitempty"`
@@ -377,17 +380,22 @@ func (m *ExchangeMonitor) scan() error {
 		}
 	}
 	var checks []store.ActiveCheck
-	if cfg.MonitorOWA == nil || *cfg.MonitorOWA {
+	autodiscoverChecks := map[string]store.ActiveCheck{}
+	if cfg.MonitorOWA == nil || *cfg.MonitorOWA || cfg.MonitorAutodiscover == nil || *cfg.MonitorAutodiscover {
 		checks, err = m.store.ListActiveChecks()
 		if err != nil {
 			return err
 		}
 	}
 	for _, check := range checks {
-		if !check.Enabled || (check.PluginType != "exchange" && check.PluginType != "exchange4" && check.PluginType != "exchange6") {
+		kind := exchangeCheckKind(check.PluginType)
+		if !check.Enabled || kind == "" || (kind == "OWA" && cfg.MonitorOWA != nil && !*cfg.MonitorOWA) || (kind == "Autodiscover" && cfg.MonitorAutodiscover != nil && !*cfg.MonitorAutodiscover) {
 			continue
 		}
 		scope := fmt.Sprintf("check:%d", check.ID)
+		if kind == "Autodiscover" {
+			autodiscoverChecks[scope] = check
+		}
 		limit := staleAfter
 		if interval := 3 * time.Duration(check.CheckInterval) * time.Second; interval > limit {
 			limit = interval
@@ -397,7 +405,7 @@ func (m *ExchangeMonitor) scan() error {
 		if err != nil {
 			return fmt.Errorf("read exchange check #%d: %w", check.ID, err)
 		}
-		label := fmt.Sprintf("OWA %s / %s #%d", check.Target, check.PluginType, check.ID)
+		label := fmt.Sprintf("%s %s / %s #%d", kind, check.Target, check.PluginType, check.ID)
 		collectorKey := scope + ":collector"
 		if state[collectorKey] == nil {
 			observe(collectorKey, scope, label+" / collecte", "ok", "", time.Time{})
@@ -417,7 +425,11 @@ func (m *ExchangeMonitor) scan() error {
 			case "degraded":
 				status = "warning"
 			}
-			observe(scope+":source:"+source, scope, label+" / "+source, status, "", result.Timestamp)
+			sourceKey := scope + ":source:" + source
+			observe(sourceKey, scope, label+" / "+source, status, "", result.Timestamp)
+			if kind == "Autodiscover" && !result.Timestamp.Before(state[sourceKey].LastSeen) {
+				state[sourceKey].Context = autodiscoverResultContext(result.Details)
+			}
 		}
 	}
 	peerReady := confirmExchangePeers(state, activeMetrics, metricFreshness, staleAfter, cfg, now)
@@ -447,9 +459,13 @@ func (m *ExchangeMonitor) scan() error {
 		}
 		// Pending events are historical evidence. Retain and deliver them even
 		// if a metric disappears or recovers while SMTP is unavailable.
+		checkReady := true
+		if check, autodiscover := autodiscoverChecks[entry.Scope]; autodiscover && strings.Contains(key, ":source:") {
+			checkReady = confirmAutodiscoverObservation(entry, check.NotifyDownThreshold, check.NotifyUpThreshold, limit, now)
+		}
 		confirmed, filtered := peerReady[key]
 		collectorConfirmed, collectorFiltered := collectorReady[key]
-		if (!filtered || confirmed) && (!collectorFiltered || collectorConfirmed) && (!isMetric || activeMetrics[key]) && entry.Status != previous && !(entry.Status == "ok" && previous == "") {
+		if checkReady && (!filtered || confirmed) && (!collectorFiltered || collectorConfirmed) && (!isMetric || activeMetrics[key]) && entry.Status != previous && !(entry.Status == "ok" && previous == "") {
 			event := exchangePendingEvent{Status: entry.Status, Label: entry.Label, Detail: entry.Detail, LastSeen: entry.LastSeen, ObservedAt: now, Context: entry.Context}
 			if entry.MetricName == "exchange_peer_collector_health" && entry.Status == "ok" {
 				entry.PeerCollectorErrorOpen = false
@@ -523,5 +539,17 @@ func exchangeMetricStatus(status string) string {
 		return "critical"
 	default:
 		return "unknown"
+	}
+}
+
+// Only these authenticated Exchange checks belong to the dedicated monitor.
+func exchangeCheckKind(plugin string) string {
+	switch plugin {
+	case "exchange", "exchange4", "exchange6":
+		return "OWA"
+	case "autodiscover", "autodiscover4", "autodiscover6":
+		return "Autodiscover"
+	default:
+		return ""
 	}
 }

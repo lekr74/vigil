@@ -1,6 +1,6 @@
 # Plugin Reference
 
-Each active check uses one of five built-in plugins. This page documents the configuration, target format, and behavior of each plugin.
+Each active check uses a built-in plugin. This page documents the configuration, target format, and behavior of each plugin.
 
 ---
 
@@ -441,3 +441,39 @@ Custom test URL:
 ```
 
 `test_url` is subject to the same private-target restrictions as other active checks unless `allow_private_targets` is enabled.
+
+
+## Exchange Autodiscover
+
+**Plugin types**: `autodiscover`, `autodiscover4`, `autodiscover6`.
+
+**Target**: the individual Exchange hostname, optionally with a port. A strict
+HTTPS URL ending in `/Autodiscover/Autodiscover.xml` is also accepted.
+
+The check sends one authenticated POX XML POST to that endpoint. It validates
+HTTP 200, an Autodiscover settings response and an HTTPS Exchange service URL.
+HTTP/XML redirects, authentication errors, XML errors and generic HTML pages
+are failures. It does not follow returned service URLs or open an OWA session.
+
+| Configuration | Default | Meaning |
+|---|---|---|
+| `username` | required | Exchange authentication identity |
+| `password` | required | Password; encrypted with the configured Vigil encryption key |
+| `email` | required | SMTP address whose Autodiscover settings are requested |
+| `auth_method` | `basic` | Basic over HTTPS; NTLM is not implemented |
+| `timeout_seconds` | 30 | Overall request deadline, maximum 120 seconds |
+| `insecure_skip_verify` | false | Keep false to validate the server certificate |
+
+The check's outer timeout should be at least `timeout_seconds`. Results contain
+`Stage`, `Status`, `Connected`, `ResponseTime` and `AutodiscoverValid`, without the
+response body or credentials. Conditions can use `AutodiscoverValid` and
+`ResponseTime`; leaving conditions empty uses the built-in validation.
+
+This exercises the Exchange authentication/configuration path backed by Active
+Directory. It does not prove a fresh AD bind on every request (caches may apply),
+mailbox access, message delivery or database replication. Keep the DB and peer
+checks enabled alongside it.
+
+Deploy the plugin to Vigil **and all assigned sentinels before enabling checks**.
+Old sentinels do not recognize these types. Legacy `exchange*` checks perform OWA
+login and must be disabled separately when replacing them.

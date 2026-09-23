@@ -258,3 +258,21 @@ L’exporteur conserve les anciennes familles Prometheus et ajoute les familles
 `vigil_host_metric_resource_updated_timestamp`. Leur label `resource_id` est
 l’identifiant SQL : deux bases ou boîtes ne s’écrasent plus dans ces nouvelles
 familles, et les adresses des boîtes ne sont pas publiées dans les labels.
+
+
+## Autodiscover authentifié
+
+Les contrôles `autodiscover`, `autodiscover4`, `autodiscover6` sont suivis par
+source indépendamment des anciens contrôles OWA. `monitor_autodiscover` vaut vrai
+lorsqu’il est absent ; `monitor_owa: false` peut donc rester en place.
+
+Les alertes utilisent `notify_down_threshold` et `notify_up_threshold` du contrôle.
+Les nouveaux contrôles Autodiscover ont par défaut trois échecs observés pour
+alerter et deux succès pour notifier le rétablissement. Chaque source possède son
+compteur persistant ; une relecture du même résultat ne l’incrémente pas. Une
+interruption dépassant le délai de fraîcheur recommence la confirmation.
+
+Le silence reste signalé après le maximum entre `stale_after_seconds` et trois
+intervalles du contrôle. Les alertes historiques en attente de SMTP sont conservées.
+Désactiver les anciens contrôles `exchange*` arrête leurs exécutions ; le seul
+paramètre `monitor_owa: false` arrête leurs alertes, pas leurs connexions.
