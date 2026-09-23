@@ -172,7 +172,7 @@
 <dialog id="edit-ac-dialog">
     <div class="dialog-header"><h3>Edit Active Check</h3></div>
     {{with .Data}}
-    <form data-action="update-active-check" data-check-id="{{.Check.ID}}">
+    <form data-action="update-active-check" data-check-id="{{.Check.ID}}" data-plugin-type="{{.Check.PluginType}}" data-host-id="{{.Check.HostID}}" data-notify-down-threshold="{{.Check.NotifyDownThreshold}}" data-notify-up-threshold="{{.Check.NotifyUpThreshold}}">
         <div class="dialog-body">
             <div class="form-group"><label>Target</label><input type="text" name="target" required value="{{.Check.Target}}"></div>
             <div class="form-row">

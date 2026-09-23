@@ -16,6 +16,7 @@ The following variables are available in condition expressions. Their values com
 | `ResponseTime` | int | All | Round-trip time in milliseconds |
 | `Body` | string | HTTP | HTTP response body |
 | `Connected` | bool | TCP, TLS | Whether the connection succeeded |
+| `AutodiscoverValid` | bool | Autodiscover | Authenticated XML settings response passed validation |
 | `CertificateExpirationHours` | float64 | TLS | Hours until certificate expires |
 | `CertificateIssuer` | string | TLS | Certificate issuer Common Name |
 | `PacketLoss` | float64 | Ping | Packet loss percentage (0-100) |

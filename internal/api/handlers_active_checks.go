@@ -104,7 +104,7 @@ func (s *Server) CreateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		ac.CheckInterval = 300
 	}
 	if ac.Timeout <= 0 {
-		ac.Timeout = 10
+		ac.Timeout = defaultActiveCheckTimeout(ac.PluginType, ac.Config)
 	}
 	if ac.Config == nil {
 		ac.Config = json.RawMessage("{}")
@@ -116,6 +116,9 @@ func (s *Server) CreateActiveCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	if ac.NotifyUpThreshold <= 0 {
 		ac.NotifyUpThreshold = 1
+		if ac.PluginType == "autodiscover" || ac.PluginType == "autodiscover4" || ac.PluginType == "autodiscover6" {
+			ac.NotifyUpThreshold = 2
+		}
 	}
 
 	// Encrypt config before storing
@@ -159,10 +162,38 @@ func (s *Server) UpdateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var ac db.ActiveCheck
-	if err := json.NewDecoder(r.Body).Decode(&ac); err != nil {
+	var raw json.RawMessage
+	if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid JSON body")
 		return
+	}
+	var ac db.ActiveCheck
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &ac) != nil || json.Unmarshal(raw, &fields) != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	_, serviceProvided := fields["service_id"]
+	_, notifyProvided := fields["notify_urls"]
+	// Omitted fields are preserved server-side; explicit null/empty clears them.
+	// Copy encrypted URLs verbatim, without decrypting or encrypting them again.
+	if !serviceProvided || !notifyProvided {
+		previous, err := s.dataStore().GetActiveCheck(id)
+		if err != nil {
+			slog.Error("failed to get active check for update", "error", err)
+			writeError(w, http.StatusInternalServerError, "internal server error")
+			return
+		}
+		if previous == nil {
+			writeError(w, http.StatusNotFound, "active check not found")
+			return
+		}
+		if !serviceProvided {
+			ac.ServiceID = previous.ServiceID
+		}
+		if !notifyProvided {
+			ac.NotifyURLs = previous.NotifyURLs
+		}
 	}
 	ac.ID = id
 
@@ -209,7 +240,7 @@ func (s *Server) UpdateActiveCheck(w http.ResponseWriter, r *http.Request) {
 		ac.CheckInterval = 300
 	}
 	if ac.Timeout <= 0 {
-		ac.Timeout = 10
+		ac.Timeout = defaultActiveCheckTimeout(ac.PluginType, ac.Config)
 	}
 
 	// Notification defaults
@@ -218,6 +249,9 @@ func (s *Server) UpdateActiveCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	if ac.NotifyUpThreshold <= 0 {
 		ac.NotifyUpThreshold = 1
+		if ac.PluginType == "autodiscover" || ac.PluginType == "autodiscover4" || ac.PluginType == "autodiscover6" {
+			ac.NotifyUpThreshold = 2
+		}
 	}
 
 	// Encrypt config before storing
@@ -228,7 +262,7 @@ func (s *Server) UpdateActiveCheck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Encrypt notification URLs
-	if ac.NotifyURLs != "" {
+	if notifyProvided && ac.NotifyURLs != "" {
 		if encrypted, err := crypto.EncryptIfKey(ac.NotifyURLs, s.Config.EncryptionKey); err == nil {
 			ac.NotifyURLs = encrypted
 		}
@@ -406,4 +440,20 @@ func validateTarget(pluginType, target string) error {
 		}
 	}
 	return nil
+}
+
+// The outer execution context must allow the configured Autodiscover request.
+func defaultActiveCheckTimeout(plugin string, raw json.RawMessage) int {
+	switch plugin {
+	case "autodiscover", "autodiscover4", "autodiscover6":
+		var cfg struct {
+			TimeoutSeconds int `json:"timeout_seconds"`
+		}
+		if json.Unmarshal(raw, &cfg) == nil && cfg.TimeoutSeconds > 0 {
+			return cfg.TimeoutSeconds
+		}
+		return 30
+	default:
+		return 10
+	}
 }

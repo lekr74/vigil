@@ -15,5 +15,8 @@ func init() {
 	activechecks.Register(NewExchangePlugin())
 	activechecks.Register(NewExchange4Plugin())
 	activechecks.Register(NewExchange6Plugin())
+	activechecks.Register(NewAutodiscoverPlugin())
+	activechecks.Register(NewAutodiscover4Plugin())
+	activechecks.Register(NewAutodiscover6Plugin())
 	activechecks.Register(NewSOCKS5Plugin())
 }

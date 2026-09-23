@@ -229,6 +229,9 @@ func buildEvalContext(result *activechecks.CheckResult) *conditions.EvalContext 
 			ctx.Body = s
 		}
 	}
+	if valid, ok := result.Details["AutodiscoverValid"].(bool); ok {
+		ctx.AutodiscoverValid = valid
+	}
 	if v, ok := result.Details["Connected"]; ok {
 		if b, ok := v.(bool); ok {
 			ctx.Connected = b

@@ -9,6 +9,7 @@ import (
 
 // EvalContext contains variables available for condition evaluation.
 type EvalContext struct {
+	AutodiscoverValid          bool    `expr:"AutodiscoverValid"`
 	Status                     int     `expr:"Status"`
 	ResponseTime               int     `expr:"ResponseTime"`
 	Body                       string  `expr:"Body"`

@@ -41,6 +41,22 @@
         group: vigil-sentinel
         mode: "0755"
 
+    # Existing sentinels may predate encrypted deployment tokens in Vigil.
+    # An empty token allows a binary upgrade while retaining their local identity.
+    - name: Check existing sentinel config when no deployment token is supplied
+      stat:
+        path: /etc/vigil/sentinel.yaml
+      register: existing_sentinel_config
+      when: vigil_token | length == 0
+
+    - name: Require existing config for a tokenless upgrade
+      assert:
+        that:
+          - existing_sentinel_config.stat.isreg | default(false)
+          - existing_sentinel_config.stat.size | default(0) > 0
+        fail_msg: "A new sentinel requires a deployment token; no existing config was found."
+      when: vigil_token | length == 0
+
     - name: Install vigil-sentinel binary
       copy:
         src: "../bin/vigil-sentinel-{{ sentinel_binary_arch }}"
@@ -51,6 +67,8 @@
       notify: Restart vigil-sentinel
 
     - name: Install sentinel config
+      no_log: true
+      when: vigil_token | length > 0
       copy:
         content: |
           vigil:
